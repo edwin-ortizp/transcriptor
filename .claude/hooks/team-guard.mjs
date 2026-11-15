@@ -41,6 +41,6 @@ process.stdin.on('data', d => (raw += d)).on('end', () => {
   if (active.length) process.exit(0);
 
   block(`edición de "${rel}" bloqueada: no hay ningún CHG "En desarrollo" en docs/backlog/in-progress/. ` +
-    `Especifica el cambio con /dev-team-lead, apruébalo e inícialo con /dev-implementer (node .claude/team.mjs start CHG-NNN). ` +
+    `Especifica el cambio con /team, apruébalo e inícialo con /developer (node .claude/team.mjs start CHG-NNN). ` +
     `Si el usuario quiere editar sin CHG, él debe crear .claude/team-guard.off.`);
 });

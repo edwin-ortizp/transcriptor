@@ -8,7 +8,7 @@ import { execSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const FOLDERS = ['to-do', 'in-progress', 'done', 'archived'];
 const STATES = {
   'Borrador': 'to-do', 'Aprobado': 'to-do',
@@ -85,7 +85,8 @@ function setDate(text, label, value) {
   return text.replace(new RegExp(`(\\*\\*${label}:\\*\\*)\\s*[^·\\n]*`), `$1 ${value} `).replace(/ +\n/g, '\n');
 }
 function addHistory(text, msg) {
-  return text.replace(/\s*$/, '') + `\n- ${today()} — ${msg}\n`;
+  const actor = process.env.TEAM_ACTOR === 'panel' ? ' (desde el panel)' : '';
+  return text.replace(/\s*$/, '') + `\n- ${today()} — ${msg}${actor}\n`;
 }
 function isGit() {
   try { execSync('git rev-parse --is-inside-work-tree', { cwd: ROOT, stdio: 'pipe' }); return true; } catch { return false; }
@@ -137,14 +138,19 @@ function saysNotApplicable(body) {
 function hasSketch(body) {
   return [...body.matchAll(/^\s*```([^\n]*)\n([\s\S]*?)^\s*```/gm)].some(m => !/mermaid/i.test(m[1]) && m[2].trim());
 }
-// Divide §3 en Experiencia y Visual. Sin subsecciones (CHG antiguo) todo cuenta como Experiencia.
+// Divide §3 por rol; las partes ausentes en CHG anteriores no se exigen.
 function designParts(c) {
   const body = sectionBody(c.text, 3);
   if (body === null) return null;
   const clean = body.replace(/<!--[\s\S]*?-->/g, '');
-  const ui = /^### 3\.2\b/m.exec(clean);
-  if (!ui) return { ux: clean, ui: null };
-  return { ux: clean.slice(0, ui.index), ui: clean.slice(ui.index) };
+  const heads = [...clean.matchAll(/^### 3\.([123])\b[^\n]*/gm)];
+  if (!heads.length) return { ux: clean, ui: null, uxw: null };
+  const parts = { ux: null, ui: null, uxw: null };
+  const keys = { 1: 'ux', 2: 'ui', 3: 'uxw' };
+  heads.forEach((m, i) => { parts[keys[m[1]]] = clean.slice(m.index, heads[i + 1]?.index ?? clean.length); });
+  const preface = clean.slice(0, heads[0].index);
+  if (parts.ux === null && hasContent(preface)) parts.ux = preface;
+  return parts;
 }
 function validate(c, { forApproval = false } = {}) {
   const errors = [], warnings = [];
@@ -162,8 +168,17 @@ function validate(c, { forApproval = false } = {}) {
   const s3 = sectionBody(c.text, 3);
   if (forApproval && s3 !== null && c.level !== 'XS' && hasContent(s3.replace(/<!--[\s\S]*?-->/g, ''))) {
     const parts = designParts(c);
+    if (parts.uxw !== null && !hasContent(parts.uxw)) errors.push('§3.3 Escritura está vacía (llénala o escribe "No aplica — motivo").');
     const applies = [parts.ux, parts.ui].filter(p => p !== null && !saysNotApplicable(p));
     if (applies.length && !hasSketch(s3)) errors.push('§3 describe UI pero no tiene boceto ASCII en un bloque de código (si no hay pantallas, escribe "No aplica — motivo").');
+    // Anatomía: con UI, §3.1 nombra la plantilla de página. Se exige solo si el repo ya la definió.
+    if (applies.length && !/^\s*-?\s*\**Plantilla:?\**:?\s*\S/im.test(parts.ux || s3)) {
+      const ux = path.join(DOCS, 'UX-DESIGN.md');
+      const hasAnatomy = fs.existsSync(ux) && /^## Anatom[ií]a\b/m.test(fs.readFileSync(ux, 'utf8'));
+      (hasAnatomy ? errors : warnings).push(hasAnatomy
+        ? '§3.1 no dice qué plantilla de página usa: agrega "Plantilla: <nombre>" según ## Anatomía de docs/UX-DESIGN.md.'
+        : 'Este repo no define ## Anatomía en docs/UX-DESIGN.md: las pantallas nuevas no tienen una estructura común. Defínela con ux-designer.');
+    }
   }
   if (c.total === 0) strict.push('§7 no tiene tareas ("- [ ] T1 · ...").');
   c.tasks.forEach(t => {
@@ -236,7 +251,7 @@ const FULL_ROLES = `
 - Flujo y cantidad de pasos:
 - Qué contiene cada pantalla y qué es lo más importante:
 - Estados (vacío / carga / error / éxito / validaciones):
-- Mensajes y textos:
+- Información necesaria y momento de presentación:
 - Accesibilidad de uso (teclado, foco, errores):
 
 ### 3.2 Visual (ui-designer)
@@ -244,6 +259,12 @@ const FULL_ROLES = `
 - Componentes existentes a reutilizar (ruta):
 - Jerarquía, color, tipografía y espaciado (tokens):
 - Responsive y contraste:
+
+### 3.3 Escritura (ux-writer)
+- Ubicación y estado:
+- Textos finales (variables y variantes):
+- Reglas de docs/UX-WRITING.md aplicadas:
+- Criterios de aceptación de los textos:
 
 ## 4. Diseño técnico (software-architect)
 - Archivos a crear / modificar:
@@ -264,9 +285,9 @@ function tail(firstTask) {
   return `
 ## 7. Tareas
 <!-- Primero lo que cambia para el usuario; el detalle técnico después. Formato:
-- [ ] T1 · qué cambia (en simple) — Resp: dev-implementer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
+- [ ] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
 ${firstTask || ''}
-## 8. Bitácora de implementación (dev-implementer)
+## 8. Bitácora de implementación (developer)
 
 ## 9. Preguntas abiertas, decisiones e historial
 `;
@@ -279,7 +300,7 @@ function quickTemplate(id, title, model) {
   return header(id, title, 'XS', 'En desarrollo', model)
     .replace('- Qué vas a ver distinto:', `- Qué vas a ver distinto: ${title}`)
     .replace('- Cómo comprobarlo tú:', '- Cómo comprobarlo tú: revisarlo en la pantalla afectada')
-    + tail(`- [ ] T1 · ${title} — Resp: dev-implementer — Hecho cuando: el usuario lo confirma`)
+    + tail(`- [ ] T1 · ${title} — Resp: developer — Hecho cuando: el usuario lo confirma`)
     + `- ${today()} — Cambio rápido (XS) aprobado por solicitud directa del usuario → in-progress/\n`;
 }
 
@@ -287,14 +308,14 @@ function modelsTemplate() {
   return `# Modelos del equipo
 _Última revisión: ${today()}_
 
-Perfiles que usan el triage y las tareas ("Modelo sugerido: perfil"). Cambia de proveedor editando solo esta tabla.
+Perfiles que usan el triage y las tareas ("Modelo sugerido: perfil"). Edítalos desde el panel (\`team ui\` › Modelos), que solo ofrece lo disponible, o editando solo esta tabla.
 
-| Perfil | Para qué | Proveedor / modelo (tú lo defines) |
-|---|---|---|
-| rapido | XS, textos, ajustes de UI, tareas mecánicas | |
-| local | cambios acotados de código sin datos sensibles; trabajo offline | |
-| estandar | S y M: implementación normal | |
-| razonamiento | L, arquitectura, depuración difícil, crítica | |
+| Perfil | Para qué | Proveedor / modelo | Esfuerzo | Modo |
+|---|---|---|---|---|
+| rapido | XS, textos, ajustes de UI, tareas mecánicas | | | |
+| local | cambios acotados de código sin datos sensibles; trabajo offline | | | |
+| estandar | S y M: implementación normal | | | |
+| razonamiento | L, arquitectura, depuración difícil, crítica | | | |
 
 ## Reglas
 - Por defecto: XS → rapido · S → estandar · M → estandar (diseño con razonamiento) · L → razonamiento.
@@ -305,12 +326,13 @@ Perfiles que usan el triage y las tareas ("Modelo sugerido: perfil"). Cambia de 
 // ---------- init ----------
 const CLAUDE_BLOCK = `<!-- team:start -->
 ## Cómo trabaja este repo (equipo de skills)
-- Lineamientos: \`docs/PRODUCT.md\`, \`docs/ARCHITECTURE.md\`, \`docs/UX-DESIGN.md\`, \`docs/UI-DESIGN.md\`, \`docs/TESTING.md\`, \`docs/DOCUMENTATION.md\`. Respétalos siempre.
+- Lineamientos: \`docs/PRODUCT.md\`, \`docs/ARCHITECTURE.md\`, \`docs/UX-DESIGN.md\`, \`docs/UI-DESIGN.md\`, \`docs/UX-WRITING.md\`, \`docs/TESTING.md\`, \`docs/DOCUMENTATION.md\`. Respétalos siempre.
 - Hallazgos por rol: \`docs/backlog/*.md\`. Cambios a implementar: \`docs/backlog/{to-do,in-progress,done,archived}/CHG-NNN-*/CHANGE.md\`.
 - Punto de entrada para el usuario: la skill \`team\` (Claude Code: \`/team\` · Codex: \`$team\`) elige el rol.
-- Todo cambio de código pasa por un CHG aprobado: la skill \`dev-team-lead\` lo especifica y \`dev-implementer\` lo implementa (Claude Code: \`/nombre\` · Codex: \`$nombre\` · Gemini: pide usar la skill por su nombre).
+- Todo cambio de código pasa por un CHG aprobado: la skill \`team\` lo especifica y \`developer\` lo implementa (Claude Code: \`/nombre\` · Codex: \`$nombre\` · Gemini: pide usar la skill por su nombre).
 - Estados y numeración SOLO con \`node .claude/team.mjs\` (\`help\` para ver todo). \`loop\` y \`critique\` son opcionales y solo los inicia el usuario. Modelos por perfil: \`docs/TEAM_MODELS.md\`.
-- Regla para cualquier agente: no edites archivos fuera de \`docs/\` si no hay un CHG "En desarrollo" (\`node .claude/team.mjs status\`). En Claude Code lo impone un hook (\`.claude/hooks/team-guard.mjs\`); en otros CLI respétala igual. Nunca la desactives sin permiso del usuario.
+- Regla para cualquier agente: no edites archivos fuera de \`docs/\` si no hay un CHG "En desarrollo" (\`node .claude/team.mjs status\`). En Claude Code lo impone un hook (\`.claude/hooks/team-guard.mjs\`); donde no hay hook (Cowork, Codex, Gemini) ejecuta \`node .claude/team.mjs status\` antes de editar fuera de \`docs/\` y, sin un CHG En desarrollo, no edites. Nunca la desactives sin permiso del usuario.
+- Si el perfil dice \`workspace: cowork\` (\`node .claude/team.mjs profile --json\`), la persona no tiene terminal: nunca le pidas ejecutar comandos; hazlo tú o indícale el botón del panel (\`team ui\`).
 <!-- team:end -->`;
 
 function init() {
@@ -356,7 +378,8 @@ function init() {
   }
   registerProjects([ROOT]);
   out(created.length ? '✔ Inicializado:\n  ' + created.join('\n  ') : '✔ Ya estaba inicializado; nada que hacer.');
-  out('Lineamientos de cada rol: se crean con sus skills (requieren aprobación).');
+  out('Lineamientos de cada rol: se crean con sus skills, con una entrevista corta (requieren aprobación).');
+  out('Siguiente: abre `team ui` (vista Empezar) o escribe `/team empezar` en tu CLI de IA.');
 }
 
 
@@ -377,6 +400,41 @@ function registerProjects(roots) {
   const added = roots.map(r => path.resolve(r)).filter(r => !list.some(x => samePath(x, r)));
   if (added.length) saveProjects([...list, ...added]);
   return added;
+}
+// Perfil personal y global (fuera de git): cómo llamar a la persona, su rol y cuánto detalle prefiere.
+const PROFILE = path.join(path.dirname(REGISTRY), 'profile.json');
+const PROFILE_FIELDS = { nombre: null, alias: null, rol: null, detalle: ['breve', 'normal', 'detallado'], idioma: null, workspace: ['cli', 'cowork'] };
+// CHG-036: "…" es el texto de ejemplo de los comandos copiados, nunca un dato real.
+const isPlaceholder = v => /^(…|\.\.\.)$/.test(String(v || '').trim());
+function loadProfile() {
+  if (!fs.existsSync(PROFILE)) return null;
+  try { return JSON.parse(fs.readFileSync(PROFILE, 'utf8')); } catch { fail(`${PROFILE} no es JSON válido; corrígelo o bórralo.`); }
+}
+function profileCommand(args) {
+  if (args[0] === 'set') {
+    const pairs = args.slice(1);
+    if (!pairs.length) fail('Uso: profile set alias="Ed" rol="líder técnico" detalle=breve');
+    const profile = loadProfile() || {};
+    for (const pair of pairs) {
+      const i = pair.indexOf('=');
+      const key = i > 0 ? pair.slice(0, i).trim() : '';
+      const value = pair.slice(i + 1).trim().replace(/^["']|["']$/g, '');
+      if (!(key in PROFILE_FIELDS)) fail(`Campo desconocido: ${key || pair}. Campos: ${Object.keys(PROFILE_FIELDS).join(', ')}.`);
+      if (PROFILE_FIELDS[key] && !PROFILE_FIELDS[key].includes(value)) fail(`${key} debe ser: ${PROFILE_FIELDS[key].join(', ')}.`);
+      if (isPlaceholder(value)) fail(`${key} no puede ser el texto de ejemplo «…».`);
+      if (value) profile[key] = value; else delete profile[key];
+    }
+    if (!profile.alias && !profile.nombre) fail('El perfil necesita alias o nombre.');
+    fs.mkdirSync(path.dirname(PROFILE), { recursive: true });
+    fs.writeFileSync(PROFILE, JSON.stringify(profile, null, 2) + '\n');
+    out(`✔ Perfil guardado en ${PROFILE}`);
+    return;
+  }
+  const profile = loadProfile();
+  if (args.includes('--json')) { out(JSON.stringify(profile || {}, null, 2)); return; }
+  if (!profile) { out(`Aún no tienes perfil. Créalo con:\n  team profile set alias="Ed" rol="líder técnico" detalle=breve\n(se guarda en ${PROFILE}, fuera de tus repos)`); return; }
+  for (const k of Object.keys(PROFILE_FIELDS)) if (profile[k]) out(`${k.padEnd(8)} ${profile[k]}`);
+  out(`\nArchivo: ${PROFILE}`);
 }
 function projectsCommand(args) {
   const [sub, target] = args;
@@ -596,17 +654,18 @@ function outOfScope(files, allowed) {
 // ---------- prompts ----------
 function taskPrompt(c, taskId, extra = '') {
   const pre = loadConfig().skillPrefix ?? '/';
-  return `${pre ? pre + 'dev-implementer' : 'Usa la skill dev-implementer.'} ${c.id}
+  return `${pre ? pre + 'developer' : 'Usa la skill developer.'} ${c.id}
 Estás dentro de "team loop" (modo no interactivo). Implementa SOLO la tarea ${taskId} de ${rel(path.join(BK, 'in-progress', c.name, 'CHANGE.md'))}.
 Reglas:
 - No hagas preguntas: no hay nadie para responder.
 - Toca solo los archivos que permiten §4 y la tarea. No ejecutes comandos de team.mjs ni hagas commits.
+- Al terminar, evalúa si hay una lección reutilizable con evidencia, motivo y destino. Regístrala en §9 con LECCIÓN(rol): texto, sin incorporarla ni aceptarla; si no hay aprendizaje, LECCIÓN: ninguna. Consulta las decisiones y lecciones vigentes antes de implementar.
 - Al terminar, marca [x] ${taskId} en §7 y agrega una línea en §8 (qué cambió, en simple).
 - Si la spec no cuadra con el código, es ambigua, o necesitas tocar algo fuera del alcance: NO implementes. Agrega en §9 una línea que empiece exactamente con "DESVIACIÓN:" explicando el problema y termina.${extra}`;
 }
 function critiquePrompt(c) {
   const pre = loadConfig().skillPrefix ?? '/';
-  return `${pre ? pre + 'dev-team-lead' : 'Usa la skill dev-team-lead.'}
+  return `${pre ? pre + 'team' : 'Usa la skill team.'}
 Actúa como CRÍTICO de especificaciones. Lee ${rel(c.file)} y los lineamientos en docs/. NO implementes nada y NO edites otra cosa que §9 de ese archivo.
 Busca: ambigüedades, contradicciones, supuestos no confirmados, criterios no verificables, tareas que no se podrían hacer sin adivinar, riesgos de romper algo existente, y si §0 "En palabras simples" no refleja lo que dicen las tareas.
 Por cada problema agrega en §9 una línea: "- ${today()} — CRÍTICO: <pregunta concreta>?" (debe terminar en "?"). Máximo 7, priorizadas. Si no hay problemas importantes, agrega "- ${today()} — CRÍTICO: sin observaciones."`;
@@ -615,7 +674,7 @@ Por cada problema agrega en §9 una línea: "- ${today()} — CRÍTICO: <pregunt
 // ---------- loop ----------
 function devTasks(c) {
   return c.tasks.map(t => ({ done: t[1] !== ' ', line: t[2], id: (/^(T\d+)/.exec(t[2]) || [])[1] }))
-    .filter(t => t.id && /Resp:\s*dev-implementer/i.test(t.line));
+    .filter(t => t.id && /Resp:\s*(?:developer|dev-implementer)(?=\s*(?:—|$))/i.test(t.line));
 }
 // Marca la tarea real: la alternativa de comentario evita tocar el ejemplo de la plantilla.
 function markTaskDone(text, id) {
@@ -667,7 +726,7 @@ function loop(idArg, flags) {
   if (!testCmd || /no aplica/i.test(testCmd)) fail('No hay comando de verificación. Defínelo en §5 ("Comando para verificar: …") o en "testCommand" de .claude/team.json. Sin verificación automática no hay loop.');
 
   let tasks = devTasks(c).filter(t => !t.done);
-  if (!tasks.length) { out('No quedan tareas de dev-implementer.'); }
+  if (!tasks.length) { out('No quedan tareas de developer.'); }
   const anyDone = devTasks(c).some(t => t.done);
   const tracer = !anyDone;
   const batch = tracer ? 1 : Math.max(1, +(flags.batch || cfg.batch));
@@ -690,7 +749,7 @@ function loop(idArg, flags) {
       c = find(c.id);
       const newText = c.text.slice(0) ;
       if (/^.*DESVIACIÓN:/m.test(newText) && (newText.match(/DESVIACIÓN:/g) || []).length > (before.match(/DESVIACIÓN:/g) || []).length)
-        stopLoop(c, `el agente reportó una desviación de la spec en ${task.id}`, 'Lee la línea "DESVIACIÓN:" en §9, corrige la spec con /dev-team-lead y vuelve a ejecutar el loop.');
+        stopLoop(c, `el agente reportó una desviación de la spec en ${task.id}`, 'Lee la línea "DESVIACIÓN:" en §9, corrige la spec con /team y vuelve a ejecutar el loop.');
       const { names, lines } = changedFiles();
       const code_ = names.filter(f => !f.startsWith('docs/'));
       if (!code_.length) stopLoop(c, `${task.id} no produjo cambios de código`);
@@ -724,11 +783,11 @@ function loop(idArg, flags) {
   const pending = devTasks(c).filter(t => !t.done);
   if (tracer && pending.length) {
     out(`\n⏸ Bala trazadora lista. Revisa ${tasks[0].id} funcionando (guíate por §0). Si va bien: team loop ${c.id}`);
-    out(`  Si va mal: git reset --hard HEAD~1, corrige la spec con /dev-team-lead y repite.`);
+    out(`  Si va mal: git reset --hard HEAD~1, corrige la spec con /team y repite.`);
   } else if (pending.length) {
     out(`\n⏸ Lote terminado. Pendientes: ${pending.map(t => t.id).join(', ')}. Revisa y continúa con: team loop ${c.id}`);
   } else {
-    out('\n✔ Todas las tareas de dev-implementer están hechas.');
+    out('\n✔ Todas las tareas de developer están hechas.');
     execSync(`node "${SELF}" verify ${c.id}`, { cwd: ROOT, stdio: 'inherit' });
     out(`  Demo: sigue §0 "En palabras simples". Rama: ${git(['rev-parse', '--abbrev-ref', 'HEAD'])}`);
   }
@@ -748,39 +807,41 @@ const HELP = {
   approve:  ['approve CHG-NNN', 'Compuerta 2: Borrador → Aprobado. Falla si hay secciones vacías, tareas sin "Hecho cuando" o preguntas sin responder.', 'node .claude/team.mjs approve 3'],
   start:    ['start CHG-NNN [--force]', 'Aprobado → in-progress/ En desarrollo. Desde aquí el hook permite editar código.', 'node .claude/team.mjs start 3'],
   loop:     ['loop CHG-NNN [--batch N] [--tries N] [--dry-run]', 'Opcional: implementación automática con verificación: rama chg/…, un commit por tarea, bala trazadora (solo T1 la primera vez), reintentos con el error, y se detiene si sale del alcance, el diff crece demasiado, el error se repite o el agente reporta DESVIACIÓN. Solo S y M. Usa .claude/team.json.', 'node .claude/team.mjs loop 3 --dry-run'],
-  verify:   ['verify CHG-NNN', 'En desarrollo → En verificación (exige las tareas de dev-implementer hechas).', 'node .claude/team.mjs verify 3'],
+  verify:   ['verify CHG-NNN', 'En desarrollo → En verificación (exige las tareas de developer hechas).', 'node .claude/team.mjs verify 3'],
   reopen:   ['reopen CHG-NNN "motivo"', 'En verificación → En desarrollo (QA o el demo falló).', 'node .claude/team.mjs reopen 3 "el filtro ignora la zona horaria"'],
-  close:    ['close CHG-NNN', 'Compuerta 3: → done/ Cerrado. Exige todas las tareas hechas (XS cierra directo).', 'node .claude/team.mjs close 3'],
+  close:    ['close CHG-NNN [--force "motivo"]', 'Compuerta 3: → done/ Cerrado. Exige todas las tareas hechas (XS cierra directo). --force: el usuario cierra un cambio que ya probó, desde Aprobado, En desarrollo o En verificación; marca las pendientes y guarda el motivo. Solo si el usuario lo pide.', 'node .claude/team.mjs close 3 --force "ya lo probé"'],
   archive:  ['archive CHG-NNN "motivo"', '→ archived/ (Descartado o Archivado).', 'node .claude/team.mjs archive 5 "ya no se necesita"'],
   update:   ['update [--all] [--dry-run] [--yes]', 'Actualiza el CLI, la guardia y el bloque de reglas de este repo, o de todos los registrados con --all. Muestra antes qué cambiará, pide confirmación y nunca hace commits ni toca docs/.', 'team update --all --dry-run'],
+  profile:  ['profile [--json] | profile set campo=valor …', 'Tu perfil personal (fuera de los repos): nombre, alias, rol, detalle (breve, normal o detallado), idioma y workspace (cli o cowork: dónde trabajas; con cowork el panel no pide terminal). Los agentes te llaman por tu alias y ajustan el detalle.', 'team profile set alias="Ed" rol="líder técnico" detalle=breve'],
   projects: ['projects [scan <carpeta> | remove <carpeta>]', 'Lista los proyectos registrados, detecta los de una carpeta o quita uno del registro.', 'team projects scan C:\\laragon\\www'],
-  lessons:  ['lessons', 'Lecciones por incorporar a los documentos y cambios cerrados sin revisar.', 'team lessons'],
-  ui:       ['ui [--port N] [--no-open]', 'Abre en el navegador el panel de solo lectura con todos los proyectos registrados.', 'team ui'],
+  lessons:  ['lessons [--from-commits [desde] [--to ref] [--max N] [--dry-run]] | lessons preview LSN-NNN|CHG-NNN#n <destino> [--json] | lessons accept LSN-NNN|CHG-NNN#n <destino> --proposal <token> [--apply] | lessons discard LSN-NNN|CHG-NNN#n "motivo" | lessons --json', 'Lecciones por incorporar. preview prepara regla, motivo, alcance y diff; no cambia el destino. accept exige el token del diff revisado, escribe y verifica antes de marcar; --apply es un alias compatible y no omite la revisión. Admite CHG y commits. Conflictos bloquean; cambios concurrentes exigen nueva propuesta. Destinos: docs/*.md, instrucciones, fuentes de skills del repo o backlog de rol (registra hallazgo, corrección mediante CHG). Una skill fuera de docs exige CHG En desarrollo; las compartidas se editan en su repo fuente. --from-commits compara commits con lineamientos e instrucciones y propone LSN-NNN; --json muestra el registro.', 'team lessons preview LSN-003 docs/ARCHITECTURE.md'],
+  ui:       ['ui [--port N] [--browser] [--no-open]', 'Abre el panel en ventana de aplicación (Edge/Chrome); --browser usa una pestaña, --no-open solo inicia el servidor.', 'team ui'],
   help:     ['help [comando | flujo]', 'Esta ayuda. "help flujo" muestra qué usar según el tamaño de la tarea.', 'node .claude/team.mjs help loop'],
 };
 const FLOW = `Qué usar según la tarea
   XS  botón, texto, color      quick "…"  → implementar → close
   S   ajuste acotado            new "…" --level S → llenar → approve → start → implementar → verify → close
-  M   funcionalidad             /dev-team-lead (entrevista + roles) → approve → start → implementar → verify → close
+  M   funcionalidad             /team (entrevista + roles) → approve → start → implementar → verify → close
   L   iniciativa grande         dividir en varios M
 
 Opcionales (tú decides cuándo):
   critique CHG   antes de approve: un crítico busca huecos en la spec
   loop CHG       en lugar de implementar a mano: automático, con frenos y un commit por tarea
 
-Sin loop, implementas con /dev-implementer CHG-NNN como siempre.`;
+Sin loop, implementas con /developer CHG-NNN como siempre.`;
+const canonicalRole = role => ({ 'dev-team-lead': 'team', 'dev-implementer': 'developer' })[role] || role;
 function nextStep(c) {
   switch (c.state) {
     case 'Borrador': return `completar la spec y aprobar: team approve ${c.id}`;
-    case 'Aprobado': return `implementar: /dev-implementer ${c.id}`;
+    case 'Aprobado': return `implementar: /developer ${c.id}`;
     case 'En desarrollo': {
       const t = c.tasks.find(x => x[1] === ' ');
       if (!t) return c.level === 'XS' ? `cerrar: team close ${c.id}` : `pasar a verificación: team verify ${c.id}`;
       const id = (/^(T\d+)/.exec(t[2]) || [])[1] || 'siguiente tarea';
       const resp = (/Resp:\s*([^—]+)/.exec(t[2]) || [])[1]?.trim() || 'sin responsable';
-      return `${id} (${resp})`;
+      return `${id} (${canonicalRole(resp)})`;
     }
-    case 'En verificación': return `verificar: /qa-tester ${c.id}; si pasa: team close ${c.id}`;
+    case 'En verificación': return `cerrar si ya lo probaste: team close ${c.id} (o volver a probar: /qa-tester ${c.id})`;
     default: return '';
   }
 }
@@ -796,24 +857,409 @@ function roles(c) {
   const parts = designParts(c);
   const missing = REQUIRED[c.level].includes(3) ? 'pendiente' : 'no aplica';
   const r = Object.fromEntries(Object.entries(ROLE_SECTIONS).map(([k, n]) => [k, roleStatus(c, n)]));
-  return { ...r, ux: parts ? statusOf(parts.ux) : missing, ui: parts?.ui ? statusOf(parts.ui) : parts ? 'no aplica' : missing };
+  return { ...r, ux: parts?.ux != null ? statusOf(parts.ux) : parts ? 'no aplica' : missing, ui: parts?.ui ? statusOf(parts.ui) : parts ? 'no aplica' : missing, uxw: parts?.uxw ? statusOf(parts.uxw) : 'no aplica' };
 }
 // Lecciones de §9: "LECCIÓN(rol): texto", incorporada si termina en "→ docs/ARCHIVO"; "LECCIÓN: ninguna" las descarta.
+const LESSON_LINE = /^.*?LECCI[ÓO]N(?:\(([^)]*)\))?:[ \t]*(.+?)[ \t]*\r?$/gm;
+const LESSON_TARGET = /\s*→\s*([^\s→]+\.md(?:#[\w-]+)?)$/;
+// Todas las lecciones declaradas en §9 (sin "ninguna"), numeradas en orden: CHG-NNN#1, #2…
+function chgLessons(c) {
+  const clean = (sectionBody(c.text, 9) || '').replace(/<!--[\s\S]*?-->/g, '');
+  return [...clean.matchAll(LESSON_LINE)].filter(m => !/^ninguna\.?$/i.test(m[2])).map((m, i) => {
+    const discarded = (/\s*→\s*descartada:?\s*(.*)$/i.exec(m[2]) || [])[1];
+    const target = discarded === undefined ? (LESSON_TARGET.exec(m[2]) || [])[1] || null : null;
+    const text = m[2].replace(/\s*→\s*descartada\b.*$/i, '').replace(LESSON_TARGET, '');
+    return { key: `${c.id}#${i + 1}`, role: (m[1] || '').trim(), text, target, discarded: discarded === undefined ? null : discarded || '—' };
+  });
+}
 function lessonsOf(c) {
   const clean = (sectionBody(c.text, 9) || '').replace(/<!--[\s\S]*?-->/g, '');
-  const found = [...clean.matchAll(/^.*?LECCI[ÓO]N(?:\(([^)]*)\))?:[ \t]*(.+?)[ \t]*\r?$/gm)].map(m => {
-    const target = (/→\s*(docs\/\S+)$/.exec(m[2]) || [])[1] || null;
-    return { role: (m[1] || '').trim(), text: m[2].replace(/\s*→\s*docs\/\S+$/, ''), target };
-  });
-  const items = found.filter(l => !/^ninguna\.?$/i.test(l.text));
-  return { items, declared: found.length > 0 };
+  const declared = [...clean.matchAll(LESSON_LINE)].length > 0;
+  return { items: chgLessons(c).filter(l => l.discarded === null).map(({ role, text, target }) => ({ role, text, target })), declared };
 }
 function lessonsSummary(c) {
   const { items, declared } = lessonsOf(c);
-  return { items, unreviewed: !declared && c.folder === 'done' && c.level !== 'XS' };
+  return { items, unreviewed: !declared && c.folder === 'done' };
 }
-function lessonsCommand() {
+const LSN_FILE = path.join(BK, 'LESSONS-FROM-COMMITS.md');
+const LSN_RE = /^- (LSN-\d{3,}) · (.+?)[ \t]*\r?$/gm;
+function commitLessons() {
+  if (!fs.existsSync(LSN_FILE)) return [];
+  return [...fs.readFileSync(LSN_FILE, 'utf8').matchAll(LSN_RE)].map(m => {
+    const mark = /\s*→\s*(.+)$/.exec(m[2]);
+    const decision = mark ? (/^descartada/.test(mark[1]) ? 'descartada' : 'incorporada') : 'pendiente';
+    return { id: m[1], text: mark ? m[2].slice(0, mark.index) : m[2], decision, mark: mark ? mark[1] : null };
+  });
+}
+function lsnHeader(last) {
+  return `# Lecciones a partir de los commits\nÚltimo commit revisado: ${last}\n<!-- Lo genera "team lessons --from-commits". Revisa cada propuesta con "team lessons preview LSN-NNN docs/ARCHIVO.md" o "team lessons discard LSN-NNN 'motivo'". -->\n`;
+}
+const GUIDES = ['PRODUCT', 'ARCHITECTURE', 'UX-DESIGN', 'UI-DESIGN', 'UX-WRITING', 'SECURITY', 'PERFORMANCE', 'TESTING', 'DOCUMENTATION'];
+const SKIP_DIFF = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock)$|\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|zip|min\.js|map)$|(^|\/)(dist|build|vendor|node_modules)\//;
+function commitsPackage(from, to, max) {
+  let range = [to];
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) range = [`--since=${from}`, to];
+  else if (from) range = [`${from}..${to}`];
+  const hashes = git(['log', '--format=%H', `--max-count=${max}`, ...range]).split('\n').filter(Boolean).reverse();
+  const allFiles = new Set(), haystack = [];
+  const blocks = hashes.map(h => {
+    const head = git(['show', '-s', '--format=%h · %ad · %an · %s', '--date=short', h]);
+    const files = git(['show', '--format=', '--numstat', '--no-renames', h]).split('\n').filter(Boolean)
+      .map(l => { const [a, d, f] = l.split('\t'); return { f, stat: a === '-' ? `${f} (binario)` : `${f} (+${a} −${d})` }; });
+    const shown = files.filter(x => !SKIP_DIFF.test(x.f)).map(x => x.f);
+    const diff = shown.length ? git(['show', '--format=', '--unified=1', '--no-renames', h, '--', ...shown], { raw: true }).split('\n') : [];
+    const cut = diff.length > 80 ? diff.slice(0, 80).concat(`… (${diff.length - 80} líneas más omitidas)`) : diff;
+    files.forEach(x => allFiles.add(x.f));
+    haystack.push(head, cut.join('\n'));
+    return `### ${head}\nArchivos: ${files.map(x => x.stat).join(', ')}\n\`\`\`diff\n${cut.join('\n').trim()}\n\`\`\``;
+  });
+  return { hashes, text: blocks.join('\n\n'), files: [...allFiles], haystack: haystack.join('\n') };
+}
+const SKILL_ROOTS = ['.claude/skills', '.agents/skills', 'skills'];
+function listSkills() {
+  const seen = new Map();
+  for (const root of SKILL_ROOTS) {
+    const dir = path.join(ROOT, root);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir).sort()) {
+      const file = path.join(dir, name, 'SKILL.md');
+      if (!fs.existsSync(file)) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      const fm = (/^---\r?\n([\s\S]*?)\r?\n---/.exec(text) || [])[1] || '';
+      const field = k => ((new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(fm) || [])[1] || '').trim().replace(/^["']|["']$/g, '');
+      const skill = field('name') || name;
+      if (!seen.has(skill)) seen.set(skill, { name: skill, description: field('description'), dir: `${root}/${name}`, file: `${root}/${name}/SKILL.md`, text });
+    }
+  }
+  return [...seen.values()];
+}
+function relevantSkill(s, pkg) {
+  if (pkg.files.some(f => f.startsWith(s.dir + '/'))) return true;
+  if (!(s.name.length >= 4 || s.name.includes('-'))) return false;
+  const esc = s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\w-])${esc}($|[^\\w-])`).test(pkg.haystack);
+}
+const INSTRUCTION_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
+function agentInstructions() {
+  const groups = [];
+  for (const f of INSTRUCTION_FILES) {
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p)) continue;
+    const body = fs.readFileSync(p, 'utf8').replace(TEAM_BLOCK_RE, '').replace(/\r\n/g, '\n').trim();
+    if (!body) continue;
+    const same = groups.find(g => g.body === body);
+    if (same) same.files.push(f); else groups.push({ files: [f], body });
+  }
+  return groups.map(g => `## ${g.files.join(' = ')}\n${g.body}`).join('\n\n');
+}
+function fromCommitsPrompt(pkg, rangeLabel) {
+  const guides = GUIDES.map(g => path.join(DOCS, g + '.md')).filter(f => fs.existsSync(f))
+    .map(f => `## ${rel(f)}\n${fs.readFileSync(f, 'utf8')}`).join('\n\n') || '(No hay lineamientos en docs/.)';
+  const discarded = commitLessons().filter(l => l.decision === 'descartada').map(l => `- ${l.text} → ${l.mark}`).join('\n') || '—';
+  const skills = listSkills();
+  const full = skills.filter(s => relevantSkill(s, pkg));
+  const cap = t => { const l = t.split('\n'); return l.length > 300 ? l.slice(0, 300).join('\n') + `\n… (${l.length - 300} líneas más omitidas)` : t; };
+  const index = skills.map(s => `- ${s.name} (${s.file}): ${s.description || '—'}`).join('\n') || '(El repo no tiene skills.)';
+  const skillText = full.map(s => `## ${s.file}\n${cap(s.text)}`).join('\n\n') || '(Ninguna skill se modificó ni se mencionó en estos commits.)';
+  return `Actúa como revisor de lineamientos. NO implementes nada y NO edites otro archivo que ${rel(LSN_FILE)}.
+Compara lo que realmente se hizo en estos commits (${rangeLabel}) con los lineamientos, las instrucciones para agentes y las skills del proyecto. NO resumas los commits.
+Propón una lección solo si:
+- la práctica real contradice un lineamiento, una instrucción o una skill, revela algo que les falta o muestra que una regla no se usa o ya no sirve (tipos agregar, cambiar o quitar; destino: el lineamiento, CLAUDE.md/AGENTS.md/GEMINI.md o la ruta del SKILL.md);
+- un commit viola una regla vigente que sigue siendo correcta (tipo corregir; destino: docs/backlog/<PRODUCT|ARCHITECTURE|UX-DESIGN|UI-DESIGN|UX-WRITING|SECURITY|PERFORMANCE|TESTING|DOCUMENTATION>.md). Nunca propongas editar código directamente.
+Agrega al final de ${rel(LSN_FILE)} una línea por propuesta, sin ID (el CLI lo pone):
+- LECCIÓN(<producto|ux|ui|uxw|seguridad|rendimiento|arquitectura|qa|docs>): <agregar|cambiar|quitar|corregir> — <texto concreto> (commits: <hash>, <hash>) · destino sugerido: <ruta>
+Máximo 7, priorizadas. Si no hay nada importante, agrega "- LECCIÓN: ninguna".
+No repitas propuestas ya descartadas:
+${discarded}
+
+# Lineamientos
+${guides}
+
+# Instrucciones para agentes
+${agentInstructions() || '(No hay CLAUDE.md, AGENTS.md ni GEMINI.md con contenido propio.)'}
+
+# Skills del repo (índice)
+${index}
+
+# Skills relevantes para estos commits (texto completo)
+${skillText}
+
+# Commits
+${pkg.text}`;
+}
+function fromCommits(args) {
+  if (!isGit()) fail('Este proyecto no es un repositorio git.');
+  const opt = name => { const i = args.indexOf(name); return i === -1 ? null : args[i + 1]; };
+  const to = opt('--to') || 'HEAD';
+  const max = parseInt(opt('--max') || '30', 10);
+  if (!(max > 0)) fail('--max debe ser un número mayor que 0.');
+  const valued = new Set(['--to', '--max']);
+  const pos = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
+  const existing = fs.existsSync(LSN_FILE) ? fs.readFileSync(LSN_FILE, 'utf8') : '';
+  const last = (/^Último commit revisado:\s*(\S+)/m.exec(existing) || [])[1];
+  const from = pos[0] || (last && last !== '—' ? last : null);
+  const pkg = commitsPackage(from, to, max);
+  if (!pkg.hashes.length) { out(`No hay commits nuevos${from ? ` desde ${from}` : ''}. Nada que revisar.`); return; }
+  const count = pkg.hashes.length, first = pkg.hashes[0].slice(0, 7), lastShort = pkg.hashes.at(-1).slice(0, 7);
+  const rangeLabel = count === 1 ? `${first}, 1 commit` : `${first}..${lastShort}, ${count} commits`;
+  const prompt = fromCommitsPrompt(pkg, rangeLabel);
+  if (args.includes('--dry-run')) { out(prompt); return; }
+  fs.mkdirSync(BK, { recursive: true });
+  fs.writeFileSync(LSN_FILE, (existing || lsnHeader('—')).replace(/\s*$/, '\n') + `\n## ${today()} · ${rangeLabel}\n`);
+  const code = runAgent(loadConfig(), prompt);
+  if (code !== 0) {
+    // Sin propuestas válidas: se deshace el encabezado de esta corrida para no dejarlo huérfano.
+    if (existing) fs.writeFileSync(LSN_FILE, existing); else fs.rmSync(LSN_FILE, { force: true });
+    fail(`El agente terminó con código ${code}. No se registró la corrida; vuelve a intentarlo.`);
+  }
+  let text = fs.readFileSync(LSN_FILE, 'utf8');
+  let n = commitLessons().reduce((m, l) => Math.max(m, +l.id.slice(4)), 0);
+  const added = [];
+  text = text.replace(/^- (LECCI[ÓO]N(?:\([^)]*\))?:.*?)(\r?)$/gm, (m, line, cr) => {
+    if (/^LECCI[ÓO]N:\s*ninguna/i.test(line)) return m;
+    const id = `LSN-${String(++n).padStart(3, '0')}`; added.push(`${id} · ${line}`); return `- ${id} · ${line}${cr}`;
+  });
+  text = text.replace(/^Último commit revisado:.*$/m, `Último commit revisado: ${pkg.hashes.at(-1)}`);
+  fs.writeFileSync(LSN_FILE, text);
+  out(added.length ? `\nPropuestas (${rel(LSN_FILE)}):\n` + added.map(l => '  ' + l).join('\n') + '\n\nRevisa cada una: team lessons preview LSN-NNN docs/ARCHIVO.md · team lessons discard LSN-NNN "motivo"' : 'El agente no propuso lecciones.');
+}
+const BACKLOG_PREFIX = { PRODUCT: 'PRD', ARCHITECTURE: 'ARQ', 'UX-DESIGN': 'UX', 'UI-DESIGN': 'UI', 'UX-WRITING': 'UXW', SECURITY: 'SEC', PERFORMANCE: 'PERF', TESTING: 'QA', DOCUMENTATION: 'DOC' };
+const BACKLOG_TARGET = /^docs\/backlog\/(PRODUCT|ARCHITECTURE|UX-DESIGN|UI-DESIGN|UX-WRITING|SECURITY|PERFORMANCE|TESTING|DOCUMENTATION)\.md$/;
+function isLessonTarget(t) {
+  return BACKLOG_TARGET.test(t) || (/^docs\/[^/]+\.md$/.test(t)) || INSTRUCTION_FILES.includes(t)
+    || SKILL_ROOTS.some(r => t.startsWith(r + '/') && /^[^/]+\/SKILL\.md$/.test(t.slice(r.length + 1)));
+}
+// Propuestas revisables. La IA devuelve texto; solo el CLI escribe después de aceptar.
+const PREVIEW_DIR = path.join(BK, '.lesson-previews');
+const lessonHash = text => crypto.createHash('sha256').update(text).digest('hex');
+function lessonPath(target) {
+  if (!isLessonTarget(target) || target.includes('..') || target.includes('\\')) throw new Error('Destino de lección no permitido.');
+  const file = path.resolve(ROOT, target), realRoot = fs.realpathSync(ROOT);
+  let ancestor = file;
+  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  const real = fs.realpathSync(ancestor);
+  if (real !== realRoot && !real.startsWith(realRoot + path.sep)) throw new Error('El destino sale del repo; abre el proyecto fuente de la skill compartida.');
+  if (fs.existsSync(file) && !fs.statSync(file).isFile()) throw new Error('El destino no es un archivo.');
+  if (target === rel(LSN_FILE)) throw new Error('Elige el documento de conocimiento, no la lista de propuestas.');
+  return file;
+}
+function lessonGuard(target) {
+  lessonPath(target);
+  if (!target.startsWith('docs/') && !listChanges().some(c => c.state === 'En desarrollo'))
+    throw new Error(`${target} está fuera de docs/: se necesita un CHG En desarrollo antes de preparar o aplicar la propuesta.`);
+}
+function pendingLesson(key) {
+  if (/^CHG-\d+#\d+$/.test(key)) {
+    const c = find(key.split('#')[0]), l = chgLessons(c).find(l => l.key === key);
+    if (!l) throw new Error(`No existe la lección ${key}.`);
+    if (l.target || l.discarded !== null) throw new Error(`${key} ya está decidida.`);
+    return { ...l, key, source: rel(c.file), sourceText: c.text };
+  }
+  const l = commitLessons().find(l => l.id === key);
+  if (!l) throw new Error(`No existe ${key}.`);
+  if (l.decision !== 'pendiente') throw new Error(`${key} ya está decidida.`);
+  return { ...l, key, source: rel(LSN_FILE), sourceText: fs.readFileSync(LSN_FILE, 'utf8') };
+}
+function findingProposal(target, l, before) {
+  const role = BACKLOG_TARGET.exec(target)[1], prefix = BACKLOG_PREFIX[role];
+  // El ID de origen permite recuperar una escritura cuyo marcado falló, sin duplicar el hallazgo.
+  const existing = before.split(/(?=^### )/m).find(s => s.includes(`Origen: ${l.key}.`));
+  if (existing) return { text: before, rule: existing.split('\n')[0], finding: new RegExp(`### (${prefix}-\\d+)`).exec(existing)?.[1] };
+  const n = [...before.matchAll(new RegExp(`\\b${prefix}-(\\d{3,})\\b`, 'g'))].reduce((m, x) => Math.max(m, +x[1]), 0) + 1;
+  const finding = `${prefix}-${String(n).padStart(3, '0')}`;
+  const commits = (/\(commits?:\s*([^)]*)\)/.exec(l.text) || [])[1];
+  const rule = l.text.replace(/^LECCI[ÓO]N(?:\([^)]*\))?:\s*/i, '').replace(/^corregir\s*—\s*/i, '').replace(/\s*\(commits?:[^)]*\)/, '').replace(/\s*·\s*destino sugerido:.*$/, '').trim();
+  const item = `\n### ${finding} · ${rule.length > 80 ? rule.slice(0, 77) + '…' : rule}
+- **Prioridad:** P2
+- **Estado:** Abierto
+- **Detectado:** ${today()}
+- **Evidencia:** ${commits ? `commits ${commits}` : l.source} · ${l.text}
+- **Impacto:** ${rule}
+- **Solución recomendada:** por definir en el CHG.
+- **Verificación:** por definir en el CHG.
+- **Historial:** ${today()} — Origen: ${l.key}. Hallazgo registrado; corrección pendiente de CHG aprobado.
+`;
+  return { text: (before || `# Backlog de ${role.toLowerCase()}\n`).replace(/\s*$/, '\n') + item, rule, finding };
+}
+function lessonAgent(input) {
+  const cfg = loadConfig();
+  const base = cfg.panelAgent || cfg.agent;
+  const argv = [];
+  for (let i = 0; i < base.length; i++) {
+    if (['--permission-mode', '--approval-mode'].includes(base[i])) { i++; continue; }
+    if (!['--full-auto', '--dangerously-skip-permissions', '--yolo'].includes(base[i])) argv.push(base[i]);
+  }
+  const prompt = `Prepara la incorporación mínima de una lección al documento destino. NO uses herramientas ni escribas archivos.
+Compara con las reglas existentes: no dupliques reglas equivalentes. Si contradice otra regla, devuelve conflicts con la contradicción; no la resuelvas sin decisión del usuario. Una decisión explícita en la lección puede reemplazar la regla anterior.
+Devuelve SOLO JSON {"rule":"regla concreta final, contenida literalmente en text","reason":"evidencia y motivo","conflicts":[],"text":"documento completo resultante"}.
+Conserva todo el contenido ajeno. Si la regla ya está incorporada, devuelve el documento original y la regla existente en rule. No agregues contenido de producto a una skill general. Si falta el documento, crea un documento mínimo útil con título y regla. No introduzcas reglas ni ejemplos sin evidencia.
+INPUT_JSON\n${JSON.stringify(input)}`;
+  const r = spawnSync(argv[0], argv.slice(1).map(a => a === '{prompt}' ? prompt : a), {
+    cwd: ROOT, encoding: 'utf8', input: argv.includes('{prompt}') ? undefined : prompt,
+    shell: process.platform === 'win32', windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024,
+  });
+  if (r.error || r.status !== 0) throw new Error(`No se pudo preparar la propuesta: ${r.error?.message || r.stderr || `agente terminó con código ${r.status}`}. La lección sigue pendiente.`);
+  let value;
+  try { value = JSON.parse(r.stdout.trim().replace(/^```(?:json)?\s*\n|\n```$/g, '')); }
+  catch { throw new Error('El agente no devolvió una propuesta JSON válida. La lección sigue pendiente.'); }
+  if (!Array.isArray(value.conflicts) || value.conflicts.some(c => typeof c !== 'string') || (typeof value.reason !== 'string' || !value.reason.trim())) throw new Error('Propuesta incompleta.');
+  if (value.conflicts.length) return value;
+  if (typeof value.text !== 'string' || !value.text.trim() || typeof value.rule !== 'string' || !value.rule.trim() || !value.text.includes(value.rule)) throw new Error('La propuesta no contiene la regla declarada.');
+  return value;
+}
+function lessonDiff(before, after) {
+  if (before === after) return '';
+  const a = before.split('\n'), b = after.split('\n');
+  let start = 0, end = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  while (end < a.length - start && end < b.length - start && a[a.length - end - 1] === b[b.length - end - 1]) end++;
+  return `@@ -${start + 1},${a.length - start - end} +${start + 1},${b.length - start - end} @@\n`
+    + a.slice(start, a.length - end).map(l => '-' + l).concat(b.slice(start, b.length - end).map(l => '+' + l)).join('\n');
+}
+function previewLesson(key, requested) {
+  const l = pendingLesson(key);
+  let target = requested.replace(/\\/g, '/');
+  // En el repo fuente, no escribir una copia instalada si está disponible el original.
+  const skill = /^(?:\.claude\/skills|\.agents\/skills)\/([^/]+)\/SKILL\.md$/.exec(target);
+  if (skill && fs.existsSync(path.join(ROOT, 'skills', skill[1], 'SKILL.md'))) target = `skills/${skill[1]}/SKILL.md`;
+  lessonGuard(target);
+  if (target === l.source) throw new Error('El destino no puede ser el documento de origen.');
+  const file = lessonPath(target), existed = fs.existsSync(file), before = existed ? fs.readFileSync(file, 'utf8') : '';
+  const finding = BACKLOG_TARGET.test(target);
+  if (/^(?:LECCI[ÓO]N(?:\([^)]*\))?:\s*)?corregir\s*—/i.test(l.text) && !finding) throw new Error('Una corrección de código debe dirigirse al backlog del rol y continuar mediante un CHG aprobado.');
+  const result = finding ? { ...findingProposal(target, l, before), reason: 'Registrar la evidencia para preparar un CHG; no corrige código.', conflicts: [] }
+    : lessonAgent({ lesson: l.text, evidence: l.source, target, before, scope: target.startsWith('skills/') ? 'shared' : 'project' });
+  const scope = target.startsWith('skills/') ? 'Compartida: fuente de la skill; afecta a los proyectos que usan esta instalación enlazada. Otras máquinas requieren actualizar el repo fuente; las copias del CLI se distribuyen con team update.'
+    : 'Proyecto: solo este repositorio. No cambia otras instalaciones.';
+  if (result.conflicts.length) return { key, target, scope, conflicts: result.conflicts, reason: result.reason, blocked: true };
+  const proposal = { key, target, scope, rule: result.rule, reason: result.reason, conflicts: [], finding: result.finding || null,
+    before, after: result.text, existed, source: l.source, sourceHash: lessonHash(l.sourceText), diff: lessonDiff(before, result.text), duplicate: before === result.text };
+  const token = crypto.randomUUID();
+  fs.writeFileSync(path.join(lessonPreviewDir(), token + '.json'), JSON.stringify(proposal), { flag: 'wx' });
+  return { ...proposal, token };
+}
+function writeLessonFile(file, text) {
+  const tmp = file + '.' + crypto.randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(tmp, text, { flag: 'wx' });
+    fs.renameSync(tmp, file);
+  } finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
+}
+function lessonPreviewDir() {
+  fs.mkdirSync(PREVIEW_DIR, { recursive: true });
+  if (!fs.realpathSync(PREVIEW_DIR).startsWith(fs.realpathSync(ROOT) + path.sep)) throw new Error('La carpeta de propuestas sale del repo.');
+  const ignore = path.join(PREVIEW_DIR, '.gitignore');
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n', { flag: 'wx' });
+  return PREVIEW_DIR;
+}
+function acquireLessonLock(lock) {
+  try {
+    const fd = fs.openSync(lock, 'wx');
+    fs.writeFileSync(fd, String(process.pid));
+    return fd;
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    const pid = Number(fs.readFileSync(lock, 'utf8'));
+    if (Number.isInteger(pid) && pid > 0) {
+      try { process.kill(pid, 0); } catch (err) {
+        if (err.code === 'ESRCH') { fs.unlinkSync(lock); return acquireLessonLock(lock); }
+      }
+    }
+    throw new Error('Otra lección se está aplicando. Reintenta cuando termine.');
+  }
+}
+function acceptLesson(key, target, token) {
+  if (!/^[0-9a-f-]{36}$/.test(token || '')) throw new Error('Primero revisa el diff: team lessons preview <lección> <destino>. Luego acepta con --proposal <token>.');
+  const proposalFile = path.join(lessonPreviewDir(), token + '.json');
+  const p = JSON.parse(fs.readFileSync(proposalFile, 'utf8'));
+  if (p.key !== key || p.target !== target) throw new Error('La propuesta no corresponde a la lección y destino elegidos.');
+  lessonGuard(p.target);
+  const lock = path.join(PREVIEW_DIR, 'apply.lock');
+  const fd = acquireLessonLock(lock);
+  try {
+    const l = pendingLesson(key);
+    if (p.source !== l.source || p.sourceHash !== lessonHash(l.sourceText)) throw new Error('La lección cambió desde la propuesta. Prepara y revisa otra propuesta.');
+    const file = lessonPath(p.target), exists = fs.existsSync(file), current = exists ? fs.readFileSync(file, 'utf8') : '';
+    const applied = exists && current === p.after;
+    if (!applied && (exists !== p.existed || current !== p.before)) throw new Error('El documento cambió desde la propuesta. Prepara y revisa otra propuesta; se conserva el trabajo ajeno.');
+    if (!p.rule || !p.after.includes(p.rule)) throw new Error('La propuesta no contiene la regla aprobada.');
+    if (!applied) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      writeLessonFile(file, p.after);
+    }
+    if (fs.readFileSync(lessonPath(p.target), 'utf8') !== p.after) throw new Error('No se pudo verificar la escritura. La lección sigue pendiente.');
+    const mark = p.finding ? `${p.target}#${p.finding}` : p.target;
+    // Marcar después de verificar. Si falla el marcado, el mismo token recupera la escritura.
+    if (/^CHG-/.test(key)) decideChgLesson(key, mark, true);
+    else {
+      const text = l.sourceText.replace(new RegExp(`^(- ${key} · .+?)[ \\t]*(\\r?)$`, 'm'), (m, a, cr) => `${a} → ${mark}${cr}`);
+      if (text === l.sourceText) throw new Error('No se pudo marcar la lección; reintenta con la misma propuesta.');
+      writeLessonFile(LSN_FILE, text);
+    }
+    if (p.finding) out(`✔ ${key} → hallazgo ${p.finding} registrado en ${p.target}. Corrección pendiente de CHG aprobado.`);
+    else out(`✔ ${key} incorporada y verificada en ${p.target}${p.duplicate ? ' (regla ya existente)' : ''}.`);
+  } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
+}
+function decideChgLesson(key, value, accept) {
+  const [, num, n] = /^CHG-(\d+)#(\d+)$/.exec(key);
+  const c = find(num);
+  const l = chgLessons(c)[+n - 1];
+  if (!l) fail(`No existe la lección ${key}.`);
+  if (l.target || l.discarded !== null) fail(`${key} ya está decidida.`);
+  if (accept && !isLessonTarget(value.split('#')[0])) fail('El destino debe ser un lineamiento (docs/*.md), una skill (…/SKILL.md), CLAUDE.md/AGENTS.md/GEMINI.md o docs/backlog/<ROL>.md');
+  const mark = accept ? value : `descartada: ${value}`;
+  const sec = c.text.search(/^## 9\./m);
+  let count = 0;
+  const head = c.text.slice(0, sec), body = c.text.slice(sec);
+  const updated = body.replace(LESSON_LINE, (m, role, text) => {
+    if (/^ninguna\.?$/i.test(text)) return m;
+    return ++count === +n ? m.replace(/[ \t]*(\r?)$/, ` → ${mark}$1`) : m;
+  });
+  writeLessonFile(c.file, head + updated);
+  if (!accept) out(`✔ ${key} descartada`);
+}
+function decideLesson(args, accept) {
+  if (accept) {
+    const pos = args.indexOf('--proposal');
+    const rest = args.filter((a, i) => a !== '--apply' && a !== '--proposal' && !(pos >= 0 && i === pos + 1));
+    const key = (rest[0] || '').toUpperCase();
+    const target = (rest[1] || '').replace(/\\/g, '/');
+    if (rest.length !== 2) fail('Uso: lessons accept <lección> <destino> --proposal <token>');
+    try { return acceptLesson(key, target, pos >= 0 ? args[pos + 1] : null); } catch (e) { fail(e.message); }
+  }
+  const key = (args[0] || '').toUpperCase(), reason = args.slice(1).join(' ').trim();
+  if (!reason) fail('Uso: lessons discard LSN-NNN|CHG-NNN#n "motivo"');
+  if (/^CHG-\d+#\d+$/.test(key)) return decideChgLesson(key, reason, false);
+  try { pendingLesson(key); } catch (e) { fail(e.message); }
+  fs.writeFileSync(LSN_FILE, fs.readFileSync(LSN_FILE, 'utf8').replace(new RegExp(`^(- ${key} · .+?)[ \\t]*(\\r?)$`, 'm'), (m, a, cr) => `${a} → descartada: ${reason}${cr}`));
+  out(`✔ ${key} descartada`);
+}
+function lessonsCommand(args = []) {
+  if (args[0] === 'preview') {
+    try {
+      if (!args[1] || !args[2]) throw new Error('Uso: lessons preview LSN-NNN|CHG-NNN#n <destino> [--json]');
+      const p = previewLesson(args[1].toUpperCase(), args[2]);
+      if (args.includes('--json')) out(JSON.stringify(p));
+      else {
+        out(`${p.key} → ${p.target}\n${p.scope}\nMotivo: ${p.reason}\nRegla: ${p.rule || '—'}\n${p.conflicts.length ? 'Conflictos: ' + p.conflicts.join('; ') : p.diff || 'La regla ya existe; no se duplicará.'}`);
+        if (p.token) out(`\nPara aceptar exactamente esta propuesta:\nteam lessons accept ${p.key} ${p.target} --proposal ${p.token}`);
+      }
+      return;
+    } catch (e) { fail(e.message); }
+  }
+  if (args[0] === 'accept') return decideLesson(args.slice(1), true);
+  if (args[0] === 'discard') return decideLesson(args.slice(1), false);
+  if (args.includes('--from-commits')) return fromCommits(args);
   if (!fs.existsSync(BK)) fail('No existe docs/backlog/. Ejecuta primero: team init');
+  if (args.includes('--json')) {
+    const changes = listChanges().filter(c => c.folder !== 'archived');
+    out(JSON.stringify({
+      changes: changes.flatMap(c => chgLessons(c).map(l => ({ ...l, id: c.id }))),
+      commits: commitLessons(),
+      unreviewed: changes.filter(c => lessonsSummary(c).unreviewed).map(c => c.id),
+    }, null, 2));
+    return;
+  }
   const all = listChanges().filter(c => c.folder !== 'archived').map(c => ({ c, ...lessonsSummary(c) }));
   const pending = all.flatMap(x => x.items.filter(l => !l.target).map(l => ({ ...l, id: x.c.id })));
   const unreviewed = all.filter(x => x.unreviewed).map(x => x.c.id);
@@ -822,6 +1268,19 @@ function lessonsCommand() {
   pending.forEach(l => out(`  ${l.id}  ${l.role ? `(${l.role}) ` : ''}${l.text}`));
   if (pending.length) out('Al incorporar una, agrega al final de su línea en §9: → docs/ARCHIVO.md');
   if (unreviewed.length) out(`Cerrados sin revisar: ${unreviewed.join(', ')}`);
+  const fc = commitLessons();
+  if (fc.length) {
+    const p = fc.filter(l => l.decision === 'pendiente');
+    out(`\nDesde commits: ${p.length} por decidir · ${fc.filter(l => l.decision === 'incorporada').length} incorporadas · ${fc.filter(l => l.decision === 'descartada').length} descartadas`);
+    p.forEach(l => out(`  ${l.id}  ${l.text}`));
+    if (p.length) out('Revisa: team lessons preview LSN-NNN docs/ARCHIVO.md · team lessons discard LSN-NNN "motivo"');
+  }
+}
+function closedDate(text) {
+  const value = /\*\*Cerrado:\*\*[ \t]*(\d{4}-\d{2}-\d{2})(?=\s|$|·)/.exec(text.split(/^## /m)[0])?.[1];
+  if (!value) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 }
 function snapshot() {
   const base = { project: path.basename(ROOT), root: ROOT, version: VERSION, copyVersion: copyVersion(ROOT) };
@@ -831,11 +1290,11 @@ function snapshot() {
     initialized: true,
     changes: listChanges().map(c => ({
       id: c.id, title: c.title, state: c.state, level: c.level, folder: c.folder, model: c.model,
-      file: rel(c.file), done: c.done, total: c.total,
+      file: rel(c.file), done: c.done, total: c.total, closedAt: closedDate(c.text),
       tasks: c.tasks.map(t => ({
         id: (/^(T\d+)/.exec(t[2]) || [])[1] || '',
         title: t[2].split('—')[0].replace(/^T\d+\s*·\s*/, '').trim(),
-        resp: (/Resp:\s*([^—]+)/.exec(t[2]) || [])[1]?.trim() || '',
+        resp: canonicalRole((/Resp:\s*([^—]+)/.exec(t[2]) || [])[1]?.trim() || ''),
         done: t[1] !== ' ',
       })),
       roles: roles(c),
@@ -853,7 +1312,9 @@ function nextCommand(idArg) {
   active.forEach(c => out(`${c.id}  ${c.state.padEnd(16)} ${nextStep(c)}`));
 }
 function summary() {
-  out(`team ${VERSION}`);
+  const profile = loadProfile();
+  out(`team ${VERSION}${profile?.alias || profile?.nombre ? ` · hola, ${profile.alias || profile.nombre}` : ''}`);
+  if (!profile) out('Aún no sabemos cómo llamarte: team profile set alias="…" rol="…" detalle=breve');
   if (!fs.existsSync(BK)) { out('\nEste repo aún no usa el equipo. Para instalarlo: team init'); out('Ver todos los comandos: team help'); return; }
   const all = listChanges();
   const active = all.filter(c => !['done', 'archived'].includes(c.folder));
@@ -869,7 +1330,7 @@ function help(topic) {
   if (topic && HELP[topic]) { const [u, d, e] = HELP[topic]; out(`${u}\n\n${d}\n\nEjemplo:\n  ${e}`); return; }
   if (topic) out(`Comando desconocido: ${topic}\n`);
   out('team — CLI del equipo de skills   (team <comando>, o node .claude/team.mjs <comando>)\n');
-  const groups = [['Instalar y ver', ['init', 'ui', 'status', 'next', 'lessons', 'show', 'help']], ['Crear', ['quick', 'new', 'level']], ['Especificar', ['validate', 'critique', 'approve']], ['Implementar', ['start', 'loop', 'verify', 'reopen']], ['Terminar', ['close', 'archive']], ['Proyectos', ['update', 'projects']]];
+  const groups = [['Instalar y ver', ['init', 'ui', 'status', 'next', 'lessons', 'show', 'help']], ['Crear', ['quick', 'new', 'level']], ['Especificar', ['validate', 'critique', 'approve']], ['Implementar', ['start', 'loop', 'verify', 'reopen']], ['Terminar', ['close', 'archive']], ['Proyectos', ['update', 'projects', 'profile']]];
   for (const [g, cmds] of groups) { out(g); cmds.forEach(k => out(`  ${HELP[k][0].padEnd(52)} ${HELP[k][1].split(/[.:] /)[0].replace(/\.$/, '').slice(0, 70)}`)); out(''); }
   out('Más detalle: help <comando>  ·  Qué usar según la tarea: help flujo');
 }
@@ -919,8 +1380,9 @@ switch (cmd) {
   }
 
   case 'next': nextCommand(args[0]); break;
+  case 'profile': profileCommand(args); break;
 
-  case 'lessons': lessonsCommand(); break;
+  case 'lessons': lessonsCommand(args); break;
 
   case 'status': {
     if (args.includes('--json')) { out(JSON.stringify(snapshot(), null, 2)); break; }
@@ -946,7 +1408,7 @@ switch (cmd) {
     if (!fs.existsSync(panel)) fail('El panel solo está en la instalación global. Usa el comando: team ui');
     const { startPanel } = await import(pathToFileURL(panel).href);
     const i = args.indexOf('--port');
-    startPanel({ cli: SELF, projects: loadProjects, version: VERSION, port: i >= 0 ? +args[i + 1] : 4599, open: !args.includes('--no-open'), log: out });
+    startPanel({ cli: SELF, projects: loadProjects, version: VERSION, port: i >= 0 ? +args[i + 1] : 4599, open: !args.includes('--no-open'), browser: args.includes('--browser'), log: out });
     break;
   }
 
@@ -969,14 +1431,15 @@ switch (cmd) {
     const r = validate(c, { forApproval: true });
     if (r.errors.length) { report(c, r); fail(`${c.id} no se puede aprobar todavía.`); }
     let t = setState(c.text, 'Aprobado'); t = setDate(t, 'Aprobado', today()); t = addHistory(t, 'Aprobado por el usuario (Compuerta 2)');
-    save(c, t); out(`✔ ${c.id} Aprobado. Siguiente: /dev-implementer ${c.id}`);
+    save(c, t); out(`✔ ${c.id} Aprobado. Siguiente: /developer ${c.id}`);
+    r.warnings.forEach(w => out(`⚠ ${w}`));
     break;
   }
 
   case 'start': {
     const c = find(args[0]);
     if (c.state === 'En desarrollo') { out(`${c.id} ya está En desarrollo.`); break; }
-    if (c.state !== 'Aprobado') fail(`${c.id} está en "${c.state}". Solo se inicia un cambio Aprobado (usa /dev-team-lead).`);
+    if (c.state !== 'Aprobado') fail(`${c.id} está en "${c.state}". Solo se inicia un cambio Aprobado (usa /team).`);
     const active = listChanges().filter(x => x.state === 'En desarrollo');
     if (active.length && !args.includes('--force')) fail(`Ya hay un cambio En desarrollo: ${active.map(x => x.id).join(', ')}. Termínalo o usa --force.`);
     let t = setState(c.text, 'En desarrollo'); t = addHistory(t, 'Movido a in-progress/ (En desarrollo)');
@@ -987,8 +1450,8 @@ switch (cmd) {
   case 'verify': {
     const c = find(args[0]);
     if (c.state !== 'En desarrollo') fail(`${c.id} está en "${c.state}"; debe estar En desarrollo.`);
-    const pendingDev = c.tasks.filter(t => t[1] === ' ' && /Resp:\s*dev-implementer/i.test(t[2]));
-    if (pendingDev.length) fail(`Faltan tareas de dev-implementer: ${pendingDev.map(t => (/^(T\d+)/.exec(t[2]) || [])[1]).join(', ')}`);
+    const pendingDev = c.tasks.filter(t => t[1] === ' ' && /Resp:\s*(?:developer|dev-implementer)(?=\s*(?:—|$))/i.test(t[2]));
+    if (pendingDev.length) fail(`Faltan tareas de developer: ${pendingDev.map(t => (/^(T\d+)/.exec(t[2]) || [])[1]).join(', ')}`);
     let t = setState(c.text, 'En verificación'); t = addHistory(t, 'Implementación terminada → En verificación');
     save(c, t); out(`✔ ${c.id} En verificación. Siguiente: /qa-tester verificación de ${c.id}`);
     break;
@@ -1005,12 +1468,25 @@ switch (cmd) {
 
   case 'close': {
     const c = find(args[0]);
+    const fi = args.indexOf('--force');
+    if (fi !== -1) {
+      const why = args.slice(fi + 1).join(' ').trim();
+      if (!why) fail('Uso: close CHG-NNN --force "motivo"');
+      if (!['Aprobado', 'En desarrollo', 'En verificación'].includes(c.state)) fail(`${c.id} está en "${c.state}"; --force solo cierra cambios Aprobados, En desarrollo o En verificación.`);
+      const pending = c.tasks.filter(t => t[1] === ' ');
+      let t = c.text.replace(/^- \[ \] (.*)$/gm, (m, line) => /<!--/.test(line) ? m : `- [x] ${line} (cerrada por el usuario sin verificar)`);
+      t = setState(t, 'Cerrado'); t = setDate(t, 'Cerrado', today());
+      t = addHistory(t, `Cerrado por el usuario sin verificación${pending.length ? ` (pendientes: ${pending.map(x => (/^(T\d+)/.exec(x[2]) || [])[1]).join(', ')})` : ''}: ${why} → done/`);
+      const dir = save(c, t, 'done'); out(`✔ ${c.id} Cerrado por el usuario → ${rel(dir)}`);
+      if (!lessonsOf(c).declared) out(`⚠ ${c.id} no declara lecciones. Agrega en §9 "LECCIÓN(rol): texto", o "LECCIÓN: ninguna" si no hubo.`);
+      break;
+    }
     if (!(c.state === 'En verificación' || (c.level === 'XS' && c.state === 'En desarrollo'))) fail(`${c.id} está en "${c.state}"; solo se cierra desde En verificación${c.level === 'XS' ? '' : ' (los XS también desde En desarrollo)'}.`);
     const pending = c.tasks.filter(t => t[1] === ' ');
     if (pending.length) fail(`Tareas sin marcar: ${pending.map(t => (/^(T\d+)/.exec(t[2]) || [])[1]).join(', ')}`);
     let t = setState(c.text, 'Cerrado'); t = setDate(t, 'Cerrado', today()); t = addHistory(t, 'Cerrado por el usuario (Compuerta 3) → done/');
     const dir = save(c, t, 'done'); out(`✔ ${c.id} Cerrado → ${rel(dir)}`);
-    if (c.level !== 'XS' && !lessonsOf(c).declared) out(`⚠ ${c.id} no declara lecciones. Agrega en §9 "LECCIÓN(rol): texto", o "LECCIÓN: ninguna" si no hubo.`);
+    if (!lessonsOf(c).declared) out(`⚠ ${c.id} no declara lecciones. Agrega en §9 "LECCIÓN(rol): texto", o "LECCIÓN: ninguna" si no hubo.`);
     break;
   }
 
