@@ -19,7 +19,7 @@ _Última actualización: 2026-12-09_
 | CHG-011 | M | Dictados como sección propia | in-progress | En verificación | 5/6 |
 | CHG-012 | M | Diccionario como sección propia | in-progress | En verificación | 4/5 |
 | CHG-013 | M | Ajustes unificados en una sola sección | in-progress | En verificación | 5/6 |
-| CHG-014 | M | Widget de grabación más claro | to-do | Borrador | 0/0 |
+| CHG-014 | M | Widget de grabación más claro | in-progress | En verificación | 6/7 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

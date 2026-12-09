@@ -203,7 +203,7 @@ class ManagerShellTest(unittest.TestCase):
     WIDGET_SETTINGS = ('outputDir', 'outputBrowse', 'outputReset', 'outputOpen', 'outputInfo', 'live', 'model',
                        'dlBtn', 'importBtn', 'dlsource', 'modelHint', 'modelSource', 'speechDetection',
                        'unloadModels', 'cpuField', 'cpumode', 'insightDefault', 'lang', 'dict', 'browse', 'dictOpen',
-                       'dictInfo')
+                       'dictInfo', 'opacity', 'opv', 'ophover')  # transparency moved in CHG-014
     ANALYSIS_SETTINGS = ('baseUrl', 'apiModel', 'apiKey', 'keyState', 'clearKey', 'automatic', 'outputParam',
                          'contextTokens', 'outputTokens', 'partialTokens', 'consolidationTokens', 'finalTokens',
                          'requestsMinute', 'tokensMinute', 'tokenizerEncoding', 'chunkChars', 'maxCalls', 'timeout',
@@ -211,7 +211,10 @@ class ManagerShellTest(unittest.TestCase):
                          'diagnosticsState', 'diagnosticsList', 'settingsState', 'testApi')
     DICTATION_SETTINGS = ('dictationHotkey', 'dictationSounds', 'dictationLanguage', 'dictationRetention',
                           'dictationEnabled', 'dictationSettingsError')
-    QUICK_SETTINGS = ('opacity', 'opv', 'ophover', 'copy', 'open', 'moreSettings')
+    # CHG-014: the widget ⋯ menu, in order, with the ids the header buttons had.
+    WIDGET_MENU = (('menuitem', 'sessions', 'Abrir reuniones'), ('menuitem', 'copy', 'Copiar texto'),
+                   ('menuitem', 'open', 'Abrir .txt'), ('menuitemcheckbox', 'pin', 'Fijar encima'),
+                   ('menuitemcheckbox', 'discretion', 'Modo discreto'), ('menuitem', 'openSettings', 'Ajustes…'))
 
     def test_settings_section(self):
         """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
@@ -245,19 +248,43 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn("route.format('ajustes', 'dictado')", read('dictations.js'))
         self.assertIn('window.showSettings', read('settings.js'))
 
-    def test_widget_quick_settings(self):
-        """CHG-013: the widget ⚙ keeps a quick panel; model and language come from Ajustes."""
+    def test_widget_settings_moved(self):
+        """CHG-013/014: the widget repeats no setting; model, language and transparency come from Ajustes."""
         widget = read('index.html')
-        for name in self.QUICK_SETTINGS:
-            with self.subTest(kept=name):
-                self.assertIn(f'id="{name}"', widget)
-        for name in self.WIDGET_SETTINGS:
+        for name in self.WIDGET_SETTINGS + ('settings', 'gear', 'moreSettings'):
             with self.subTest(moved=name):
                 self.assertNotIn(f'id="{name}"', widget)
-        self.assertIn('>Más ajustes…</button>', widget)
         self.assertIn("sessionAction('/start', { title: $('title').textContent })", widget)
         self.assertIn("openManager('#/ajustes')", read('session.js'))
         self.assertNotIn('insightDefault', read('insights.js'))
+        self.assertIn("api('/opacity', 'POST'", read('settings.js'))
+        self.assertIn('Transparencia del widget', read('manager.html'))
+
+    def test_widget_header_menu(self):
+        """CHG-014: the header keeps title, sources, ⋯, minimize and close; the rest lives in the ⋯ menu."""
+        widget = read('index.html')
+        header = widget[widget.index('<header'):widget.index('</header>')]
+        menu = header[header.index('<div id="widgetMenu"'):header.index('</div>', header.index('<div id="widgetMenu"'))]
+        self.assertIn('class="ui-menu" role="menu"', menu)
+        items = re.findall(r'role="(menuitem\w*)" id="(\w+)"[^>]*>([^<]+)<', menu)
+        self.assertEqual(tuple(items), self.WIDGET_MENU)
+        self.assertEqual(menu.count('<hr>'), 2)
+        self.assertIn('id="widgetMenuButton" title="Más acciones" aria-label="Más acciones"', header)
+        self.assertIn('id="reveal" title="Mostrar contenido"', header)
+        for name in ('min', 'close'):
+            self.assertIn(f'id="{name}"', header)
+        outside = header.replace(menu, '')
+        self.assertEqual(re.findall(r'<button[^>]*class="ic[^"]*" id="(\w+)"', outside), ['widgetMenuButton', 'reveal', 'min', 'close'])
+        self.assertIn('<script src="/static/ui-menu.js"></script>', widget)
+        self.assertIn("ui.menu($('widgetMenuButton'), $('widgetMenu'))", read('session.js'))
+        self.assertIn('[role=menuitemcheckbox]', read('ui-menu.js'))
+        self.assertIn('.ui-menu {', read('tokens.css'))
+        self.assertNotIn('.ui-menu', read('manager.css'))
+        # Footer hierarchy: only the main button is filled; Terminar is never red.
+        self.assertIn('background: var(--accent-bg); border: 1px solid var(--accent-line)', widget)
+        self.assertNotIn('#toggle.on', widget)
+        self.assertIn("--lvl", widget)
+        self.assertIn('body.discreet #reveal { display:grid; }', widget)
 
 
 if __name__ == '__main__':

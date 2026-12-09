@@ -2511,7 +2511,7 @@ def dict_state():
 
 @app.get("/info")
 def info():
-    return {"window": window is not None, **dict_state()}
+    return {"window": window is not None, "pinned": bool(getattr(window, "on_top", False)), **dict_state()}
 
 
 class DictationSettingsReq(BaseModel):

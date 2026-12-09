@@ -37,6 +37,11 @@
   $('outputOpen').onclick = () => api('/open-output', 'POST').catch(e => status('outputInfo', e.message, 'error'));
   $('live').onchange = () => save({live_partials: $('live').checked});
   $('speechDetection').onchange = () => save({speech_detection: $('speechDetection').checked});
+  // Widget transparency (CHG-014): the window follows the slider live; the value is saved on release.
+  const showOpacityValue = () => { $('opv').textContent = $('opacity').value + ' %'; };
+  $('opacity').oninput = () => { showOpacityValue(); api('/opacity', 'POST', {value: $('opacity').value / 100}).catch(() => {}); };
+  $('opacity').onchange = () => save({opacity: $('opacity').value / 100});
+  $('ophover').onchange = () => save({opacity_hover: $('ophover').checked});
 
   // ── Modelo e idioma
   const shortModel = label => String(label || '').replace(/\s+[(—].*$/, '');
@@ -123,6 +128,8 @@
     if (modelInfo[s.model] && !editing($('model')) && !locked()) $('model').value = s.model;
     $('lang').value = s.language; $('cpumode').value = s.cpu_mode; $('dlsource').value = s.download_source;
     $('live').checked = s.live_partials; $('speechDetection').checked = s.speech_detection; $('unloadModels').checked = s.unload_models_when_idle;
+    if (!editing($('opacity'))) { $('opacity').value = Math.round(s.opacity * 100); showOpacityValue(); }
+    $('ophover').checked = s.opacity_hover;
     showOutput(s); showDict(s); syncModel();
   }
   async function loadGeneral() {

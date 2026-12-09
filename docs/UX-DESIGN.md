@@ -72,7 +72,8 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 - No hay pliegue de «Avanzado»: cada ajuste va bajo un grupo con título.
 - Un cambio se guarda al hacerlo. Los campos de texto (rutas, días) se guardan al confirmar (Enter o al salir del campo), no en cada tecla; si el servidor rechaza un valor, la fila dice por qué y vuelve al guardado. Solo los grupos con credenciales (Análisis) llevan un botón Guardar y «Probar conexión», y una recarga no pisa lo que se está escribiendo.
 - Mientras hay una reunión en curso, lo que la reunión ya usa (modelo, idioma, uso del procesador) queda desactivado con «Termina la reunión para cambiarlo».
-- El widget no repite ajustes: su ⚙ es un panel rápido (transparencia, Copiar texto, Abrir .txt) con «Más ajustes…», que abre esta sección.
+- El widget no repite ajustes: su menú ⋯ tiene «Ajustes…», que abre esta sección. La transparencia del widget está en Captura y audio y se aplica al instante (CHG-014).
+- Anatomía del widget (CHG-014): cabecera con título, fuentes YO/OT, ⋯ (Abrir reuniones, Copiar texto, Abrir .txt · Fijar encima, Modo discreto · Ajustes…), — y ✕; pie con las fuentes (el nivel las llena por dentro), marcar, respaldo, Terminar (secundario, nunca rojo) e Iniciar/Pausar (el único relleno). En modo discreto: estado, ojo «Mostrar contenido», Terminar y el botón principal.
 - Si la interfaz muestra una elección, esa elección se guarda en el momento de hacerla (lección de CHG-007).
 
 ## 6. Estados

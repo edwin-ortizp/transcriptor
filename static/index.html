@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/tokens.css">
 <script src="/static/icons.js"></script>
 <script src="/static/ui-dialogs.js"></script>
+<script src="/static/ui-menu.js"></script>
 <style>
   * { box-sizing: border-box; font-family: var(--font); }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-size: var(--fs-body); overflow: hidden; }
@@ -33,7 +34,6 @@
   .ic { width: 26px; height: 26px; border-radius: var(--r-control); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-body); }
   .ic:hover { background: var(--surface); color: var(--text); }
   .ic.active { color: var(--accent); background: var(--surface); }
-  #pin:not(.active) { opacity: .6; }
   .ic.x:hover { background: var(--rec); color: var(--text); }
 
   .divider { height: 1px; background: var(--line); margin: 0 14px; }
@@ -54,28 +54,17 @@
   .line.partial .say::after { content: '▍'; margin-left: 2px; color: var(--accent); animation: blink 1s infinite; font-style: normal; }
   .note { font-size: var(--fs-meta); color: var(--muted); text-align: center; margin: 0 0 10px; font-style: italic; }
 
-  /* Ajustes */
-  #settings { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; padding: 12px 16px;
-              transform: translateY(8px); opacity: 0; pointer-events: none; transition: .18s ease; }
-  #settings.open { transform: none; opacity: 1; pointer-events: auto; }
-  .field { margin-bottom: 14px; }
-  .field > label, .lbl { display: block; font-size: var(--fs-desc); font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em; }
-  select, .txt { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-control); padding: 7px 8px; outline: none; }
-  select:focus, .txt:focus { border-color: var(--accent); }
-  select:disabled { opacity: .5; }
   [hidden] { display: none !important; }
-  .check { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; cursor: pointer; }
-  .field > label.check { text-transform: none; letter-spacing: 0; font-size: var(--fs-body); font-weight: 400; color: var(--text); margin: 6px 0; }
-  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
-  .row { display: flex; gap: 6px; margin-top: 6px; }
   .btn { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-control); padding: 6px 10px; font-weight: 700; font-size: var(--fs-ui); }
-  .btn:hover { border-color: var(--accent); color: var(--accent); }
-  .hint { font-size: var(--fs-desc); color: var(--muted); margin-top: 4px; }
-  .hint.ok { color: var(--ok); } .hint.err { color: var(--danger); }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .btn:hover { border-color: var(--accent); }
+  /* Keyboard focus is always visible (CHG-014). */
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .menu-anchor { position: relative; display: inline-flex; }
+  #widgetMenu { cursor: default; }
+  /* The eye only shows in discreet mode, where a menu does not fit in 64 px. */
+  #reveal { display: none; }
 
   button:disabled { opacity: .45; cursor: default; }
-  .hint { overflow-wrap: anywhere; }
   footer { flex-wrap: wrap; }
   #toggle { padding: 6px 10px; font-size: var(--fs-desc); }
   #finish { padding: 6px 8px; font-size: var(--fs-desc); }
@@ -102,12 +91,14 @@
   .menu .ck { width: 14px; color: var(--accent); flex: none; }
   .wave { display: flex; align-items: center; gap: 3px; height: 26px; }
   .wave i { width: 3px; height: 4px; background: var(--accent); border-radius: var(--r-badge); transition: height .12s ease; }
+  /* The main button is the only filled one; Terminar is secondary and never red (CHG-014). */
   #toggle { display: flex; align-items: center; gap: 6px; padding: 6px 16px; border-radius: var(--r-pill); font-weight: 700;
-            border: 1px solid var(--accent); color: var(--accent); }
-  #toggle:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  #toggle.on { border-color: var(--rec); color: var(--text); }
-  #toggle.on .dot { color: var(--rec); }
-  #toggle.on:hover { background: color-mix(in srgb, var(--rec) 12%, transparent); }
+            background: var(--accent-bg); border: 1px solid var(--accent-line); color: var(--text); }
+  #toggle:hover { border-color: var(--accent); }
+  #toggle .dot { color: var(--rec); }
+  #finish { border-radius: var(--r-pill); }
+  /* Each source pill fills from the bottom with its level (--lvl, 0–1, set by animate()). */
+  .src .tg { background: linear-gradient(to top, var(--accent-tint) calc(var(--lvl, 0) * 100%), transparent 0); }
   #toggle.pause-only { width: 34px; height: 34px; padding: 0; justify-content: center; flex-shrink: 0; }
   #toggle.pause-only .dot, #toggle.pause-only #tlabel { display: none; }
   #toggle .pause-icon { display: grid; width: 16px; height: 16px; }
@@ -137,10 +128,11 @@
   #privacySurface { position:absolute; inset:0; display:grid; place-content:center; text-align:center; color:var(--muted); }
   body.discreet #privacySurface { display:grid !important; }
   body.discreet #title, body.discreet .avatars { visibility:hidden; }
-  body.discreet #log, body.discreet #settings, body.discreet #preparation,
+  body.discreet #log, body.discreet #preparation,
   body.discreet #insightCard, body.discreet #markerList, body.discreet #backupInfo, body.discreet #playback,
   body.discreet #sessionTools, body.discreet #status, body.discreet #context, body.discreet .src,
-  body.discreet #mark, body.discreet #wave, body.discreet #menu, body.discreet .tools button:not(#discretion) { display:none !important; }
+  body.discreet #mark, body.discreet #wave, body.discreet #menu, body.discreet .tools > :not(#reveal) { display:none !important; }
+  body.discreet #reveal { display:grid; }
   body.discreet #title { pointer-events:none; }
   body.discreet { width:320px; max-width:100vw; height:64px; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:62px; position:relative; }
   body.discreet header { padding:0 6px; gap:5px; min-width:0; }
@@ -168,10 +160,19 @@
     </div>
   </div>
   <div class="tools">
-    <button class="ic" id="sessions" title="Sesiones" aria-label="Abrir sesiones" data-icon="sessions"></button>
-    <button class="ic" id="discretion" title="Ocultar contenido" aria-label="Ocultar contenido" aria-pressed="false" data-icon="privacy"></button>
-    <button class="ic" id="pin" title="Fijar encima" aria-label="Fijar encima" data-icon="pin"></button>
-    <button class="ic" id="gear" title="Ajustes" aria-label="Ajustes" data-icon="settings"></button>
+    <!-- Less frequent actions live in ⋯ (CHG-014); the ids are the ones the buttons had. -->
+    <span class="menu-anchor"><button class="ic" id="widgetMenuButton" title="Más acciones" aria-label="Más acciones" data-icon="more"></button>
+      <div id="widgetMenu" class="ui-menu" role="menu" aria-label="Acciones del widget" hidden>
+        <button type="button" role="menuitem" id="sessions">Abrir reuniones</button>
+        <button type="button" role="menuitem" id="copy">Copiar texto</button>
+        <button type="button" role="menuitem" id="open" disabled>Abrir .txt</button>
+        <hr>
+        <button type="button" role="menuitemcheckbox" id="pin" class="win" aria-checked="false">Fijar encima</button>
+        <button type="button" role="menuitemcheckbox" id="discretion" aria-checked="false">Modo discreto</button>
+        <hr>
+        <button type="button" role="menuitem" id="openSettings">Ajustes…</button>
+      </div></span>
+    <button class="ic" id="reveal" title="Mostrar contenido" aria-label="Mostrar contenido" data-icon="privacy"></button>
     <button class="ic win" id="min" title="Minimizar" aria-label="Minimizar" data-icon="minimize"></button>
     <button class="ic x win" id="close" title="Cerrar" aria-label="Cerrar" data-icon="close"></button>
   </div>
@@ -200,25 +201,6 @@
     <div id="listening" hidden>Escuchando<span class="d">.</span><span class="d">.</span><span class="d">.</span></div>
   </div>
 
-  <!-- Quick panel (CHG-013): every other setting lives in Ajustes of the main window. -->
-  <div id="settings" role="region" aria-label="Ajustes rápidos">
-    <div class="field win">
-      <label for="opacity">Transparencia · <span id="opv"></span></label>
-      <input type="range" id="opacity" min="30" max="100" step="5">
-      <label class="check"><input type="checkbox" id="ophover"> Opaca al pasar el mouse</label>
-    </div>
-    <div class="field">
-      <span class="lbl">Transcripción</span>
-      <div class="row">
-        <button class="btn" id="copy">Copiar texto</button>
-        <button class="btn" id="open">Abrir .txt</button>
-      </div>
-    </div>
-    <div class="field">
-      <button class="btn" id="moreSettings">Más ajustes…</button>
-      <div class="hint">Modelo, idioma, carpeta, dictado y análisis</div>
-    </div>
-  </div>
 </main>
 
 <div id="status"></div>
@@ -237,7 +219,7 @@
   <button class="ic" id="backup" aria-pressed="false" title="Respaldo de audio" aria-label="Respaldo de audio" data-icon="backup"></button>
   <div class="spacer"></div>
   <div class="menu" id="menu" hidden></div>
-  <button id="finish" class="btn" hidden>Terminar</button>
+  <button id="finish" class="btn" title="Terminar y guardar la reunión" hidden>Terminar</button>
   <button id="toggle" title="Iniciar" aria-label="Iniciar"><span class="dot" aria-hidden="true">●</span><span id="tlabel">Iniciar</span><span class="pause-icon" data-icon="pause" hidden></span></button>
 </footer>
 
@@ -275,7 +257,7 @@ $('title').onblur = () => {
 // --- Arrastre nativo de la ventana ---
 let isWindow = false;
 document.querySelector('header').addEventListener('mousedown', e => {
-  if (!isWindow || e.button !== 0 || editing() || e.detail > 1 || e.target.closest('button')) return;
+  if (!isWindow || e.button !== 0 || editing() || e.detail > 1 || e.target.closest('button, .ui-menu')) return;
   e.preventDefault();
   post('/drag');
 });
@@ -292,6 +274,7 @@ function animate() {
   });
   for (const k of ['Yo', 'Otros']) {
     $('av-' + k).classList.toggle('talk', running && levels[k] > 0.08);
+    $('src-' + k).style.setProperty('--lvl', running ? Math.min(1, levels[k] * 1.6).toFixed(2) : 0);
     levels[k] *= 0.85;
   }
   setTimeout(() => requestAnimationFrame(animate), 90);
@@ -359,16 +342,17 @@ function closeMenu() { $('menu').hidden = true; }
 document.addEventListener('click', e => { if (!$('menu').contains(e.target)) closeMenu(); });
 
 // --- Transparencia ---
-let opacity = 1, opHover = true;
+// Chosen in Ajustes › Captura y audio (CHG-014); applied here when it changes, unless the pointer is over the
+// widget with «Opaca al pasar el mouse».
+let opacity = 1, opHover = true, pointerInside = false;
 const applyOpacity = v => isWindow && post('/opacity', { value: v });
-$('opacity').oninput = () => {
-  opacity = $('opacity').value / 100; $('opv').textContent = $('opacity').value + ' %';
-  applyOpacity(opacity);
-};
-$('opacity').onchange = () => post('/settings', { opacity });
-$('ophover').onchange = () => { opHover = $('ophover').checked; post('/settings', { opacity_hover: opHover }); };
-document.documentElement.addEventListener('mouseenter', () => { if (opHover && opacity < 1) applyOpacity(1); });
-document.documentElement.addEventListener('mouseleave', () => { if (opacity < 1) applyOpacity(opacity); });
+function showOpacity(s) {
+  const changed = s.opacity !== opacity || s.opacity_hover !== opHover;
+  opacity = s.opacity; opHover = s.opacity_hover;
+  if (changed && !(pointerInside && opHover)) applyOpacity(opacity);
+}
+document.documentElement.addEventListener('mouseenter', () => { pointerInside = true; if (opHover && opacity < 1) applyOpacity(1); });
+document.documentElement.addEventListener('mouseleave', () => { pointerInside = false; if (opacity < 1) applyOpacity(opacity); });
 function clearTranscript() {
   document.querySelectorAll('#log .line, #log .note').forEach(el => el.remove());
   $('empty').hidden = false;
@@ -491,6 +475,7 @@ async function loadSaved() {
   const s = await fetch('/settings').then(r => r.json());
   savedModel = s.model || null;
   showContext();
+  showOpacity(s);
   return s;
 }
 
@@ -511,13 +496,11 @@ $('toggle').onclick = async () => {
   if (sessionState !== 'ready') return;
   const m = modelInfo[savedModel];
   if (m && m.download) { $('status').textContent = 'Descarga el modelo en Ajustes'; $('status').title = $('status').textContent; return; }
-  $('settings').classList.remove('open'); $('gear').classList.remove('active');
   // The server uses the model and language saved in Ajustes.
   return sessionAction('/start', { title: $('title').textContent });
 };
 $('finish').onclick = () => sessionAction('/stop');
-$('gear').onclick = () => $('gear').classList.toggle('active', $('settings').classList.toggle('open'));
-$('pin').onclick = async () => $('pin').classList.toggle('active', (await post('/pin')).pinned);
+$('pin').onclick = async () => $('pin').setAttribute('aria-checked', String((await post('/pin')).pinned));
 $('min').onclick = () => post('/minimize');
 $('close').onclick = async () => {
   const r = await post('/close');
@@ -527,7 +510,8 @@ $('close').onclick = async () => {
     post('/close', { force: true });
 };
 $('copy').onclick = () => navigator.clipboard.writeText(
-  [...document.querySelectorAll('.line:not(.partial)')].map(l => `[${l.querySelector('.meta span:last-child').textContent}] [${l.querySelector('.tag').textContent}] ${l.querySelector('.say').textContent}`).join('\n'));
+  [...document.querySelectorAll('.line:not(.partial)')].map(l => `[${l.querySelector('.meta span:last-child').textContent}] [${l.querySelector('.tag').textContent}] ${l.querySelector('.say').textContent}`).join('\n'))
+  .then(() => { $('status').textContent = 'Texto copiado'; }, e => { $('status').textContent = e.message; });
 $('open').onclick = () => post('/open');
 
 // --- Carga inicial ---
@@ -539,12 +523,11 @@ Promise.all([
   fetch('/sources').then(r => r.json()),
 ]).then(([info, s, dev, _, src]) => {
   isWindow = info.window;
-  if (!isWindow) document.querySelectorAll('#pin, .win').forEach(el => el.style.display = 'none');
+  if (!isWindow) document.querySelectorAll('.win').forEach(el => el.hidden = true);
+  $('pin').setAttribute('aria-checked', String(!!info.pinned));
   devices = dev;
   showSources(src);
-  opacity = s.opacity; opHover = s.opacity_hover;
-  $('opacity').value = Math.round(opacity * 100); $('opv').textContent = $('opacity').value + ' %';
-  $('ophover').checked = opHover;
+  opacity = null; showOpacity(s);
 });
 </script>
 <script src="/static/session.js"></script>

@@ -1,11 +1,13 @@
 // Small action menus opened from a "⋯" button (docs/UI-DESIGN.md §6).
-//   ui.menu(button, menu): menu is a [role=menu] element whose buttons are [role=menuitem].
+//   ui.menu(button, menu): menu is a [role=menu] element whose buttons are [role=menuitem],
+//   [role=menuitemradio] or [role=menuitemcheckbox] (the caller keeps aria-checked up to date).
 // Opens below the button, aligned right; ↑/↓, Inicio, Fin and Esc work; the focus returns to the button.
 (function () {
+  const ITEMS = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
   let openMenu = null;
 
   function items(menu) {
-    return [...menu.querySelectorAll('[role=menuitem], [role=menuitemradio]')].filter((item) => !item.disabled && !item.hidden);
+    return [...menu.querySelectorAll(ITEMS)].filter((item) => !item.disabled && !item.hidden);
   }
 
   function close(focusButton) {
@@ -31,14 +33,14 @@
     button.setAttribute('aria-expanded', 'false');
     if (!menu.id) menu.id = 'menu-' + Math.random().toString(36).slice(2);
     button.setAttribute('aria-controls', menu.id);
-    menu.querySelectorAll('[role=menuitem], [role=menuitemradio]').forEach((item) => item.setAttribute('tabindex', '-1'));
+    menu.querySelectorAll(ITEMS).forEach((item) => item.setAttribute('tabindex', '-1'));
     button.addEventListener('click', (event) => {
       event.stopPropagation();
       if (openMenu && openMenu.menu === menu) close(true); else open(button, menu);
     });
     // Item handlers run first (target phase); then the menu closes.
     menu.addEventListener('click', (event) => {
-      if (event.target.closest('[role=menuitem], [role=menuitemradio]')) close(true);
+      if (event.target.closest(ITEMS)) close(true);
     });
     menu.addEventListener('keydown', (event) => {
       const list = items(menu), index = list.indexOf(document.activeElement);

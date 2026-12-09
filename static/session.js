@@ -7,13 +7,11 @@ function setPrivate(enabled) {
   if (enabled && !privateView) window.ui?.cancel();
   privateView = enabled;
   if (enabled) {
-    closeMenu(); $('settings').classList.remove('open'); $('gear').classList.remove('active');
+    closeMenu(); window.ui?.closeMenus?.();
     $('title').blur(); document.getSelection()?.removeAllRanges(); document.activeElement?.blur();
   }
   document.body.classList.toggle('discreet', enabled);
-  $('discretion').setAttribute('aria-pressed', String(enabled));
-  $('discretion').title = enabled ? 'Mostrar contenido' : 'Ocultar contenido';
-  $('discretion').setAttribute('aria-label', $('discretion').title);
+  $('discretion').setAttribute('aria-checked', String(enabled));
   if (window.pywebview?.api && lastGeometry !== enabled) {
     lastGeometry = enabled;
     geometryQueue = geometryQueue.then(() => window.pywebview.api.set_widget_compact(enabled)).catch(() => { lastGeometry = null; });
@@ -21,7 +19,7 @@ function setPrivate(enabled) {
 }
 window.addEventListener('pywebviewready', () => setPrivate(privateView));
 window.widgetConnectionLost = () => setPrivate(true);
-$('discretion').onclick = async () => { setPrivate(!privateView); await post('/discretion', {enabled:privateView}); };
+$('discretion').onclick = $('reveal').onclick = async () => { setPrivate(!privateView); await post('/discretion', {enabled:privateView}); };
 document.addEventListener('copy', e => { if (privateView) e.preventDefault(); });
 // Opens the main window on a route: the native window through the API, or the named browser tab.
 async function openManager(route) {
@@ -35,7 +33,8 @@ async function openManager(route) {
   await post('/show-manager', {route});
 }
 $('sessions').onclick = () => openManager('#/reuniones');
-$('moreSettings').onclick = () => { $('settings').classList.remove('open'); $('gear').classList.remove('active'); openManager('#/ajustes'); };
+$('openSettings').onclick = () => openManager('#/ajustes');
+ui.menu($('widgetMenuButton'), $('widgetMenu'));
 let backupOn = false;
 function showBackup(m) {
   const between = ['ready', 'finished'].includes(m.state);

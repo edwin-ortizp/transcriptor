@@ -80,9 +80,17 @@ def validate_native(url, evidence):
             js(manager,"document.getElementById('addMapping').click(); document.getElementById('mappingSource').value='se ge si'; document.getElementById('mappingTarget').value='SGSI'; document.getElementById('mappingForm').requestSubmit()")
             wait_for(manager,"document.getElementById('mappingRows').textContent.includes('se ge si') && document.getElementById('mappingForm').hidden")
             screenshot(manager,'native-dictionary.png')
-            # Ajustes (CHG-013): the widget ⚙ › Más ajustes… opens the section in the native window.
-            js(widget,"document.getElementById('gear').click(); document.getElementById('moreSettings').click()")
+            # Ajustes (CHG-013): the widget ⋯ › Ajustes… opens the section in the native window.
+            js(widget,"document.getElementById('widgetMenuButton').click(); document.getElementById('openSettings').click()")
             wait_for(manager,"!document.querySelector('[data-panel=ajustes]').hidden && location.hash === '#/ajustes' && document.getElementById('model').value === 'fake'")
+            # CHG-014: the widget transparency lives in Ajustes › Captura y audio and is saved on release.
+            wait_for(manager,"!document.getElementById('opacity').closest('.setting-row').hidden")
+            js(manager,"const o=document.getElementById('opacity'); o.value=70; o.dispatchEvent(new Event('input')); o.dispatchEvent(new Event('change'))")
+            wait_for(manager,"document.getElementById('opv').textContent === '70 %'")
+            deadline=time.time()+5
+            while abs(app.settings.load()['opacity']-0.7)>0.001:
+                assert time.time()<deadline,'opacity not saved'; time.sleep(0.05)
+            js(manager,"const o=document.getElementById('opacity'); o.value=100; o.dispatchEvent(new Event('input')); o.dispatchEvent(new Event('change'))")
             screenshot(manager,'native-settings.png')
             js(manager,"document.getElementById('navMeetings').click()")
             js(manager,"loadDetail('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',true)")
@@ -257,13 +265,13 @@ def validate_routes_browser(manager,widget,evidence):
     manager.screenshot(path=str(evidence/'shell-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
     # Discreet mode covers the content; every section stays reachable (CHG-013).
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('#configure')).to_be_enabled()
     expect(manager.locator('#showDictations')).to_be_enabled()
     expect(manager.locator('#showDictionary')).to_be_enabled()
     expect(manager.locator('#sessionList')).to_be_hidden()
     manager.screenshot(path=str(evidence/'shell-private.png'))
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('#configure')).to_be_enabled()
 
 
@@ -320,11 +328,11 @@ def validate_dictations_browser(manager,widget,evidence):
     # Discreet mode covers the section and stops the audio.
     manager.locator(f'[data-dictation-id="{new["id"]}"]').click()
     manager.evaluate("document.getElementById('dictationAudio').play().catch(()=>{})")
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('#privacyCover')).to_be_visible()
     expect(manager.locator('#dictationList')).to_be_hidden()
     assert manager.evaluate("document.getElementById('dictationAudio').paused")
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     manager.set_viewport_size({'width':760,'height':500})
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'dictations-760.png'))
@@ -341,6 +349,60 @@ def wait_until(check,timeout=5):
         if check():return
         time.sleep(.05)
     raise AssertionError('Condition not met in time')
+
+
+def widget_menu(widget,item):
+    # CHG-014: less frequent widget actions live in the header ⋯ menu.
+    widget.locator('#widgetMenuButton').click()
+    widget.locator(f'#widgetMenu #{item}').click()
+    expect(widget.locator('#widgetMenu')).to_be_hidden()
+
+
+def toggle_discreet(widget):
+    # Enter discreet mode from the ⋯ menu; leave it with the eye, the only header button left at 64 px.
+    if widget.evaluate("document.body.classList.contains('discreet')"):
+        widget.locator('#reveal').click()
+    else:
+        widget_menu(widget,'discretion')
+
+
+def validate_widget_browser(manager,widget,evidence):
+    # CHG-014: title, sources, ⋯, minimize and close in the header; the rest in the menu, keyboard included.
+    widget.bring_to_front()
+    header=widget.evaluate("[...document.querySelectorAll('header .tools > button, header .tools > .menu-anchor > button')].filter(b=>getComputedStyle(b).display!=='none').map(b=>b.id)")
+    assert header==['widgetMenuButton'],header  # min and close are window-only (.win)
+    expect(widget.locator('#reveal')).to_be_hidden()
+    widget.locator('#widgetMenuButton').focus();widget.keyboard.press('Enter')
+    expect(widget.locator('#widgetMenu')).to_be_visible()
+    expect(widget.locator('#sessions')).to_be_focused()
+    widget.keyboard.press('ArrowDown');expect(widget.locator('#copy')).to_be_focused()
+    widget.keyboard.press('End');expect(widget.locator('#openSettings')).to_be_focused()
+    expect(widget.locator('#pin')).to_be_hidden()  # pinning needs the native window
+    expect(widget.locator('#discretion')).to_have_attribute('aria-checked','false')
+    assert widget.evaluate("document.getElementById('widgetMenu').getBoundingClientRect().left>=0")
+    widget.wait_for_timeout(150)
+    widget.screenshot(path=str(evidence/'widget-menu.png'))
+    widget.keyboard.press('Escape')
+    expect(widget.locator('#widgetMenu')).to_be_hidden()
+    expect(widget.locator('#widgetMenuButton')).to_be_focused()
+    # Footer: only the main button is filled; Terminar is never red.
+    styles=widget.evaluate("['toggle','finish'].map(id=>getComputedStyle(document.getElementById(id)).backgroundColor)")
+    assert styles[0]!=styles[1],styles
+    widget.screenshot(path=str(evidence/'widget.png'))
+    widget.set_viewport_size({'width':300,'height':360})
+    assert widget.evaluate('document.body.scrollWidth <= innerWidth')
+    widget.screenshot(path=str(evidence/'widget-300.png'))
+    widget.set_viewport_size({'width':360,'height':540})
+    # Discreet: the ⋯ hides and the eye brings the content back.
+    toggle_discreet(widget)
+    expect(widget.locator('body')).to_have_class('discreet')
+    expect(widget.locator('#widgetMenuButton')).to_be_hidden()
+    expect(widget.locator('#reveal')).to_be_visible()
+    widget.screenshot(path=str(evidence/'widget-discreet.png'))
+    widget.locator('#reveal').click()
+    expect(widget.locator('body')).not_to_have_class('discreet')
+    expect(widget.locator('#discretion')).to_have_attribute('aria-checked','false')
+    manager.bring_to_front()
 
 
 def validate_settings_browser(manager,widget,evidence):
@@ -419,18 +481,15 @@ def validate_settings_browser(manager,widget,evidence):
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'settings-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
-    # The widget ⚙ is a quick panel whose «Más ajustes…» opens this section.
+    # CHG-014: the widget repeats no setting; ⋯ › Ajustes… opens this section. Transparency only exists with
+    # the native window, so its rows stay hidden in the browser.
+    expect(manager.locator('#opacity')).to_be_hidden()
+    expect(manager.locator('#ophover')).to_be_hidden()
     manager.locator('#navMeetings').click()
-    widget.bring_to_front()  # a background tab does not run the panel's transition
-    widget.locator('#gear').click()
-    expect(widget.locator('#moreSettings')).to_be_visible()
-    assert widget.locator('#model, #lang, #outputDir').count()==0
-    widget.wait_for_timeout(300)  # the panel fades in
-    widget.screenshot(path=str(evidence/'widget-quick-settings.png'))
-    widget.locator('#moreSettings').click()
+    assert widget.locator('#model, #lang, #outputDir, #opacity, #settings').count()==0
+    widget_menu(widget,'openSettings')
     expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
     assert manager.evaluate('location.hash')=='#/ajustes'
-    expect(widget.locator('#settings')).not_to_have_class('open')
     manager.bring_to_front()
     manager.locator('#navMeetings').click()
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
@@ -481,11 +540,11 @@ def validate_dictionary_browser(manager,widget,evidence):
     confirm_app_dialog(manager,'Eliminar')
     expect(manager.locator('#mappingRows')).not_to_contain_text('se ge si')
     assert list(path.parent.glob(path.name+'.bak-*'))
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('#privacyCover')).to_be_visible()
     expect(manager.locator('#mappingRows')).to_be_hidden()
     expect(manager.locator('body')).to_have_class('private')
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('body')).not_to_have_class('private')
     manager.locator('#navMeetings').click()
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
@@ -592,13 +651,13 @@ def validate_session_edits_browser(manager,widget,evidence):
     expect(manager.locator('#sessionTitle')).to_have_text('Reunión revisada ágil')
     manager.locator('#sessionMenuButton').click(); manager.locator('#renameSession').click()
     expect(manager.locator('#renameDialog')).to_be_visible()
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(manager.locator('#renameDialog')).not_to_be_visible()
     expect(widget.locator('body')).to_have_class('discreet')
     assert widget.evaluate('Math.abs(document.body.getBoundingClientRect().height-64)<1')
     assert widget.evaluate('document.body.getBoundingClientRect().width<=320')
     widget.screenshot(path=str(evidence/'widget-compact-ready.png'))
-    widget.locator('#discretion').click()
+    toggle_discreet(widget)
     expect(widget.locator('body')).not_to_have_class('discreet')
 
 
@@ -612,14 +671,15 @@ def validate_browser(url, evidence, provider_url):
         widget.on('pageerror',lambda e:errors.append(str(e)))
         widget.goto(url)
         expect(widget.locator('#context')).to_contain_text('Motor sintético')
-        if widget.evaluate("document.body.classList.contains('discreet')"):widget.locator('#discretion').click()
+        if widget.evaluate("document.body.classList.contains('discreet')"):toggle_discreet(widget)
         expect(widget.locator('body')).not_to_have_class('discreet')
         assert widget.locator('#playback, #preparation, #loadSession').count() == 0
-        with context.expect_page() as opened: widget.locator('#sessions').click()
+        with context.expect_page() as opened: widget_menu(widget,'sessions')
         manager=opened.value; manager.set_viewport_size({'width':1100,'height':760})
         expect(manager.locator('.session-row').first).to_be_visible()
         # The named target must reuse the existing manager tab.
-        count=len(context.pages); widget.locator('#sessions').click(); manager.wait_for_timeout(150); assert len(context.pages)==count
+        count=len(context.pages); widget_menu(widget,'sessions'); manager.wait_for_timeout(150); assert len(context.pages)==count
+        validate_widget_browser(manager,widget,evidence)
         validate_routes_browser(manager,widget,evidence)
         validate_dictations_browser(manager,widget,evidence)
         validate_settings_browser(manager,widget,evidence)
