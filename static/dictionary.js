@@ -2,7 +2,9 @@
 (() => {
   let termPage = 1, termPages = 1, termRequest = 0, searchTimer;
   let mappingData = {files:[],rules:[],warnings:[]}, mappingPage = 1, mappingPages = 1, draft = null, mappingReviewContext = null;
-  const dialog = $('dictionaryDialog');
+  // A section of the main window since CHG-012 (#/diccionario/<vista>); manager.js shows the panel.
+  const panel = document.querySelector('[data-panel="diccionario"]');
+  let prefill = null;
   async function request(url, method='GET', body) {
     const response = await fetch(url,{method,headers:body ? {'Content-Type':'application/json'} : {},body:body ? JSON.stringify(body) : undefined});
     const data = await response.json();
@@ -12,22 +14,30 @@
   const ruleValues = row => [row.source,row.target,row.mode,row.case];
   const sameRule = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   function cell(text) { const td=document.createElement('td');td.textContent=text;return td; }
-  window.openDictionary=async ({view=null,mappingSource=null,reviewContext=null}={})=>{
-    if(privateView)return;
-    player.pause();if(!dialog.open)dialog.showModal();
-    mappingReviewContext=reviewContext;
+  // Called by manager.js when the route is #/diccionario[/<vista>]; applies a pending «Crear mapping» prefill.
+  window.showDictionary=async (view='system')=>{
+    const pending=prefill;prefill=null;
+    if(pending)mappingReviewContext=pending.reviewContext||null;
     try{
       await Promise.all([loadTerms(),loadMappings()]);
-      if(view)document.querySelector(`[data-dictionary-view="${view}"]`)?.click();
-      if(mappingSource!==null){
-        openForm();$('mappingSource').value=mappingSource;$('mappingTarget').focus();
+      document.querySelector(`[data-dictionary-view="${view}"]`)?.click();
+      if(pending&&pending.mappingSource!=null){
+        openForm();$('mappingSource').value=pending.mappingSource;$('mappingTarget').focus();
       }
     }catch(e){$('mappingStatus').textContent=e.message;}
+  };
+  // Links from a meeting («Crear mapping», review cards): navigate with history, so Back returns to the meeting.
+  window.openDictionary=({view=null,mappingSource=null,reviewContext=null}={})=>{
+    if(privateView)return;
+    prefill={mappingSource,reviewContext};
+    const slug={system:'sistema',mappings:'mappings',personal:'terminos',insights:'reglas'}[view||'system'];
+    const path=route.format('diccionario',slug);
+    if(location.hash===path)window.showDictionary(view||'system');else route.go(path);
   };
   document.querySelectorAll('[data-dictionary-view]').forEach(button=>button.onclick=()=>{
     const view=button.dataset.dictionaryView;
     $('dictionarySystem').hidden=view!=='system';$('dictionaryMappings').hidden=view!=='mappings';$('dictionaryPersonal').hidden=view!=='personal';$('dictionaryInsights').hidden=view!=='insights';
-    document.querySelectorAll('[data-dictionary-view]').forEach(b=>b.classList.toggle('active',b===button));
+    document.querySelectorAll('[data-dictionary-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});
     if(view==='personal')window.loadPersonalTerms?.();
     if(view==='insights')window.loadInsightRules?.();
   });
@@ -154,5 +164,5 @@
     if(Array.from(text).length>20000){$('mappingTestError').textContent='La prueba admite hasta 20.000 caracteres; el texto se conserva.';return;}
     try{const result=await request('/dictionary/mappings/preview','POST',{text});$('mappingTestResult').textContent=result.text;$('mappingTestError').textContent='';}catch(e){$('mappingTestError').textContent=e.message;}
   };
-  document.addEventListener('dictionary-changed',()=>{if(dialog.open)$('mappingStatus').textContent='Los mappings se actualizaron. Usa Recargar para consultar su estado actual; tu borrador se conserva.';});
+  document.addEventListener('dictionary-changed',()=>{if(!panel.hidden)$('mappingStatus').textContent='Los mappings se actualizaron. Usa Recargar para consultar su estado actual; tu borrador se conserva.';});
 })();

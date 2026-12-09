@@ -348,7 +348,7 @@ function setPrivate(enabled) {
   privateView = enabled; document.dispatchEvent(new Event('privacy-changed')); document.body.classList.toggle('private', enabled); $('privacyCover').hidden = !enabled;
   updateDocumentEditors();
   $('privacy').setAttribute('aria-pressed', String(enabled)); $('privacy').title = enabled ? 'Modo discreto activo: el contenido está oculto' : 'Ocultar el contenido';
-  ['showDictionary','configure'].forEach(id => $(id).disabled = enabled);  // Dictados stays: its content is covered
+  $('configure').disabled = enabled;  // the sections stay reachable: their content is covered
   if (enabled) { player.pause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getSelection()?.removeAllRanges(); document.activeElement?.blur(); }
 }
 $('privacy').onclick = () => { setPrivate(!privateView); api('/discretion','POST',{enabled:privateView}).catch(error); };
@@ -524,11 +524,11 @@ $('captureStop').onclick = async () => {
 };
 $('captureTitle').onclick = () => { if (!privateView && captureId) route.go(route.format('reuniones', captureId)); };
 
-// ── Sections and routes (docs/UX-DESIGN.md §2). Reuniones and Dictados are panels (CHG-011); Diccionario and
-// Ajustes still open as dialogs over the current panel (CHG-012, CHG-013).
+// ── Sections and routes (docs/UX-DESIGN.md §2). Reuniones, Dictados (CHG-011) and Diccionario (CHG-012) are panels;
+// Ajustes still opens as a dialog over the current panel (CHG-013).
 let section = 'reuniones', panel = 'reuniones';
-const sectionDialogs = {diccionario:'dictionaryDialog', ajustes:'settingsDialog'};
-const panelTitles = {reuniones:'Reuniones', dictados:'Dictados'};
+const sectionDialogs = {ajustes:'settingsDialog'};
+const panelTitles = {reuniones:'Reuniones', dictados:'Dictados', diccionario:'Diccionario'};
 function showPanel(name) {
   if (panel !== name) document.dispatchEvent(new CustomEvent('section-hidden', {detail:panel}));
   panel = name;
@@ -558,7 +558,9 @@ function openSection(name, path, open) {
 Object.entries(sectionDialogs).forEach(([name, id]) => $(id).addEventListener('close', () => {
   if (section !== name || Object.values(sectionDialogs).some(other => $(other).open)) return;
   markSection(panel);
-  if (panel === 'dictados') window.showDictations(); else route.go(meetingsPath(), {replace:true});
+  if (panel === 'dictados') window.showDictations();
+  else if (panel === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[document.querySelector('[data-dictionary-view].active')?.dataset.dictionaryView]), {replace:true});
+  else route.go(meetingsPath(), {replace:true});
 }));
 async function applyRoute(target = route.current()) {
   if (!target.known) { route.go(meetingsPath(), {replace:true}); target = route.current(); }
@@ -566,7 +568,13 @@ async function applyRoute(target = route.current()) {
     Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
     markSection('dictados'); showPanel('dictados'); return window.showDictations(target.id);
   }
-  if (target.section === 'diccionario') return window.openDictionary({view:dictionaryViews[target.view] || 'system'});
+  if (target.section === 'diccionario') {
+    Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
+    markSection('diccionario'); showPanel('diccionario');
+    const view = dictionaryViews[target.view] || 'system';
+    route.go(route.format('diccionario', dictionarySlugs[view]), {replace:true});
+    return window.showDictionary(view);
+  }
   if (target.section === 'ajustes') return openSection('ajustes', route.format('ajustes'), openSettings);
   Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
   markSection('reuniones'); showPanel('reuniones');
@@ -585,8 +593,6 @@ ui.menu($('listMenuButton'), $('listMenu'));
 ui.menu($('sessionMenuButton'), $('sessionMenu'));
 // The section scripts (dictations.js, dictionary.js…) load after this file; wrap their openers once they exist.
 document.addEventListener('DOMContentLoaded', () => {
-  const openDictionary = window.openDictionary;
-  window.openDictionary = (options = {}) => openSection('diccionario', route.format('diccionario', dictionarySlugs[options.view]), () => openDictionary(options));
   document.querySelectorAll('[data-dictionary-view]').forEach(button => button.addEventListener('click', () => {
     if (section === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[button.dataset.dictionaryView]), {replace:true});
   }));

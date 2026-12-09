@@ -36,6 +36,7 @@
       <button type="button" role="menuitemradio" data-days="0" aria-checked="false">No guardar audio</button><button type="button" role="menuitemradio" data-days="7" aria-checked="false">7 días</button><button type="button" role="menuitemradio" data-days="30" aria-checked="false">30 días</button><button type="button" role="menuitemradio" data-days="90" aria-checked="false">90 días</button><button type="button" role="menuitemradio" data-days="365" aria-checked="false">1 año</button></div></span>
     <span class="menu-anchor"><button id="dictationMenuButton" type="button" class="icon-only" aria-label="Más acciones de dictados" title="Más acciones" data-icon="more"></button><div id="dictationMenu" class="ui-menu" role="menu" hidden><button id="openDictationSettings" type="button" role="menuitem">Ajustes de dictado…</button></div></span>
   </div>
+  <div class="section-tools" data-for="diccionario" hidden><nav class="view-switch" aria-label="Vistas del diccionario"><button type="button" data-dictionary-view="system" class="active" aria-pressed="true">Sistema</button><button type="button" data-dictionary-view="mappings" aria-pressed="false">Mis mappings</button><button type="button" data-dictionary-view="personal" aria-pressed="false">Mis términos</button><button type="button" data-dictionary-view="insights" aria-pressed="false">Reglas de insights</button></nav></div>
   <button id="prepare" type="button" class="primary">Preparar sesión</button>
 </header>
 <div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
@@ -102,6 +103,56 @@
     </article>
   </section>
 </main>
+<main class="workspace dictionary-workspace" data-panel="diccionario" hidden>
+  <section id="dictionarySystem" class="dictionary-panel">
+   <p class="hint">Vocabularios incluidos en la aplicación, de solo lectura. No reemplazan ni traducen palabras. Son entradas de referencia, no una lista exhaustiva de todas las formas derivadas o variantes regionales.</p>
+   <div class="dictionary-toolbar"><label for="termSource">Vocabulario</label><select id="termSource"><option value="es">Español</option><option value="en">Inglés</option><option value="own">Términos propios</option></select><input id="termSearch" type="search" aria-label="Buscar términos del sistema" placeholder="Buscar término…"></div>
+   <div id="termInfo" class="hint" role="status"></div><div id="termError" class="error" role="status"></div>
+   <div class="dictionary-table-wrap"><table><thead><tr><th>Término</th><th>Idioma</th><th>Nota</th></tr></thead><tbody id="termRows"></tbody></table></div>
+   <div class="dictionary-pagination"><button id="termPrev">Anterior</button><span id="termPage"></span><button id="termNext">Siguiente</button></div><div id="termProvenance" class="hint"></div>
+  </section>
+  <section id="dictionaryMappings" class="dictionary-panel" hidden>
+   <p class="hint">Reglas personales para próximas grabaciones. La sesión en curso conserva sus reglas; las anteriores no se modifican.</p>
+   <div id="mappingOrigin" class="hint"></div><div id="mappingFiles" class="mapping-files"></div>
+   <div class="dictionary-toolbar"><input id="mappingSearch" type="search" aria-label="Buscar mappings" placeholder="Buscar origen, destino o archivo…"><button id="reloadMappings">Recargar</button><button id="createPersonal" hidden>Crear / usar archivo personal</button><button id="addMapping" class="primary">Agregar mapping</button></div>
+   <div id="mappingStatus" class="hint" role="status"></div><div id="mappingWarnings" class="hint"></div>
+   <form id="mappingForm" class="mapping-editor" hidden>
+    <h3 id="mappingFormTitle">Agregar mapping</h3>
+    <label for="mappingFile">Archivo de destino</label><select id="mappingFile" required></select>
+    <div class="form-grid"><div><label for="mappingSource">Se reconoce como</label><input id="mappingSource" required autocomplete="off"></div><div><label for="mappingTarget">Corregir por</label><input id="mappingTarget" autocomplete="off"><span id="emptyReplacement" class="hint">Un destino vacío elimina la coincidencia del texto.</span></div>
+    <div><label for="mappingMode">Coincidencia</label><select id="mappingMode"><option value="word">Palabra o frase completa</option><option value="any">Cualquier parte del texto</option></select></div><div><label for="mappingCase">Mayúsculas</label><select id="mappingCase"><option value="nocase">Ignorar mayúsculas y minúsculas</option><option value="case">Distinguir mayúsculas y minúsculas</option></select></div></div>
+    <div id="mappingError" class="error" role="status"></div><div class="button-row"><button id="saveMapping" class="primary" type="submit">Guardar mapping</button><button id="cancelMapping" type="button">Cancelar</button><button id="mappingAsNew" type="button" hidden>Usar borrador como nueva regla</button></div>
+   </form>
+   <div class="dictionary-table-wrap"><table><thead><tr><th>Se reconoce como</th><th>Corregir por</th><th>Coincidencia</th><th>Mayúsculas</th><th>Archivo</th><th>Acciones</th></tr></thead><tbody id="mappingRows"></tbody></table></div>
+   <div class="dictionary-pagination"><button id="mappingPrev">Anterior</button><span id="mappingPage"></span><button id="mappingNext">Siguiente</button></div>
+   <details class="mapping-preview"><summary>Probar texto con las reglas guardadas</summary><label for="mappingTestText">Texto de prueba</label><textarea id="mappingTestText" rows="3"></textarea><div class="button-row"><button id="testMappings" type="button">Aplicar mappings guardados</button></div><div id="mappingTestError" class="error" role="status"></div><pre id="mappingTestResult"></pre></details>
+  </section>
+  <section id="dictionaryPersonal" class="dictionary-panel" hidden>
+    <p class="hint">Palabras o términos que aceptas para todas tus reuniones. No reemplazan texto ni modifican los vocabularios del repo. Se reconocen completos, sin inventar derivados.</p>
+    <div id="personalTermsPath" class="hint"></div>
+    <form id="personalTermForm" class="personal-term-form"><label for="personalTerm">Agregar término personal</label><div class="button-row"><input id="personalTerm" required autocomplete="off" placeholder="Ej.: nombre de un producto o sigla"><button id="savePersonalTerm" class="primary" type="submit">Agregar</button><button id="reloadPersonalTerms" type="button">Recargar</button></div></form>
+    <div id="personalTermsError" class="error" role="status"></div><div id="personalTermsMessage" class="hint" role="status"></div>
+    <input id="personalTermsSearch" type="search" placeholder="Buscar en mis términos…" aria-label="Buscar términos personales">
+    <div class="dictionary-table-wrap"><table><thead><tr><th>Término</th><th>Acciones</th></tr></thead><tbody id="personalTermsRows"></tbody></table></div>
+    <div class="dictionary-pagination"><button id="personalTermsPrev">Anterior</button><span id="personalTermsPage"></span><button id="personalTermsNext">Siguiente</button></div>
+  </section>
+  <section id="dictionaryInsights" class="dictionary-panel" hidden>
+    <p class="hint">Frases que hacen aparecer un insight durante la reunión, sin usar IA. Se comparan en minúsculas y sin tildes, como palabra o frase completa. Las reglas base no se borran: se desactivan o cambian de peso.</p>
+    <div id="insightRulesPath" class="hint"></div>
+    <form id="insightRuleForm" class="personal-term-form"><label for="insightRulePhrase">Agregar regla</label><div class="button-row"><select id="insightRuleType" style="width:150px"><option value="decision">Decisión</option><option value="commitment">Compromiso</option><option value="risk">Riesgo</option><option value="question">Pregunta</option></select><input id="insightRulePhrase" required maxlength="120" autocomplete="off" placeholder="Ej.: lo dejamos así"><select id="insightRuleWeight" style="width:110px" title="Peso"><option value="1">Peso 1</option><option value="2" selected>Peso 2</option><option value="3">Peso 3</option><option value="4">Peso 4</option><option value="5">Peso 5</option></select><button class="primary" type="submit">Agregar</button></div></form>
+    <div id="insightRulesError" class="error" role="status"></div><div id="insightRulesMessage" class="hint" role="status"></div>
+    <div id="insightSuggestionsBox" hidden><h3>Sugerencias de la IA</h3><p class="hint">Momentos que la IA consideró importantes y las reglas locales no detectaron. Escribe la frase clave para convertirlos en regla.</p><div id="insightSuggestions"></div></div>
+    <h3>Reglas</h3>
+    <div class="dictionary-toolbar"><input id="insightRulesSearch" type="search" placeholder="Filtrar reglas…" aria-label="Filtrar reglas de insights"><label class="check"><input type="checkbox" id="insightRulesFlagged"> Solo con muchos falsos positivos</label></div>
+    <div class="dictionary-table-wrap"><table><thead><tr><th>Activa</th><th>Tipo</th><th>Frase</th><th>Peso</th><th>Origen</th><th title="Coincidencias · fijadas · falsos positivos">Uso</th><th>Acciones</th></tr></thead><tbody id="insightRulesRows"></tbody></table></div>
+    <h3>Exclusiones</h3>
+    <p class="hint">Frases que anulan la detección aunque contengan una regla (por ejemplo «no hay problema»).</p>
+    <form id="insightExclusionForm" class="personal-term-form"><div class="button-row"><input id="insightExclusion" required maxlength="120" autocomplete="off" placeholder="Ej.: no hay problema"><button type="submit">Agregar exclusión</button></div></form>
+    <div id="insightExclusions" class="button-row" style="flex-wrap:wrap"></div>
+    <details class="mapping-preview"><summary>Probar las reglas</summary><label for="insightTestText">Frase de prueba</label><textarea id="insightTestText" rows="2"></textarea><div class="button-row"><button id="insightTest" type="button">Probar frase</button><button id="insightReplay" type="button">Probar con las últimas 10 sesiones</button></div><pre id="insightTestResult"></pre></details>
+  </section>
+  <p class="hint dictionary-foot">Los términos del sistema se mantienen en el repo. Los mappings pertenecen al usuario.</p>
+</main>
 </div>
 <div id="notice" role="status" hidden></div>
 <dialog id="preparationDialog">
@@ -153,60 +204,7 @@
   <div class="dialog-footer"><span id="settingsState" role="status" class="hint"></span><button type="button" id="testApi">Probar conexión guardada</button><button class="primary" type="submit">Guardar</button></div>
  </form>
 </dialog>
-<dialog id="dictionaryDialog">
- <div class="dialog-heading"><div><div class="eyebrow">Vocabulario y preferencias personales</div><h2>Diccionario</h2></div><button class="close-dialog" aria-label="Cerrar diccionario" data-icon="close"></button></div>
- <div class="dictionary-content">
-  <nav class="tab-nav" aria-label="Vistas del diccionario"><button data-dictionary-view="system" class="active">Términos del sistema</button><button data-dictionary-view="mappings">Mis mappings</button><button data-dictionary-view="personal">Mis términos</button><button data-dictionary-view="insights">Reglas de insights</button></nav>
-  <section id="dictionarySystem" class="dictionary-panel">
-   <p class="hint">Vocabularios incluidos en la aplicación, de solo lectura. No reemplazan ni traducen palabras. Son entradas de referencia, no una lista exhaustiva de todas las formas derivadas o variantes regionales.</p>
-   <div class="dictionary-toolbar"><label for="termSource">Vocabulario</label><select id="termSource"><option value="es">Español</option><option value="en">Inglés</option><option value="own">Términos propios</option></select><input id="termSearch" type="search" aria-label="Buscar términos del sistema" placeholder="Buscar término…"></div>
-   <div id="termInfo" class="hint" role="status"></div><div id="termError" class="error" role="status"></div>
-   <div class="dictionary-table-wrap"><table><thead><tr><th>Término</th><th>Idioma</th><th>Nota</th></tr></thead><tbody id="termRows"></tbody></table></div>
-   <div class="dictionary-pagination"><button id="termPrev">Anterior</button><span id="termPage"></span><button id="termNext">Siguiente</button></div><div id="termProvenance" class="hint"></div>
-  </section>
-  <section id="dictionaryMappings" class="dictionary-panel" hidden>
-   <p class="hint">Reglas personales para próximas grabaciones. La sesión en curso conserva sus reglas; las anteriores no se modifican.</p>
-   <div id="mappingOrigin" class="hint"></div><div id="mappingFiles" class="mapping-files"></div>
-   <div class="dictionary-toolbar"><input id="mappingSearch" type="search" aria-label="Buscar mappings" placeholder="Buscar origen, destino o archivo…"><button id="reloadMappings">Recargar</button><button id="createPersonal" hidden>Crear / usar archivo personal</button><button id="addMapping" class="primary">Agregar mapping</button></div>
-   <div id="mappingStatus" class="hint" role="status"></div><div id="mappingWarnings" class="hint"></div>
-   <form id="mappingForm" class="mapping-editor" hidden>
-    <h3 id="mappingFormTitle">Agregar mapping</h3>
-    <label for="mappingFile">Archivo de destino</label><select id="mappingFile" required></select>
-    <div class="form-grid"><div><label for="mappingSource">Se reconoce como</label><input id="mappingSource" required autocomplete="off"></div><div><label for="mappingTarget">Corregir por</label><input id="mappingTarget" autocomplete="off"><span id="emptyReplacement" class="hint">Un destino vacío elimina la coincidencia del texto.</span></div>
-    <div><label for="mappingMode">Coincidencia</label><select id="mappingMode"><option value="word">Palabra o frase completa</option><option value="any">Cualquier parte del texto</option></select></div><div><label for="mappingCase">Mayúsculas</label><select id="mappingCase"><option value="nocase">Ignorar mayúsculas y minúsculas</option><option value="case">Distinguir mayúsculas y minúsculas</option></select></div></div>
-    <div id="mappingError" class="error" role="status"></div><div class="button-row"><button id="saveMapping" class="primary" type="submit">Guardar mapping</button><button id="cancelMapping" type="button">Cancelar</button><button id="mappingAsNew" type="button" hidden>Usar borrador como nueva regla</button></div>
-   </form>
-   <div class="dictionary-table-wrap"><table><thead><tr><th>Se reconoce como</th><th>Corregir por</th><th>Coincidencia</th><th>Mayúsculas</th><th>Archivo</th><th>Acciones</th></tr></thead><tbody id="mappingRows"></tbody></table></div>
-   <div class="dictionary-pagination"><button id="mappingPrev">Anterior</button><span id="mappingPage"></span><button id="mappingNext">Siguiente</button></div>
-   <details class="mapping-preview"><summary>Probar texto con las reglas guardadas</summary><label for="mappingTestText">Texto de prueba</label><textarea id="mappingTestText" rows="3"></textarea><div class="button-row"><button id="testMappings" type="button">Aplicar mappings guardados</button></div><div id="mappingTestError" class="error" role="status"></div><pre id="mappingTestResult"></pre></details>
-  </section>
-  <section id="dictionaryPersonal" class="dictionary-panel" hidden>
-    <p class="hint">Palabras o términos que aceptas para todas tus reuniones. No reemplazan texto ni modifican los vocabularios del repo. Se reconocen completos, sin inventar derivados.</p>
-    <div id="personalTermsPath" class="hint"></div>
-    <form id="personalTermForm" class="personal-term-form"><label for="personalTerm">Agregar término personal</label><div class="button-row"><input id="personalTerm" required autocomplete="off" placeholder="Ej.: nombre de un producto o sigla"><button id="savePersonalTerm" class="primary" type="submit">Agregar</button><button id="reloadPersonalTerms" type="button">Recargar</button></div></form>
-    <div id="personalTermsError" class="error" role="status"></div><div id="personalTermsMessage" class="hint" role="status"></div>
-    <input id="personalTermsSearch" type="search" placeholder="Buscar en mis términos…" aria-label="Buscar términos personales">
-    <div class="dictionary-table-wrap"><table><thead><tr><th>Término</th><th>Acciones</th></tr></thead><tbody id="personalTermsRows"></tbody></table></div>
-    <div class="dictionary-pagination"><button id="personalTermsPrev">Anterior</button><span id="personalTermsPage"></span><button id="personalTermsNext">Siguiente</button></div>
-  </section>
-  <section id="dictionaryInsights" class="dictionary-panel" hidden>
-    <p class="hint">Frases que hacen aparecer un insight durante la reunión, sin usar IA. Se comparan en minúsculas y sin tildes, como palabra o frase completa. Las reglas base no se borran: se desactivan o cambian de peso.</p>
-    <div id="insightRulesPath" class="hint"></div>
-    <form id="insightRuleForm" class="personal-term-form"><label for="insightRulePhrase">Agregar regla</label><div class="button-row"><select id="insightRuleType" style="width:150px"><option value="decision">Decisión</option><option value="commitment">Compromiso</option><option value="risk">Riesgo</option><option value="question">Pregunta</option></select><input id="insightRulePhrase" required maxlength="120" autocomplete="off" placeholder="Ej.: lo dejamos así"><select id="insightRuleWeight" style="width:110px" title="Peso"><option value="1">Peso 1</option><option value="2" selected>Peso 2</option><option value="3">Peso 3</option><option value="4">Peso 4</option><option value="5">Peso 5</option></select><button class="primary" type="submit">Agregar</button></div></form>
-    <div id="insightRulesError" class="error" role="status"></div><div id="insightRulesMessage" class="hint" role="status"></div>
-    <div id="insightSuggestionsBox" hidden><h3>Sugerencias de la IA</h3><p class="hint">Momentos que la IA consideró importantes y las reglas locales no detectaron. Escribe la frase clave para convertirlos en regla.</p><div id="insightSuggestions"></div></div>
-    <h3>Reglas</h3>
-    <div class="dictionary-toolbar"><input id="insightRulesSearch" type="search" placeholder="Filtrar reglas…" aria-label="Filtrar reglas de insights"><label class="check"><input type="checkbox" id="insightRulesFlagged"> Solo con muchos falsos positivos</label></div>
-    <div class="dictionary-table-wrap"><table><thead><tr><th>Activa</th><th>Tipo</th><th>Frase</th><th>Peso</th><th>Origen</th><th title="Coincidencias · fijadas · falsos positivos">Uso</th><th>Acciones</th></tr></thead><tbody id="insightRulesRows"></tbody></table></div>
-    <h3>Exclusiones</h3>
-    <p class="hint">Frases que anulan la detección aunque contengan una regla (por ejemplo «no hay problema»).</p>
-    <form id="insightExclusionForm" class="personal-term-form"><div class="button-row"><input id="insightExclusion" required maxlength="120" autocomplete="off" placeholder="Ej.: no hay problema"><button type="submit">Agregar exclusión</button></div></form>
-    <div id="insightExclusions" class="button-row" style="flex-wrap:wrap"></div>
-    <details class="mapping-preview"><summary>Probar las reglas</summary><label for="insightTestText">Frase de prueba</label><textarea id="insightTestText" rows="2"></textarea><div class="button-row"><button id="insightTest" type="button">Probar frase</button><button id="insightReplay" type="button">Probar con las últimas 10 sesiones</button></div><pre id="insightTestResult"></pre></details>
-  </section>
- </div>
- <div class="dialog-footer"><span class="hint">Los términos del sistema se mantienen en el repo. Los mappings pertenecen al usuario.</span></div>
-</dialog>
+
 <dialog id="templateDialog" class="wide"><form id="templateForm">
  <div class="dialog-heading"><h2>Formato de análisis</h2><button type="button" class="close-dialog" aria-label="Cerrar formato" data-icon="close"></button></div>
  <div class="dialog-body">

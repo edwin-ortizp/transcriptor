@@ -179,5 +179,24 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn("section === 'reuniones' || section === 'dictados'", read('router.js'))
 
 
+    def test_dictionary_section(self):
+        """CHG-012: Diccionario is a panel with its view switch in the section header."""
+        html = read('manager.html')
+        self.assertNotIn('id="dictionaryDialog"', html)
+        self.assertIn('<main class="workspace dictionary-workspace" data-panel="diccionario" hidden>', html)
+        tools = html[html.index('data-for="diccionario"'):]
+        tools = tools[:tools.index('</div>')]
+        self.assertIn('aria-label="Vistas del diccionario"', tools)
+        self.assertEqual(re.findall(r'data-dictionary-view="(\w+)"[^>]*>([^<]+)<', tools),
+                         [('system', 'Sistema'), ('mappings', 'Mis mappings'), ('personal', 'Mis términos'),
+                          ('insights', 'Reglas de insights')])
+        for section in ('dictionarySystem', 'dictionaryMappings', 'dictionaryPersonal', 'dictionaryInsights'):
+            self.assertIn(f'<section id="{section}"', html)
+        script = read('dictionary.js')
+        self.assertIn('window.showDictionary', script)
+        self.assertNotIn('showModal', script)
+        self.assertIn("const sectionDialogs = {ajustes:'settingsDialog'};", read('manager.js'))
+
+
 if __name__ == '__main__':
     unittest.main()

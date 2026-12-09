@@ -19,8 +19,9 @@ _Última actualización: 2026-12-09_
 - Al volver a una sección se recupera la última selección.
 - Una ruta desconocida lleva a Reuniones. Si la reunión de la ruta ya no existe, se avisa «Esa reunión ya no existe» y se abre la primera.
 - Seleccionar una reunión o una pestaña reescribe la ruta sin crear una entrada de historial; los clics en la barra lateral sí la crean.
-- Reuniones y Dictados son secciones con su propia lista y detalle (`#/dictados/<id>`, CHG-011). Hasta CHG-012 y CHG-013, Diccionario y Ajustes se abren como diálogos sobre la sección actual: la barra lateral los marca y al cerrarlos vuelve a ella.
-- En modo discreto, la tapa «Contenido oculto» cubre la sección visible (Reuniones o Dictados) y se puede seguir navegando entre ellas; Diccionario y Ajustes quedan deshabilitados.
+- Reuniones, Dictados (`#/dictados/<id>`, CHG-011) y Diccionario (`#/diccionario/<vista>`, CHG-012) son secciones. Hasta CHG-013, Ajustes se abre como diálogo sobre la sección actual: la barra lateral lo marca y al cerrarlo vuelve a ella.
+- Los enlaces que llevan de una sección a otra («Crear mapping», «Gestionar mis términos») crean historial: Atrás vuelve al punto de origen. Cambiar de vista o de elemento dentro de una sección solo reescribe la ruta.
+- En modo discreto, la tapa «Contenido oculto» cubre la sección visible y se puede seguir navegando entre secciones; solo Ajustes queda deshabilitado.
 - Las herramientas propias de una sección van en su cabecera junto al título (en Dictados, «Audio: 30 días ▾» y ⋯ «Ajustes de dictado…»). «Preparar sesión» solo aparece en Reuniones.
 - El **estado de captura** (punto, tiempo, título, Pausar/Reanudar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso. Terminar pide confirmación: «¿Terminar la reunión? / Se guardará y dejará de grabar». El título lleva a esa reunión.
 
@@ -37,7 +38,7 @@ Toda pantalla de la ventana principal tiene la misma estructura (definida en CHG
 ```
 
 **Plantillas de página** (cada CHG con UI nombra una en §3.1):
-- **Lista y detalle:** barra lateral, cabecera de sección, lista y detalle. Para Reuniones, Dictados y Diccionario.
+- **Lista y detalle:** barra lateral, cabecera de sección, lista y detalle. Para Reuniones y Dictados. El Diccionario usa su **variante de tabla**: la lista es una tabla a todo el ancho que se edita en su sitio, sin columna de detalle, y el selector de vista va en la cabecera.
 - **Página de ajustes:** barra lateral, cabecera de sección y una sola columna de contenido de 640 px como máximo. Para Ajustes.
 - **Diálogo:** las decisiones y confirmaciones de §4, sobre cualquier plantilla.
 - **Widget:** la ventana flotante de captura, con cabecera, contenido en vivo y pie de controles. Tiene su propia estructura.

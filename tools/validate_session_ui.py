@@ -72,7 +72,7 @@ def validate_native(url, evidence):
             wait_for(manager,"typeof native !== 'undefined' && native && document.querySelector('.session-row') !== null")
             shell.show_manager(); assert len(webview.windows) == 2
             js(manager,"document.getElementById('showDictionary').click()")
-            wait_for(manager,"document.getElementById('dictionaryDialog').open && document.querySelector('#termRows tr') !== null")
+            wait_for(manager,"!document.querySelector('[data-panel=diccionario]').hidden && document.querySelector('#termRows tr') !== null")
             js(manager,"document.getElementById('termSearch').value='Colombia'; document.getElementById('termSearch').dispatchEvent(new Event('input'))")
             wait_for(manager,"document.getElementById('termRows').textContent.includes('Colombia')")
             js(manager,"document.querySelector('[data-dictionary-view=mappings]').click()")
@@ -80,7 +80,7 @@ def validate_native(url, evidence):
             js(manager,"document.getElementById('addMapping').click(); document.getElementById('mappingSource').value='se ge si'; document.getElementById('mappingTarget').value='SGSI'; document.getElementById('mappingForm').requestSubmit()")
             wait_for(manager,"document.getElementById('mappingRows').textContent.includes('se ge si') && document.getElementById('mappingForm').hidden")
             screenshot(manager,'native-dictionary.png')
-            js(manager,"document.querySelector('[aria-label=\"Cerrar diccionario\"]').click()")
+            js(manager,"document.getElementById('navMeetings').click()")
             js(manager,"loadDetail('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',true)")
             wait_for(manager,"detail && detail.session_id === 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'")
             js(manager,"document.querySelector('[data-tab=suspects]').click()")
@@ -221,7 +221,12 @@ def validate_routes_browser(manager,widget,evidence):
     assert manager.evaluate('location.hash')==f'#/reuniones/{sid}'
     manager.evaluate("location.hash='#/diccionario/terminos'")
     expect(manager.locator('#dictionaryPersonal')).to_be_visible()
-    manager.get_by_label('Cerrar diccionario').click()
+    expect(manager.locator('#showDictionary')).to_have_attribute('aria-current','page')
+    expect(manager.locator('[data-dictionary-view=personal]')).to_have_attribute('aria-pressed','true')
+    manager.locator('[data-dictionary-view=mappings]').click()
+    assert manager.evaluate('location.hash')=='#/diccionario/mappings'
+    manager.locator('#navMeetings').click()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     manager.locator('#configure').click()
     expect(manager.locator('#settingsDialog')).to_be_visible()
     assert manager.evaluate('location.hash')=='#/ajustes'
@@ -246,14 +251,15 @@ def validate_routes_browser(manager,widget,evidence):
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'shell-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
-    # Discreet mode covers the content; the dialog sections are disabled, Dictados stays reachable.
+    # Discreet mode covers the content; only Ajustes (still a dialog) is disabled.
     widget.locator('#discretion').click()
-    expect(manager.locator('#showDictionary')).to_be_disabled()
+    expect(manager.locator('#configure')).to_be_disabled()
     expect(manager.locator('#showDictations')).to_be_enabled()
+    expect(manager.locator('#showDictionary')).to_be_enabled()
     expect(manager.locator('#sessionList')).to_be_hidden()
     manager.screenshot(path=str(evidence/'shell-private.png'))
     widget.locator('#discretion').click()
-    expect(manager.locator('#showDictionary')).to_be_enabled()
+    expect(manager.locator('#configure')).to_be_enabled()
 
 
 def validate_dictations_browser(manager,widget,evidence):
@@ -359,7 +365,7 @@ def validate_dictionary_browser(manager,widget,evidence):
     manager.screenshot(path=str(evidence/'dictionary-mappings.png'))
     manager.set_viewport_size({'width':760,'height':500})
     manager.screenshot(path=str(evidence/'dictionary-760.png'))
-    box=manager.locator('#dictionaryDialog').bounding_box();assert box['y']+box['height']<=500
+    box=manager.locator('[data-panel=diccionario]').bounding_box();assert box['y']+box['height']<=500
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.set_viewport_size({'width':1100,'height':760})
     row.get_by_role('button',name='Eliminar',exact=True).click()
@@ -367,10 +373,13 @@ def validate_dictionary_browser(manager,widget,evidence):
     expect(manager.locator('#mappingRows')).not_to_contain_text('se ge si')
     assert list(path.parent.glob(path.name+'.bak-*'))
     widget.locator('#discretion').click()
-    expect(manager.locator('#dictionaryDialog')).not_to_be_visible()
+    expect(manager.locator('#privacyCover')).to_be_visible()
+    expect(manager.locator('#mappingRows')).to_be_hidden()
     expect(manager.locator('body')).to_have_class('private')
     widget.locator('#discretion').click()
     expect(manager.locator('body')).not_to_have_class('private')
+    manager.locator('#navMeetings').click()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
 
 
 def validate_review_browser(manager,widget,evidence):
@@ -406,13 +415,18 @@ def validate_review_browser(manager,widget,evidence):
     manual=manager.locator('#personalTermsRows tr').filter(has=manager.get_by_text('Qzmanual',exact=True))
     manual.get_by_role('button',name='Eliminar',exact=True).click();confirm_app_dialog(manager,'Eliminar')
     expect(manager.locator('#personalTermsRows')).not_to_contain_text('Qzmanual')
-    manager.get_by_label('Cerrar diccionario').click()
+    manager.go_back()  # back to the meeting and its tab
+    expect(manager.locator('#tab-suspects')).to_be_visible()
     manager.locator('#reviewStatus').select_option('pending')
     row('qzthird').get_by_role('button',name='Crear mapping',exact=True).click()
     expect(manager.locator('#mappingSource')).to_have_value('qzthird')
     manager.locator('#mappingTarget').fill('Correcto');manager.locator('#saveMapping').click()
     expect(manager.locator('#mappingStatus')).to_contain_text('Término atendido',timeout=10000)
-    manager.get_by_label('Cerrar diccionario').click()
+    assert manager.evaluate('location.hash')=='#/diccionario/mappings'
+    manager.screenshot(path=str(evidence/'dictionary-from-review.png'))
+    manager.go_back()
+    expect(manager.locator('#tab-suspects')).to_be_visible()
+    assert manager.evaluate('location.hash')==f'#/reuniones/{sid}/palabras'
     manager.locator('#scanWords').click()
     expect(manager.locator('#reviewState')).to_contain_text('0 pendientes',timeout=10000)
     manager.locator('#reviewStatus').select_option('reviewed')

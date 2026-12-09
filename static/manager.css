@@ -96,15 +96,10 @@ summary { cursor: pointer; margin-top: 20px; color: var(--accent); }
 #sessionContextBox summary { margin: 0; font-size: var(--fs-desc); }
 #sessionContext { white-space: pre-wrap; font-size: var(--fs-ui); line-height: 1.6; color: var(--muted); margin-top: 10px; }
 .reference { font-size: var(--fs-meta); padding: 1px 5px; color: var(--accent); background: transparent; }
-#dictionaryDialog { width: min(1040px,calc(100vw - 32px)); height: min(820px,calc(100vh - 32px)); max-height: calc(100vh - 32px); }
 #diagnosticsList { list-style: none; padding: 0; margin: 10px 0 0; }
 .diagnostic { padding: 8px 10px; margin-bottom: 6px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: var(--r-control); overflow-wrap: anywhere; font-size: var(--fs-ui); }
 .diagnostic.problem { border-left-color: var(--danger); }
-#dictionaryDialog[open] { display: flex; flex-direction: column; }
-#dictionaryDialog>.dialog-heading, #dictionaryDialog>.dialog-footer { flex-shrink: 0; }
-.dictionary-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.dictionary-content .tab-nav { padding: 0 20px; }
-.dictionary-panel { padding: 12px 24px; overflow: auto; min-height: 0; flex: 1; }
+.dictionary-panel { padding: var(--sp-4) var(--sp-8); overflow: auto; min-height: 0; flex: 1; }
 .dictionary-toolbar { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
 .dictionary-toolbar label { margin: 0; }
 .dictionary-toolbar select { width: 190px; }
@@ -320,4 +315,16 @@ body.private .workspace, body.private #captureTitle, body.private #notice { visi
 @media (max-width: 850px) {
   .dictation-detail { padding: var(--sp-4); }
   .section-tools .menu-button { padding: 5px var(--sp-2); }
+}
+
+/* ── Diccionario (CHG-012): one column; the view switch lives in the section header. ── */
+.dictionary-workspace { display: flex; flex-direction: column; }
+.dictionary-foot { flex-shrink: 0; margin: 0; padding: var(--sp-2) var(--sp-8); border-top: 1px solid var(--line); }
+.section-tools[data-for=diccionario] { min-width: 0; }
+.view-switch { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--bg); overflow-x: auto; scrollbar-width: thin; }
+.view-switch button { height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-badge); background: transparent; color: var(--muted); font-size: var(--fs-ui); white-space: nowrap; }
+.view-switch button:hover { color: var(--text); background: var(--surface-hover); }
+.view-switch button[aria-pressed=true] { background: var(--surface-selected); color: var(--text); font-weight: 700; }
+@media (max-width: 850px) {
+  .dictionary-panel, .dictionary-foot { padding-left: var(--sp-4); padding-right: var(--sp-4); }
 }

@@ -136,7 +136,7 @@ Genera `.json` y `.csv` sin sobrescribir archivos existentes. Incluye referencia
 
 ## Diccionarios globales y mappings personales
 
-En **Ventana principal → Diccionario** hay tres vistas independientes:
+**Diccionario** es una sección de la ventana principal. Su cabecera tiene un selector con cuatro vistas: **Sistema**, **Mis mappings**, **Mis términos** y **Reglas de insights**, cada una con su dirección (`#/diccionario/sistema`, `…/mappings`, `…/terminos`, `…/reglas`). **Crear mapping**, desde una selección de la transcripción o desde una palabra sospechosa, abre **Mis mappings** con el texto ya escrito; con **Atrás** vuelves a la reunión y la pestaña donde estabas. Las vistas son:
 
 - **Términos del sistema:** vocabulario general de español e inglés, más el glosario de términos propios. Permite buscar y paginar entradas, consultar su origen, versión y número de términos. Es de solo lectura: los cambios se realizan en el repo. Los datos Hunspell y sus licencias están en `dictionaries/`, con commit y checksums en `sources.json`; no se descargan durante el uso. Se muestran entradas de referencia, sin expandir afijos ni afirmar que todas las formas derivadas o variantes regionales estén incluidas. El glosario propio comienza vacío y su formato está documentado en `dictionaries/README.md`.
 - **Mis términos:** vocabulario personal de palabras o términos aceptados. Se guarda en `%LOCALAPPDATA%\Transcriptor\terms.tsv`, fuera del repo, con un término por línea en UTF-8. Permite buscar, agregar y eliminar entradas, con revisión del archivo, respaldos y guardado seguro. No genera reemplazos ni formas derivadas; mantiene acentos y agrupa diferencias de mayúsculas.
@@ -236,7 +236,7 @@ La aplicación tiene dos ventanas independientes:
   - **Reuniones** lista las sesiones agrupadas por día (Hoy, Ayer, fecha), con búsqueda por título, ↻ para actualizar y ⋯ → **Abrir archivo…**. La lista se recorre con ↑/↓, Inicio y Fin; Enter abre.
   - El detalle muestra fecha, hora, duración y estado, el título y el menú ⋯ con **Renombrar…** y **Eliminar…**, y las pestañas **Transcripción**, **Marcadores**, **Análisis**, **Insights** y **Palabras sospechosas**.
   - Mientras se graba, la cabecera muestra el estado, el tiempo y el título de la reunión, con **Pausar/Reanudar** y **Terminar** (pide confirmación). Si no se graba, ofrece **Preparar sesión**.
-  - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados`, `#/diccionario/mappings`, `#/ajustes`… Por ahora Dictados, Diccionario y Ajustes se abren como diálogos.
+  - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados/<id>`, `#/diccionario/mappings`, `#/ajustes`… Reuniones, Dictados y Diccionario son secciones; por ahora Ajustes se abre como diálogo.
   - En navegador se abre `/manager` en una pestaña con nombre para reutilizarla.
 
 El listado consulta la carpeta configurada y las sesiones abiertas explícitamente. Mantiene compatibilidad con transcripciones TXT anteriores y Markdown sin manifiesto, sin audio ni contexto; interpreta sus marcas temporales cuando existen. Los manifiestos incompatibles y archivos ausentes generan avisos. No se migran ni reescriben conversaciones al listarlas o abrirlas.
