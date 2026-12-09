@@ -19,6 +19,22 @@ _Última actualización: 2026-12-09_
 - Al volver a una sección se recupera la última selección.
 - El **estado de captura** (punto, tiempo, Pausar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso.
 
+## Anatomía
+Toda pantalla de la ventana principal tiene la misma estructura (definida en CHG-010):
+
+```
+┌ barra lateral 200 ┬ cabecera de sección 52 px: título · [vista] ········ estado de captura / acción ┐
+│ secciones         ├ lista 300 px (búsqueda ↻ ⋯, grupos por día) ┬ detalle: metadatos · título 22 · ⋯ │
+│ ─────             │                                             │ contenido (pestañas, tablas…)      │
+│ Modo discreto     │                                             │                                    │
+│ Mostrar widget    │                                             │                                    │
+└───────────────────┴─────────────────────────────────────────────┴────────────────────────────────────┘
+```
+
+- Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la lista mide 240 px.
+- Una sección sin lista (Ajustes) usa todo el ancho después de la barra lateral, con una columna de contenido de 640 px como máximo.
+- La cabecera de sección lleva como mucho un botón primario. Mientras se graba, no lleva ninguno: Pausar y Terminar son secundarios.
+
 ## 3. Patrón lista→detalle
 - Reuniones y Dictados usan este patrón: búsqueda arriba de la lista, filas agrupadas por día (Hoy, Ayer, fecha) y detalle a la derecha.
 - Sin selección, el detalle muestra un estado vacío: «Elige un dictado / Su texto y sus datos aparecen aquí».
