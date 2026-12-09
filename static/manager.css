@@ -204,7 +204,6 @@ tr.rule-off td { opacity: .55; }
 .dictation-radios .check { margin: 6px 0; }
 .dictation-radios input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .dictation-badge { border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); border-radius: var(--r-pill); padding: 2px 8px; font-size: var(--fs-meta); }
-#dictationRetention { width: 120px; }
 .icon-button { display: inline-grid; place-items: center; }
 .reference .icon { width: 12px; height: 12px; }
 .insight-chip { display: inline-flex; align-items: center; gap: var(--sp-1); }
@@ -311,7 +310,6 @@ body.private .workspace, body.private #captureTitle, body.private #notice { visi
 .dictation-data { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-2) var(--sp-6); margin: var(--sp-6) 0 0; padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-desc); max-width: 480px; }
 .dictation-data dt { color: var(--muted); }
 .dictation-data dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-#dictationSettingsDialog { width: min(560px, calc(100vw - 32px)); }
 @media (max-width: 850px) {
   .dictation-detail { padding: var(--sp-4); }
   .section-tools .menu-button { padding: 5px var(--sp-2); }
@@ -327,4 +325,51 @@ body.private .workspace, body.private #captureTitle, body.private #notice { visi
 .view-switch button[aria-pressed=true] { background: var(--surface-selected); color: var(--text); font-weight: 700; }
 @media (max-width: 850px) {
   .dictionary-panel, .dictionary-foot { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+}
+
+/* ── Ajustes (CHG-013): template «Página de ajustes», one column of 640 px with setting rows (docs/UI-DESIGN.md §6). ── */
+.settings-workspace { display: block; overflow: auto; }
+.settings-column { max-width: 640px; margin: 0 auto; padding: 0 var(--sp-8) var(--sp-8); }
+.settings-group { padding-top: var(--sp-6); scroll-margin-top: 0; }
+.settings-group h2 { margin: 0 0 var(--sp-1); font-size: var(--fs-meta); font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+.setting-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--sp-3); align-items: center; min-height: 48px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.setting-row:has(.setting-desc:not(.lock-note)) { min-height: 60px; }
+.setting-icon { display: grid; color: var(--muted); }
+.setting-icon .icon { width: 16px; height: 16px; }
+.setting-text { min-width: 0; }
+.setting-title { display: block; margin: 0; font-size: var(--fs-ui); font-weight: 600; color: var(--text); }
+.setting-desc { display: block; margin-top: 2px; font-size: var(--fs-desc); color: var(--muted); }
+.setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.setting-control select { width: 240px; }
+.setting-control input:not([type=checkbox]) { width: 200px; }
+.setting-control button, .setting-line button { white-space: nowrap; padding: 6px var(--sp-3); font-size: var(--fs-ui); }
+.setting-wide { grid-column: 2 / -1; min-width: 0; }
+.setting-wide .lock-note { margin: var(--sp-1) 0 0; }
+.setting-line { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.setting-line input { flex: 1; min-width: 0; }
+.setting-line:empty { display: none; }
+.setting-status { margin-top: var(--sp-1); font-size: var(--fs-desc); color: var(--muted); overflow-wrap: anywhere; }
+.setting-status:empty { display: none; }
+.setting-status.ok { color: var(--ok); }
+.setting-status.error { color: var(--danger); }
+.settings-rows { margin: 0; }
+.settings-rows .dictation-radios { margin: var(--sp-1) 0 0; }
+.settings-form { padding-top: var(--sp-2); }
+.settings-form h3 { margin-top: var(--sp-6); }
+.settings-actions { display: flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; margin-top: var(--sp-4); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.settings-actions span { flex: 1; font-size: var(--fs-desc); margin: 0; }
+/* Interruptor: --accent when on, no state word next to it (docs/UI-DESIGN.md §6). */
+input.switch { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--line); cursor: pointer; flex: none; }
+input.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); }
+input.switch:checked { background: var(--accent); }
+input.switch:checked::after { left: 16px; background: var(--on-color); }
+input.switch:disabled { opacity: .45; cursor: default; }
+@media (max-width: 850px) {
+  .settings-column { padding: 0 var(--sp-4) var(--sp-6); }
+}
+@media (max-width: 620px) {
+  .setting-row { grid-template-columns: 16px minmax(0, 1fr); }
+  .setting-control { grid-column: 2; justify-content: flex-start; margin-top: var(--sp-2); }
+  .setting-control:empty { display: none; }
+  .setting-control select, .setting-control input:not([type=checkbox]) { width: 100%; }
 }

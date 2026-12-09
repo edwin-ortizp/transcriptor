@@ -153,6 +153,25 @@ class SessionsTest(unittest.TestCase):
             self.assertTrue(self.session.speech_detection)
             self.client.post('/stop'); self.wait('finished')
 
+    def test_saved_language_and_model_are_used_at_start(self):
+        """CHG-013: the widget starts with what Ajustes saved; no model or language in the request."""
+        with patch('app.models.resolve', return_value={'id':'fake'}), patch('app.broadcast') as sent:
+            response = self.client.post('/settings', json={'language':'en', 'model':'fake'})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual((response.json()['language'], response.json()['model']), ('en', 'fake'))
+            sent.assert_any_call({'type':'settings_changed'})
+        self.assertEqual(self.client.post('/settings', json={'language':'fr'}).status_code, 422)
+        self.assertEqual(app.settings.load()['language'], 'en')
+        self.start()
+        self.assertEqual((self.session.model_name, self.session.language), ('fake', 'en'))
+        self.client.post('/stop'); self.wait('finished')
+        self.client.post('/new-session')
+        # An older client that still sends both keeps working, and its choice is remembered.
+        self.assertEqual(self.client.post('/start', json={'language':'es', 'model':'other'}).status_code, 200)
+        self.wait('recording')
+        self.assertEqual((self.session.model_name, self.session.language), ('other', 'es'))
+        self.assertEqual(app.settings.load()['language'], 'es')
+
     def test_existing_name_never_appended(self):
         from datetime import datetime
         fixed = datetime(2026, 1, 1, 12, 0, 0)

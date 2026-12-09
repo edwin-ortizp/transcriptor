@@ -19,9 +19,9 @@ _Última actualización: 2026-12-09_
 - Al volver a una sección se recupera la última selección.
 - Una ruta desconocida lleva a Reuniones. Si la reunión de la ruta ya no existe, se avisa «Esa reunión ya no existe» y se abre la primera.
 - Seleccionar una reunión o una pestaña reescribe la ruta sin crear una entrada de historial; los clics en la barra lateral sí la crean.
-- Reuniones, Dictados (`#/dictados/<id>`, CHG-011) y Diccionario (`#/diccionario/<vista>`, CHG-012) son secciones. Hasta CHG-013, Ajustes se abre como diálogo sobre la sección actual: la barra lateral lo marca y al cerrarlo vuelve a ella.
-- Los enlaces que llevan de una sección a otra («Crear mapping», «Gestionar mis términos») crean historial: Atrás vuelve al punto de origen. Cambiar de vista o de elemento dentro de una sección solo reescribe la ruta.
-- En modo discreto, la tapa «Contenido oculto» cubre la sección visible y se puede seguir navegando entre secciones; solo Ajustes queda deshabilitado.
+- Las cuatro son secciones: Reuniones, Dictados (`#/dictados/<id>`, CHG-011), Diccionario (`#/diccionario/<vista>`, CHG-012) y Ajustes (`#/ajustes/<grupo>`, CHG-013). Ninguna se abre como diálogo; los diálogos quedan para las decisiones de §4.
+- Los enlaces que llevan de una sección a otra («Crear mapping», «Gestionar mis términos», «Ajustes de dictado…») crean historial: Atrás vuelve al punto de origen. Cambiar de vista o de elemento dentro de una sección solo reescribe la ruta.
+- En modo discreto, la tapa «Contenido oculto» cubre la sección visible y se puede seguir navegando entre secciones; ninguna queda deshabilitada.
 - Las herramientas propias de una sección van en su cabecera junto al título (en Dictados, «Audio: 30 días ▾» y ⋯ «Ajustes de dictado…»). «Preparar sesión» solo aparece en Reuniones.
 - El **estado de captura** (punto, tiempo, título, Pausar/Reanudar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso. Terminar pide confirmación: «¿Terminar la reunión? / Se guardará y dejará de grabar». El título lleva a esa reunión.
 
@@ -62,9 +62,17 @@ Un diálogo solo se usa para:
 Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 
 ## 5. Ajustes
-- Todos los ajustes viven en **Ajustes**, en una sola página con grupos titulados: Captura y audio, Modelo e idioma, Dictado, Análisis, Privacidad y Diagnóstico.
+- Todos los ajustes viven en **Ajustes**, en una sola página con grupos titulados (`#/ajustes/<grupo>` desplaza hasta el grupo):
+  - **Captura y audio** (`captura`): carpeta de transcripciones, texto en vivo, detectar voz, comprimir audio de sesiones antiguas.
+  - **Modelo e idioma** (`modelo`): modelo con descarga e importación, fuente de descarga, idioma, uso del procesador (sin GPU), liberar modelos sin uso, diccionario de reemplazos.
+  - **Dictado** (`dictado`): atajo, al terminar, sonidos, idioma, días de audio, dictado activado.
+  - **Análisis** (`analisis`): proveedor, clave, análisis automático y, con su subtítulo, límites y tarifas.
+  - **Privacidad** (`privacidad`): modo discreto e insights en vivo (decide si se envía texto a la IA).
+  - **Diagnóstico** (`diagnostico`): Comprobar.
 - No hay pliegue de «Avanzado»: cada ajuste va bajo un grupo con título.
-- Un cambio se guarda al hacerlo. Solo los grupos con credenciales (Análisis) llevan un botón Guardar y «Probar conexión».
+- Un cambio se guarda al hacerlo. Los campos de texto (rutas, días) se guardan al confirmar (Enter o al salir del campo), no en cada tecla; si el servidor rechaza un valor, la fila dice por qué y vuelve al guardado. Solo los grupos con credenciales (Análisis) llevan un botón Guardar y «Probar conexión», y una recarga no pisa lo que se está escribiendo.
+- Mientras hay una reunión en curso, lo que la reunión ya usa (modelo, idioma, uso del procesador) queda desactivado con «Termina la reunión para cambiarlo».
+- El widget no repite ajustes: su ⚙ es un panel rápido (transparencia, Copiar texto, Abrir .txt) con «Más ajustes…», que abre esta sección.
 - Si la interfaz muestra una elección, esa elección se guarda en el momento de hacerla (lección de CHG-007).
 
 ## 6. Estados

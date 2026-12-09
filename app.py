@@ -1080,8 +1080,9 @@ class StartReq(BaseModel):
     mic: bool = False
     mic_id: str = ""
     speaker_id: str = ""
-    language: str = "es"
-    model: str = "multi_turbo"
+    # Without them the saved choice from Ajustes is used (CHG-013); older clients may still send them.
+    language: str | None = None
+    model: str | None = None
     title: str = ""
     context: str | None = Field(default=None, max_length=2000)
     backup_audio: bool | None = None
@@ -1100,6 +1101,7 @@ class SettingsReq(BaseModel):
     cpu_mode: str | None = None
     download_source: str | None = None
     model: str | None = None
+    language: Literal["", "es", "en"] | None = None
 
 
 class SourceReq(BaseModel):
@@ -1175,6 +1177,11 @@ def start_download(key: str):
 
 @app.post("/start")
 def start(req: StartReq):
+    saved = settings.load()
+    if req.model is None:
+        req.model = saved["model"]
+    if req.language is None:
+        req.language = saved["language"]
     with session.lock:
         try:
             probe.stop()
@@ -2552,6 +2559,7 @@ def save_dictation_settings(req: DictationSettingsReq):
         settings.save({"dictation_hotkey": previous["dictation_hotkey"]})
         register_hotkeys()
         raise HTTPException(409, error)
+    broadcast({"type": "settings_changed"})
     return dictation_settings_state()
 
 
@@ -2656,6 +2664,9 @@ def post_settings(req: SettingsReq):
         if not info or info.get("download"):
             raise HTTPException(422, "Ese modelo no está disponible; descárgalo primero")
         settings.save({"model": req.model})
+    if req.language is not None:
+        settings.save({"language": req.language})
+    broadcast({"type": "settings_changed"})
     return get_settings()
 
 

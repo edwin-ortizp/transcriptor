@@ -163,7 +163,7 @@ class ManagerShellTest(unittest.TestCase):
         self.assertNotIn('id="dictationsDialog"', html)
         self.assertIn('<main class="workspace" data-panel="reuniones">', html)
         self.assertIn('<main class="workspace" data-panel="dictados" hidden>', html)
-        self.assertIn('<dialog id="dictationSettingsDialog">', html)
+        self.assertNotIn('id="dictationSettingsDialog"', html)  # its fields moved to Ajustes › Dictado (CHG-013)
         self.assertIn('id="dictationList" role="listbox"', html)
         self.assertIn('placeholder="Buscar dictados"', html)
         self.assertIn('>Ajustes de dictado…</button>', html)
@@ -195,7 +195,69 @@ class ManagerShellTest(unittest.TestCase):
         script = read('dictionary.js')
         self.assertIn('window.showDictionary', script)
         self.assertNotIn('showModal', script)
-        self.assertIn("const sectionDialogs = {ajustes:'settingsDialog'};", read('manager.js'))
+        self.assertNotIn('sectionDialogs', read('manager.js'))
+
+
+    # Every field of the three places that held settings before CHG-013: the widget ⚙ panel, the «Configurar
+    # análisis» dialog and the «Ajustes de dictado» dialog. «Aplicar» buttons are gone: text fields save on confirm.
+    WIDGET_SETTINGS = ('outputDir', 'outputBrowse', 'outputReset', 'outputOpen', 'outputInfo', 'live', 'model',
+                       'dlBtn', 'importBtn', 'dlsource', 'modelHint', 'modelSource', 'speechDetection',
+                       'unloadModels', 'cpuField', 'cpumode', 'insightDefault', 'lang', 'dict', 'browse', 'dictOpen',
+                       'dictInfo')
+    ANALYSIS_SETTINGS = ('baseUrl', 'apiModel', 'apiKey', 'keyState', 'clearKey', 'automatic', 'outputParam',
+                         'contextTokens', 'outputTokens', 'partialTokens', 'consolidationTokens', 'finalTokens',
+                         'requestsMinute', 'tokensMinute', 'tokenizerEncoding', 'chunkChars', 'maxCalls', 'timeout',
+                         'inputPrice', 'outputPrice', 'compressAudio', 'compressionState', 'runDiagnostics',
+                         'diagnosticsState', 'diagnosticsList', 'settingsState', 'testApi')
+    DICTATION_SETTINGS = ('dictationHotkey', 'dictationSounds', 'dictationLanguage', 'dictationRetention',
+                          'dictationEnabled', 'dictationSettingsError')
+    QUICK_SETTINGS = ('opacity', 'opv', 'ophover', 'copy', 'open', 'moreSettings')
+
+    def test_settings_section(self):
+        """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
+        html = read('manager.html')
+        self.assertIn('<main class="workspace settings-workspace" data-panel="ajustes" hidden>', html)
+        for dialog in ('settingsDialog', 'dictationSettingsDialog'):
+            self.assertNotIn(f'id="{dialog}"', html)
+        page = html[html.index('data-panel="ajustes"'):]
+        page = page[:page.index('</main>')]
+        groups = re.findall(r'<section class="settings-group" id="settings-(\w+)"[^>]*>\s*<h2[^>]*>([^<]+)</h2>', page)
+        self.assertEqual(groups, [('captura', 'Captura y audio'), ('modelo', 'Modelo e idioma'), ('dictado', 'Dictado'),
+                                  ('analisis', 'Análisis'), ('privacidad', 'Privacidad'), ('diagnostico', 'Diagnóstico')])
+        for name in self.WIDGET_SETTINGS + self.ANALYSIS_SETTINGS + self.DICTATION_SETTINGS + ('discreetSetting',):
+            with self.subTest(field=name):
+                self.assertEqual(html.count(f'id="{name}"'), 1)
+                self.assertIn(f'id="{name}"', page)
+        self.assertEqual(page.count('name="dictationPaste"'), 2)
+        self.assertNotIn('<details', page)  # no «Avanzado» fold (docs/UX-DESIGN.md §5)
+        self.assertNotIn('>Aplicar<', page)
+        # Each label points to a field that exists.
+        for target in re.findall(r'<label for="(\w+)"', page):
+            with self.subTest(label=target):
+                self.assertIn(f'id="{target}"', page)
+        self.assertIn('Termina la reunión para cambiarlo', page)
+        self.assertIn('<script src="/static/settings.js"></script>', html)
+        self.assertLess(html.index('/static/dictations.js'), html.index('/static/settings.js'))
+        manager = read('manager.js')
+        self.assertIn("ajustes:'Ajustes'", manager)
+        self.assertIn("const settingsGroups = ['captura','modelo','dictado','analisis','privacidad','diagnostico'];", manager)
+        self.assertNotIn("$('configure').disabled", manager)  # no section is disabled in discreet mode
+        self.assertIn("route.format('ajustes', 'dictado')", read('dictations.js'))
+        self.assertIn('window.showSettings', read('settings.js'))
+
+    def test_widget_quick_settings(self):
+        """CHG-013: the widget ⚙ keeps a quick panel; model and language come from Ajustes."""
+        widget = read('index.html')
+        for name in self.QUICK_SETTINGS:
+            with self.subTest(kept=name):
+                self.assertIn(f'id="{name}"', widget)
+        for name in self.WIDGET_SETTINGS:
+            with self.subTest(moved=name):
+                self.assertNotIn(f'id="{name}"', widget)
+        self.assertIn('>Más ajustes…</button>', widget)
+        self.assertIn("sessionAction('/start', { title: $('title').textContent })", widget)
+        self.assertIn("openManager('#/ajustes')", read('session.js'))
+        self.assertNotIn('insightDefault', read('insights.js'))
 
 
 if __name__ == '__main__':

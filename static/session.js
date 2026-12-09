@@ -23,16 +23,19 @@ window.addEventListener('pywebviewready', () => setPrivate(privateView));
 window.widgetConnectionLost = () => setPrivate(true);
 $('discretion').onclick = async () => { setPrivate(!privateView); await post('/discretion', {enabled:privateView}); };
 document.addEventListener('copy', e => { if (privateView) e.preventDefault(); });
-$('sessions').onclick = async () => {
+// Opens the main window on a route: the native window through the API, or the named browser tab.
+async function openManager(route) {
   if (privateView) return;
   // Open synchronously to preserve the browser's user gesture and reuse the named tab.
   if (!isWindow) {
     const target = window.open('', 'transcriptor-sessions');
-    if (target) { try { if (target.location.href === 'about:blank') target.location.href = '/manager#/reuniones'; else target.location.hash = '#/reuniones'; target.focus(); } catch (_) { window.open('/manager#/reuniones', 'transcriptor-sessions'); } }
+    if (target) { try { if (target.location.href === 'about:blank') target.location.href = '/manager' + route; else target.location.hash = route; target.focus(); } catch (_) { window.open('/manager' + route, 'transcriptor-sessions'); } }
     return;
   }
-  await post('/show-manager', {route:'#/reuniones'});
-};
+  await post('/show-manager', {route});
+}
+$('sessions').onclick = () => openManager('#/reuniones');
+$('moreSettings').onclick = () => { $('settings').classList.remove('open'); $('gear').classList.remove('active'); openManager('#/ajustes'); };
 let backupOn = false;
 function showBackup(m) {
   const between = ['ready', 'finished'].includes(m.state);

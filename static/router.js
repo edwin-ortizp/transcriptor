@@ -1,5 +1,5 @@
 // Hash routes of the main window (docs/UX-DESIGN.md §2).
-//   #/reuniones[/<id>[/<pestaña>]] · #/dictados[/<id>] · #/diccionario[/<vista>] · #/ajustes
+//   #/reuniones[/<id>[/<pestaña>]] · #/dictados[/<id>] · #/diccionario[/<vista>] · #/ajustes[/<grupo>]
 // route.go(path) adds a history entry and fires "route-changed"; route.go(path, {replace:true})
 // only rewrites the address (the caller already shows that state), so it never loops.
 (function () {

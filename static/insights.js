@@ -95,8 +95,6 @@
     if (m.type === 'status' && m.session_id !== session) load();
     return previousMessage ? previousMessage(m) : false;
   };
-  const defaults = $('insightDefault');
-  fetch('/insights-settings').then(r => r.json()).then(c => { defaults.value = c.mode; });
-  defaults.onchange = () => post('/insights-settings', {mode:defaults.value}).catch(e => { $('status').textContent = e.message; });
+  // The default mode for new sessions is chosen in Ajustes › Privacidad (CHG-013).
   load();
 })();

@@ -200,77 +200,12 @@
     <div id="listening" hidden>Escuchando<span class="d">.</span><span class="d">.</span><span class="d">.</span></div>
   </div>
 
-  <div id="settings">
-    <div class="field">
-      <label for="outputDir">Carpeta de transcripciones</label>
-      <input class="txt" id="outputDir" spellcheck="false" placeholder="Carpeta predeterminada">
-      <div class="row" style="flex-wrap:wrap">
-        <button class="btn" id="outputBrowse">Examinar…</button>
-        <button class="btn" id="outputSave">Aplicar</button>
-        <button class="btn" id="outputReset">Restablecer</button>
-        <button class="btn" id="outputOpen">Abrir carpeta</button>
-      </div>
-      <div id="outputInfo" class="hint" role="status"></div>
-      <div class="hint">Se aplica a sesiones nuevas. La sesión actual conserva su archivo.</div>
-    </div>
+  <!-- Quick panel (CHG-013): every other setting lives in Ajustes of the main window. -->
+  <div id="settings" role="region" aria-label="Ajustes rápidos">
     <div class="field win">
       <label for="opacity">Transparencia · <span id="opv"></span></label>
       <input type="range" id="opacity" min="30" max="100" step="5">
       <label class="check"><input type="checkbox" id="ophover"> Opaca al pasar el mouse</label>
-    </div>
-    <div class="field">
-      <span class="lbl">Transcripción en vivo</span>
-      <label class="check"><input type="checkbox" id="live"> Mostrar texto provisional mientras hablan</label>
-      <div class="hint">Se ve en gris y se reemplaza por la versión final al terminar cada frase.</div>
-    </div>
-    <div class="field">
-      <label for="model">Modelo</label>
-      <select id="model"></select>
-      <div class="row" id="dlRow" hidden><button class="btn" id="dlBtn">Descargar ahora</button></div>
-      <div class="row win"><button class="btn" id="importBtn">Importar modelo (.zip)…</button></div>
-      <label for="dlsource" style="margin-top:10px">Descargar modelos desde</label>
-      <select id="dlsource"></select>
-      <div class="hint" id="modelHint"></div>
-      <div class="hint" id="modelSource"></div>
-    </div>
-    <div class="field">
-      <span class="lbl">Ahorro de recursos</span>
-      <label class="check"><input type="checkbox" id="speechDetection"> Detectar voz antes de transcribir</label>
-      <div class="hint">Omite bloques sin voz. Se aplica a la siguiente sesión; no recorta el respaldo de audio.</div>
-      <label class="check"><input type="checkbox" id="unloadModels"> Liberar modelos tras 10 minutos sin uso</label>
-      <div class="hint">La siguiente sesión vuelve a cargar el modelo. Una sesión pausada conserva el modelo.</div>
-    </div>
-    <div class="field" id="cpuField" hidden>
-      <label for="cpumode">Uso del procesador (sin GPU)</label>
-      <select id="cpumode"></select>
-      <div class="hint">Más núcleos = menos atraso, pero el equipo queda con menos margen para otras apps.</div>
-    </div>
-    <div class="field">
-      <label for="insightDefault">Insights en vivo (sesiones nuevas)</label>
-      <select id="insightDefault">
-        <option value="off">Apagado</option>
-        <option value="local">Solo local (sin IA, sin costo)</option>
-        <option value="ai">Local + IA (pocas llamadas, usa el proveedor del análisis)</option>
-      </select>
-      <div class="hint">La IA solo se consulta cuando la detección local encuentra algo relevante, con un tope de llamadas por sesión.</div>
-    </div>
-    <div class="field">
-      <label for="lang">Idioma</label>
-      <select id="lang">
-        <option value="es">Español</option>
-        <option value="en">Inglés</option>
-        <option value="">Autodetectar</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="dict">Diccionario de reemplazos</label>
-      <input class="txt" id="dict" spellcheck="false" placeholder="Ruta al .tsv (varios separados por ;)">
-      <div class="row">
-        <button class="btn" id="browse">Examinar…</button>
-        <button class="btn" id="dictSave">Aplicar</button>
-        <button class="btn" id="dictOpen">Editar</button>
-      </div>
-      <div class="hint" id="dictInfo"></div>
     </div>
     <div class="field">
       <span class="lbl">Transcripción</span>
@@ -278,6 +213,10 @@
         <button class="btn" id="copy">Copiar texto</button>
         <button class="btn" id="open">Abrir .txt</button>
       </div>
+    </div>
+    <div class="field">
+      <button class="btn" id="moreSettings">Más ajustes…</button>
+      <div class="hint">Modelo, idioma, carpeta, dictado y análisis</div>
     </div>
   </div>
 </main>
@@ -312,9 +251,8 @@ const post = (url, body) => fetch(url, {
   return data;
 });
 let revision = -1;
-let running = false, sessionState = 'ready', sessionId = null, sessionModel = null, sessionLanguage = null;
+let running = false, sessionState = 'ready', sessionId = null, sessionModel = null;
 const lockedSession = () => !['ready', 'finished'].includes(sessionState);
-const engines = {};
 const levels = { Yo: 0, Otros: 0 };
 
 // --- Título (doble clic para renombrar) ---
@@ -360,12 +298,6 @@ function animate() {
 }
 animate();
 
-// --- Estado ---
-function syncLang() {
-  const auto = engines[$('model').value] === 'parakeet';
-  $('lang').disabled = lockedSession() || auto;
-  $('lang').title = auto ? 'Parakeet detecta el idioma automáticamente' : '';
-}
 // --- Fuentes (micrófono y audio de la reunión), cambiables en caliente ---
 let devices = { mics: [], speakers: [] };
 let sources = { Yo: { enabled: false, id: '' }, Otros: { enabled: true, id: '' } };
@@ -387,10 +319,12 @@ function showSources(st) {
   }
   showContext();
 }
-// Línea mínima: micrófono y modelo en uso (el dictado usa los mismos).
-let micLabel = '', savedModel;
+// Línea mínima: micrófono y modelo en uso (el dictado usa los mismos). El modelo se elige en Ajustes (CHG-013):
+// el de la reunión en curso o, si no hay, el guardado.
+let micLabel = '', savedModel = null;
+const currentModel = () => lockedSession() && sessionModel ? sessionModel : savedModel;
 function showContext() {
-  const m = modelInfo[$('model').value];
+  const m = modelInfo[currentModel()];
   const model = m && shortModel(m.label) + (m.download ? ' (sin descargar)' : '');
   const parts = [micLabel, model].filter(Boolean);
   $('context').replaceChildren(...(micLabel ? [Icons.node('mic')] : []), parts.join(' · '));
@@ -398,13 +332,6 @@ function showContext() {
 }
 // «Whisper large-v3-turbo (descargar ~1.550 MB) — más preciso…» → «Whisper large-v3-turbo»
 const shortModel = label => String(label || '').replace(/\s+[(—].*$/, '');
-// Guarda el modelo elegido para que el dictado use el que se ve aquí.
-function rememberModel() {
-  const id = $('model').value, m = modelInfo[id];
-  if (savedModel === undefined || !m || m.download || lockedSession() || id === savedModel) return;
-  savedModel = id;
-  post('/settings', { model: id }).catch(() => { savedModel = null; });
-}
 const setSource = async (source, body) => showSources(await post('/source', { source, ...body }));
 for (const k of ['Yo', 'Otros']) {
   $('src-' + k).querySelector('.tg').onclick = () => setSource(k, { enabled: !sources[k].enabled });
@@ -439,9 +366,6 @@ $('opacity').oninput = () => {
   applyOpacity(opacity);
 };
 $('opacity').onchange = () => post('/settings', { opacity });
-$('speechDetection').onchange = () => post('/settings', {speech_detection: $('speechDetection').checked});
-$('unloadModels').onchange = () => post('/settings', {unload_models_when_idle: $('unloadModels').checked});
-$('live').onchange = () => post('/settings', { live_partials: $('live').checked });
 $('ophover').onchange = () => { opHover = $('ophover').checked; post('/settings', { opacity_hover: opHover }); };
 document.documentElement.addEventListener('mouseenter', () => { if (opHover && opacity < 1) applyOpacity(1); });
 document.documentElement.addEventListener('mouseleave', () => { if (opacity < 1) applyOpacity(opacity); });
@@ -457,10 +381,7 @@ function setState(m) {
   sessionState = m.state;
   running = m.state === 'recording';
   if (m.model) sessionModel = m.model;
-  if (m.language !== undefined && m.language !== null) sessionLanguage = m.language;
   if (lockedSession() && m.title) $('title').textContent = m.title;
-  if (lockedSession() && sessionModel) $('model').value = sessionModel;
-  if (lockedSession() && sessionLanguage !== null) $('lang').value = sessionLanguage;
   const busy = ['starting', 'pausing', 'finishing'].includes(m.state);
   $('tlabel').textContent = ({ready:'Iniciar', starting:'Iniciando…', recording:'Pausar',
     pausing:'Pausando…', paused:'Reanudar', finishing:'Terminando…', finished:'Nueva sesión'})[m.state];
@@ -468,19 +389,17 @@ function setState(m) {
   $('toggle').querySelector('.pause-icon').toggleAttribute('hidden', !running);
   $('toggle').title = $('tlabel').textContent;
   $('toggle').setAttribute('aria-label', $('tlabel').textContent);
-  $('toggle').disabled = busy || !!downloadingKey;
+  $('toggle').disabled = busy || downloading;
   $('toggle').classList.toggle('on', running);
   $('finish').hidden = !['recording', 'paused', 'pausing', 'finishing'].includes(m.state);
   $('finish').disabled = busy;
-  $('model').disabled = lockedSession();
-  $('cpumode').disabled = lockedSession();
   document.querySelectorAll('.src button').forEach(b => b.disabled = busy);
   $('listening').hidden = !running;
   if (['paused', 'finished', 'ready'].includes(m.state))
     document.querySelectorAll('.partial').forEach(el => el.remove());
   $('open').disabled = !m.path;
   $('open').title = m.path || 'Inicia una sesión para crear el archivo';
-  syncLang();
+  showContext();
   window.featureStatus?.(m);
 }
 
@@ -507,13 +426,13 @@ function handleMessage(m) {
         m.history.forEach(handleMessage);
       }
     } else if (m.type === 'download') {
+      // Downloads start in Ajustes; here they only show their progress and hold Iniciar until they end.
       $('status').textContent = m.text; $('status').title = m.text;
-      if (m.done || m.error) {
-        downloadingKey = null;
-        $('toggle').disabled = false; $('dlBtn').disabled = false;
-        if (m.done) loadModels(m.select).then(() => { if (startAfterDownload) $('toggle').click(); startAfterDownload = false; });
-        else startAfterDownload = false;
-      }
+      downloading = !(m.done || m.error);
+      $('toggle').disabled = downloading || ['starting', 'pausing', 'finishing'].includes(sessionState);
+      if (m.done) loadModels();
+    } else if (m.type === 'settings_changed') {
+      loadSaved();
     } else if (m.type === 'sources') {
       showSources(m);
     } else if (m.type === 'note') {
@@ -561,43 +480,18 @@ function handleMessage(m) {
 }
 
 // --- Controles ---
-// --- Modelos y descargas ---
-let modelInfo = {}, gpu = true, downloadingKey = null, startAfterDownload = false;
-function startDownload(key) {
-  if (downloadingKey) return;
-  downloadingKey = key;
-  $('toggle').disabled = true; $('dlBtn').disabled = true;
-  $('status').textContent = 'Preparando descarga…';
-  post('/download/' + key);
-}
-function syncModel() {
-  const m = modelInfo[$('model').value] || {};
-  $('dlRow').hidden = !m.download;
-  let hint = '';
-  if (m.download) hint = 'Se descarga una sola vez a la carpeta "modelos". También puedes copiar ahí la carpeta de un modelo desde otro equipo.';
-  else if (!gpu && m.turbo) hint = 'Sin GPU usa bloques largos (~15–28 s) y no muestra texto en vivo, para que el procesador alcance.';
-  else if (!gpu && m.engine === 'parakeet') hint = 'Rápido incluso sin GPU, un poco menos preciso que Whisper.';
-  $('modelHint').textContent = hint;
-  $('modelSource').textContent = m.source ? (m.download ? 'Fuente: ' : '') + m.source : '';
-  syncLang();
-  showContext();
-  rememberModel();
-}
-$('importBtn').onclick = async () => {
-  const r = await post('/import-model');
-  if (r.text) { $('status').textContent = r.text; $('status').title = r.text; }
-  if (r.ok) loadModels(r.select);
-};
-$('dlBtn').onclick = () => { const m = modelInfo[$('model').value]; if (m && m.download) startDownload(m.download); };
-async function loadModels(select) {
+// --- Modelos: solo sus nombres, para la línea de contexto ---
+let modelInfo = {}, downloading = false;
+async function loadModels() {
   const mres = await fetch('/models').then(r => r.json());
-  gpu = mres.gpu;
-  modelInfo = {};
-  mres.models.forEach(m => { modelInfo[m.id] = m; engines[m.id] = m.engine; });
-  const keep = select || $('model').value;
-  fill($('model'), mres.models, keep, mres.models[0] && mres.models[0].id);
-  syncModel();
-  return mres;
+  modelInfo = Object.fromEntries(mres.models.map(m => [m.id, m]));
+  showContext();
+}
+async function loadSaved() {
+  const s = await fetch('/settings').then(r => r.json());
+  savedModel = s.model || null;
+  showContext();
+  return s;
 }
 
 async function sessionAction(url, body) {
@@ -615,10 +509,11 @@ $('toggle').onclick = async () => {
   if (sessionState === 'paused') return sessionAction('/resume');
   if (sessionState === 'finished') return sessionAction('/new-session');
   if (sessionState !== 'ready') return;
-  const m = modelInfo[$('model').value];
-  if (m && m.download) { startAfterDownload = true; return startDownload(m.download); }
+  const m = modelInfo[savedModel];
+  if (m && m.download) { $('status').textContent = 'Descarga el modelo en Ajustes'; $('status').title = $('status').textContent; return; }
   $('settings').classList.remove('open'); $('gear').classList.remove('active');
-  return sessionAction('/start', { language: $('lang').value, model: $('model').value, title: $('title').textContent });
+  // The server uses the model and language saved in Ajustes.
+  return sessionAction('/start', { title: $('title').textContent });
 };
 $('finish').onclick = () => sessionAction('/stop');
 $('gear').onclick = () => $('gear').classList.toggle('active', $('settings').classList.toggle('open'));
@@ -631,87 +526,25 @@ $('close').onclick = async () => {
       barText: `Quedan ~${r.pending} s por transcribir` }))
     post('/close', { force: true });
 };
-$('model').onchange = syncModel;
-$('dlsource').onchange = () => post('/settings', { download_source: $('dlsource').value });
-$('cpumode').onchange = () => post('/settings', { cpu_mode: $('cpumode').value });
 $('copy').onclick = () => navigator.clipboard.writeText(
   [...document.querySelectorAll('.line:not(.partial)')].map(l => `[${l.querySelector('.meta span:last-child').textContent}] [${l.querySelector('.tag').textContent}] ${l.querySelector('.say').textContent}`).join('\n'));
 $('open').onclick = () => post('/open');
 
-// --- Carpeta de transcripciones ---
-function showOutput(s) {
-  $('outputDir').value = s.output_dir;
-  $('outputInfo').className = 'hint ok';
-  $('outputInfo').textContent = 'Carpeta: ' + s.effective_output_dir;
-}
-async function saveOutput(value) {
-  try { showOutput(await post('/settings', {output_dir:value})); }
-  catch (e) { $('outputInfo').className = 'hint err'; $('outputInfo').textContent = e.message; }
-}
-$('outputSave').onclick = () => saveOutput($('outputDir').value);
-$('outputReset').onclick = () => saveOutput('');
-$('outputBrowse').onclick = async () => {
-  try { const r = await post('/browse-output'); if (r.path) $('outputDir').value = r.path; }
-  catch (e) { $('outputInfo').textContent = e.message; }
-};
-$('outputOpen').onclick = async () => {
-  try { await post('/open-output'); }
-  catch (e) { $('outputInfo').className = 'hint err'; $('outputInfo').textContent = e.message; }
-};
-
-// --- Diccionario ---
-function showDict(s) {
-  $('dict').value = s.dict_paths;
-  const info = $('dictInfo');
-  if (s.missing && s.missing.length) { info.className = 'hint err'; info.textContent = 'No encontrado: ' + s.missing.join(', '); }
-  else { info.className = 'hint ok'; info.textContent = `${s.rules} reglas cargadas`; }
-}
-$('dictSave').onclick = async () => showDict(await post('/settings', { dict_paths: $('dict').value }));
-$('browse').onclick = async () => {
-  const r = await post('/browse-dict');
-  if (r.path) { $('dict').value = r.path; showDict(await post('/settings', { dict_paths: r.path })); }
-};
-$('dictOpen').onclick = () => post('/open-dict');
-
 // --- Carga inicial ---
-function fill(sel, items, selected, fallback) {
-  sel.innerHTML = '';
-  items.forEach(it => sel.add(new Option(it.name || it.label, it.id)));
-  sel.value = items.some(i => i.id === selected) ? selected : fallback;
-}
 Promise.all([
   fetch('/info').then(r => r.json()),
-  fetch('/settings').then(r => r.json()),
+  loadSaved(),
   fetch('/devices').then(r => r.json()),
   loadModels(),
   fetch('/sources').then(r => r.json()),
-]).then(([info, s, dev, mres, src]) => {
-  const list = mres.models;
-  // modelo inicial: el guardado si existe y no es lento; si no, Turbo local, luego Parakeet local
-  savedModel = s.model || null;
-  const saved = list.find(m => m.id === s.model && !m.download);
-  const pick = (saved && !(saved.slow && !mres.gpu)) ? saved
-    : list.find(m => m.turbo && !m.download) || list.find(m => m.engine === 'parakeet' && !m.download) || list[0];
-  if (pick) { $('model').value = lockedSession() && sessionModel ? sessionModel : pick.id; syncModel(); }
-  $('cpuField').hidden = mres.gpu;
-  Object.entries(mres.cpu_modes).forEach(([k, v]) => $('cpumode').add(new Option(`${{ ligero: 'Ligero', equilibrado: 'Equilibrado', maximo: 'Máximo' }[k] || k} — ${v}`, k)));
-  $('cpumode').value = s.cpu_mode;
-  Object.entries(mres.sources).forEach(([k, v]) => $('dlsource').add(new Option(v, k)));
-  $('dlsource').value = s.download_source;
+]).then(([info, s, dev, _, src]) => {
   isWindow = info.window;
-  if (!isWindow) document.querySelectorAll('#pin, .win, #browse, #outputBrowse').forEach(el => el.style.display = 'none');
-  $('lang').value = lockedSession() && sessionLanguage !== null ? sessionLanguage : s.language;
+  if (!isWindow) document.querySelectorAll('#pin, .win').forEach(el => el.style.display = 'none');
   devices = dev;
   showSources(src);
   opacity = s.opacity; opHover = s.opacity_hover;
   $('opacity').value = Math.round(opacity * 100); $('opv').textContent = $('opacity').value + ' %';
   $('ophover').checked = opHover;
-  $('live').checked = s.live_partials;
-  $('speechDetection').checked = s.speech_detection;
-  $('unloadModels').checked = s.unload_models_when_idle;
-  showDict(s);
-  showOutput(s);
-  syncLang();
 });
 </script>
 <script src="/static/session.js"></script>

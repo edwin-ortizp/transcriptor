@@ -480,8 +480,10 @@ class RoutesTest(unittest.TestCase):
     def test_settings_roundtrip_and_hotkey_registration(self):
         state = self.client.get('/dictation-settings').json()
         self.assertEqual((state['hotkey'], state['hotkey_label'], state['paste']), ('ctrl+d', 'Ctrl+D', 'cursor'))
-        saved = self.client.post('/dictation-settings', json={'hotkey': 'Alt+Ctrl+Space', 'paste': 'clipboard',
-                                                              'sounds': False, 'language': 'en'})
+        with patch('app.broadcast') as sent:
+            saved = self.client.post('/dictation-settings', json={'hotkey': 'Alt+Ctrl+Space', 'paste': 'clipboard',
+                                                                  'sounds': False, 'language': 'en'})
+        sent.assert_any_call({'type': 'settings_changed'})  # other windows reload Ajustes (CHG-013)
         self.assertEqual(saved.status_code, 200, saved.text)
         body = saved.json()
         self.assertEqual((body['hotkey'], body['hotkey_label'], body['paste'], body['sounds'], body['language']),

@@ -153,6 +153,78 @@
   </section>
   <p class="hint dictionary-foot">Los términos del sistema se mantienen en el repo. Los mappings pertenecen al usuario.</p>
 </main>
+<main class="workspace settings-workspace" data-panel="ajustes" hidden>
+ <div class="settings-column">
+  <section class="settings-group" id="settings-captura" aria-labelledby="settings-captura-title">
+   <h2 id="settings-captura-title">Captura y audio</h2>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="folder"></span><div class="setting-text"><label for="outputDir" class="setting-title">Carpeta de transcripciones</label><span class="setting-desc">Se aplica a sesiones nuevas; la actual conserva su archivo</span></div><div class="setting-control"></div><div class="setting-wide"><div class="setting-line"><input id="outputDir" spellcheck="false" placeholder="Carpeta predeterminada"><button type="button" id="outputBrowse" class="native-only">Examinar…</button><button type="button" id="outputOpen">Abrir</button><button type="button" id="outputReset">Restablecer</button></div><div id="outputInfo" class="setting-status" role="status"></div></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="waveform"></span><div class="setting-text"><label for="live" class="setting-title">Texto en vivo</label><span class="setting-desc">Gris mientras hablan; se reemplaza al terminar la frase</span></div><div class="setting-control"><input type="checkbox" class="switch" id="live"></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="mic"></span><div class="setting-text"><label for="speechDetection" class="setting-title">Detectar voz antes de transcribir</label><span class="setting-desc">Omite bloques sin voz. No recorta el respaldo de audio</span></div><div class="setting-control"><input type="checkbox" class="switch" id="speechDetection"></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="archive"></span><div class="setting-text"><span class="setting-title">Comprimir audio de sesiones antiguas</span><span class="setting-desc">Convierte los WAV a Opus y borra cada WAV tras comprobar su copia</span></div><div class="setting-control"><button type="button" id="compressAudio">Comprimir audio</button></div><div class="setting-wide"><div id="compressionState" class="setting-status" role="status" aria-live="polite"></div></div></div>
+  </section>
+  <section class="settings-group" id="settings-modelo" aria-labelledby="settings-modelo-title">
+   <h2 id="settings-modelo-title">Modelo e idioma</h2>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="chip"></span><div class="setting-text"><label for="model" class="setting-title">Modelo</label></div><div class="setting-control"><select id="model"></select></div><div class="setting-wide"><span class="setting-desc lock-note" hidden>Termina la reunión para cambiarlo</span><div class="setting-line"><button type="button" id="dlBtn" class="primary" hidden>Descargar ahora</button><button type="button" id="importBtn" class="native-only">Importar modelo (.zip)…</button></div><div id="downloadState" class="setting-status" role="status" aria-live="polite"></div><div id="modelHint" class="setting-status"></div><div id="modelSource" class="setting-status"></div></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="download"></span><div class="setting-text"><label for="dlsource" class="setting-title">Descargar modelos desde</label></div><div class="setting-control"><select id="dlsource"></select></div></div>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="globe"></span><div class="setting-text"><label for="lang" class="setting-title">Idioma</label></div><div class="setting-control"><select id="lang"><option value="es">Español</option><option value="en">Inglés</option><option value="">Autodetectar</option></select></div><div class="setting-wide"><span class="setting-desc lock-note" hidden>Termina la reunión para cambiarlo</span><span id="langNote" class="setting-desc" hidden>Parakeet detecta el idioma</span></div></div>
+   <div class="setting-row wide" id="cpuField"><span class="setting-icon" data-icon="gauge"></span><div class="setting-text"><label for="cpumode" class="setting-title">Uso del procesador</label><span class="setting-desc">Sin GPU: más núcleos, menos atraso y menos margen para otras apps</span></div><div class="setting-control"><select id="cpumode"></select></div><div class="setting-wide"><span class="setting-desc lock-note" hidden>Termina la reunión para cambiarlo</span></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="refresh"></span><div class="setting-text"><label for="unloadModels" class="setting-title">Liberar modelos sin uso</label><span class="setting-desc">Tras 10 minutos; la siguiente sesión los vuelve a cargar</span></div><div class="setting-control"><input type="checkbox" class="switch" id="unloadModels"></div></div>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="dictionary"></span><div class="setting-text"><label for="dict" class="setting-title">Diccionario de reemplazos</label><span class="setting-desc">Archivos .tsv; varios separados por ;</span></div><div class="setting-control"></div><div class="setting-wide"><div class="setting-line"><input id="dict" spellcheck="false" placeholder="Ruta al .tsv"><button type="button" id="browse" class="native-only">Examinar…</button><button type="button" id="dictOpen">Editar</button></div><div id="dictInfo" class="setting-status" role="status"></div></div></div>
+  </section>
+  <section class="settings-group" id="settings-dictado" aria-labelledby="settings-dictado-title">
+   <h2 id="settings-dictado-title">Dictado</h2>
+   <form id="dictationSettingsForm" class="settings-rows">
+   <div class="setting-row"><span class="setting-icon" data-icon="dictation"></span><div class="setting-text"><label for="dictationEnabled" class="setting-title">Dictado activado</label></div><div class="setting-control"><input type="checkbox" class="switch" id="dictationEnabled"></div></div>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="keyboard"></span><div class="setting-text"><label for="dictationHotkey" class="setting-title">Atajo para dictar</label><span class="setting-desc">Haz clic y pulsa la combinación. Ctrl+Alt+V vuelve a pegar; Esc cancela</span></div><div class="setting-control"><input id="dictationHotkey" readonly placeholder="Pulsa la combinación" aria-describedby="dictationHotkeyHint"></div><div class="setting-wide"><p id="dictationHotkeyHint" class="setting-status">Mientras el Transcriptor esté abierto, ese atajo deja de llegar a las demás aplicaciones</p></div></div>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="clipboard"></span><div class="setting-text"><span class="setting-title">Al terminar</span></div><div class="setting-control"></div><div class="setting-wide"><fieldset class="dictation-radios"><legend class="visually-hidden">Al terminar</legend><label class="check"><input type="radio" name="dictationPaste" value="cursor"> Pegar en el cursor (también queda copiado)</label><label class="check"><input type="radio" name="dictationPaste" value="clipboard"> Solo copiar; pego yo con Ctrl+V</label></fieldset></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="speaker"></span><div class="setting-text"><label for="dictationSounds" class="setting-title">Sonido al empezar y al terminar</label></div><div class="setting-control"><input type="checkbox" class="switch" id="dictationSounds"></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="globe"></span><div class="setting-text"><label for="dictationLanguage" class="setting-title">Idioma del dictado</label></div><div class="setting-control"><select id="dictationLanguage"><option value="">Igual que las sesiones</option><option value="es">Español</option><option value="en">Inglés</option></select></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="backup"></span><div class="setting-text"><label for="dictationRetention" class="setting-title">Conservar el audio (días)</label><span class="setting-desc">0 = no guardar. ≈ 120 KB por minuto; después se borra el audio y queda el texto</span></div><div class="setting-control"><input id="dictationRetention" type="number" min="0" max="3650" step="1"></div></div>
+   <div id="dictationNotice" class="setting-status" role="status"></div><div id="dictationSettingsError" class="setting-status error" role="status"></div>
+   </form>
+  </section>
+  <section class="settings-group" id="settings-analisis" aria-labelledby="settings-analisis-title">
+   <h2 id="settings-analisis-title">Análisis</h2>
+   <form id="settingsForm" class="settings-form">
+    <p class="hint">Compatible inicialmente con Chat Completions. La API y su consumo se contratan con el proveedor; una suscripción a ChatGPT no incluye este acceso.</p>
+    <label for="baseUrl">URL base</label><input id="baseUrl" type="url" required placeholder="https://api.openai.com/v1">
+   <label for="apiModel">Identificador del modelo</label><input id="apiModel" required autocomplete="off">
+   <label for="apiKey">Clave API</label><input id="apiKey" type="password" autocomplete="new-password" placeholder="Dejar vacía para conservar la clave guardada"><div id="keyState" class="hint"></div>
+   <label class="check"><input id="clearKey" type="checkbox"> Eliminar la clave guardada para esta URL</label>
+    <label class="check consent"><input id="automatic" type="checkbox"> Analizar automáticamente las nuevas sesiones al terminar</label>
+    <p class="hint">Al activarlo autorizas el envío de transcripción, contexto y marcadores al destino indicado. No se analizan automáticamente sesiones anteriores.</p>
+    <h3>Límites y tarifas del proveedor</h3>
+    <div class="form-grid">
+    <div><label for="outputParam">Parámetro de salida del proveedor</label><select id="outputParam"><option value="max_tokens">max_tokens · compatibilidad general</option><option value="max_completion_tokens">max_completion_tokens · OpenAI actual</option></select></div>
+    <div><label for="contextTokens">Ventana de contexto del modelo (tokens)</label><input id="contextTokens" type="number" min="512" max="2000000" required></div>
+    <div><label for="outputTokens">Salida máxima del proveedor (tokens)</label><input id="outputTokens" type="number" min="64" max="128000" required></div>
+    <div><label for="partialTokens">Salida por sección (tokens)</label><input id="partialTokens" type="number" min="32" max="16000" required></div>
+    <div><label for="consolidationTokens">Salida por consolidación (tokens)</label><input id="consolidationTokens" type="number" min="32" max="16000" required></div>
+    <div><label for="finalTokens">Salida de síntesis final (tokens)</label><input id="finalTokens" type="number" min="32" max="128000" required></div>
+    <div><label for="requestsMinute">Solicitudes por minuto</label><input id="requestsMinute" type="number" min="1" max="100000000" placeholder="Sin límite local"></div>
+    <div><label for="tokensMinute">Tokens por minuto (entrada + salida)</label><input id="tokensMinute" type="number" min="1" max="100000000" placeholder="Sin límite local"></div>
+    <div><label for="tokenizerEncoding">Contador de tokens</label><select id="tokenizerEncoding"><option value="conservative">Estimación conservadora UTF-8</option><option value="cl100k_base">cl100k_base · requiere tiktoken</option><option value="o200k_base">o200k_base · requiere tiktoken</option></select></div>
+    <div><label for="chunkChars">Tope adicional de caracteres por sección</label><input id="chunkChars" type="number" min="256" max="100000" required></div>
+    <div><label for="maxCalls">Máximo total de llamadas por trabajo</label><input id="maxCalls" type="number" min="1" max="1000" required></div>
+    <div><label for="timeout">Espera por llamada (segundos)</label><input id="timeout" type="number" min="10" max="600" required></div>
+    <div><label for="inputPrice">USD / millón de tokens de entrada</label><input id="inputPrice" type="number" min="0" step="any" placeholder="Sin estimación monetaria"></div>
+    <div><label for="outputPrice">USD / millón de tokens de salida</label><input id="outputPrice" type="number" min="0" step="any" placeholder="Sin estimación monetaria"></div>
+   </div>
+    <p class="hint">Configura los límites reales de tu proveedor. Se reserva un 15 % de margen e incluye instrucciones, contexto y salida. El contador debe ser compatible con el modelo; UTF-8 es una estimación conservadora, no un conteo exacto. Sin tiktoken se puede usar UTF-8 sin descargas. Un límite total bajo puede detener una reunión larga; podrás aumentarlo y continuar.</p>
+    <div class="settings-actions"><span id="settingsState" role="status" class="hint"></span><button type="button" id="testApi">Probar conexión guardada</button><button class="primary" type="submit">Guardar</button></div>
+   </form>
+  </section>
+  <section class="settings-group" id="settings-privacidad" aria-labelledby="settings-privacidad-title">
+   <h2 id="settings-privacidad-title">Privacidad</h2>
+   <div class="setting-row"><span class="setting-icon" data-icon="privacy"></span><div class="setting-text"><label for="discreetSetting" class="setting-title">Modo discreto</label><span class="setting-desc">Oculta el contenido en todas las ventanas; la captura continúa</span></div><div class="setting-control"><input type="checkbox" class="switch" id="discreetSetting"></div></div>
+   <div class="setting-row"><span class="setting-icon" data-icon="lightbulb"></span><div class="setting-text"><label for="insightDefault" class="setting-title">Insights en vivo</label><span class="setting-desc">Con IA se envían fragmentos al proveedor del análisis, solo cuando la detección local encuentra algo</span></div><div class="setting-control"><select id="insightDefault"><option value="off">Apagado</option><option value="local">Solo local</option><option value="ai">Local + IA</option></select></div></div>
+  </section>
+  <section class="settings-group" id="settings-diagnostico" aria-labelledby="settings-diagnostico-title">
+   <h2 id="settings-diagnostico-title">Diagnóstico</h2>
+   <div class="setting-row wide"><span class="setting-icon" data-icon="check"></span><div class="setting-text"><span class="setting-title">Diagnóstico del equipo</span><span class="setting-desc">Comprueba qué funciona y qué falta. No envía nada ni muestra tus datos</span></div><div class="setting-control"><button type="button" id="runDiagnostics">Comprobar</button></div><div class="setting-wide"><div id="diagnosticsState" class="setting-status" role="status" aria-live="polite"></div><ul id="diagnosticsList"></ul></div></div>
+  </section>
+ </div>
+</main>
 </div>
 <div id="notice" role="status" hidden></div>
 <dialog id="preparationDialog">
@@ -171,39 +243,6 @@
   <div class="dialog-footer"><span id="preparationError" class="error" role="status"></span><button id="savePreparation" class="primary" type="submit">Guardar preparación</button></div>
  </form>
 </dialog>
-<dialog id="settingsDialog">
- <form id="settingsForm">
-  <div class="dialog-heading"><div><div class="eyebrow">Procesamiento posterior</div><h2>Configurar análisis</h2></div><button type="button" class="close-dialog" aria-label="Cerrar configuración" data-icon="close"></button></div>
-  <div class="dialog-body">
-   <p class="hint">Compatible inicialmente con Chat Completions. La API y su consumo se contratan con el proveedor; una suscripción a ChatGPT no incluye este acceso.</p>
-   <label for="baseUrl">URL base</label><input id="baseUrl" type="url" required placeholder="https://api.openai.com/v1">
-   <label for="apiModel">Identificador del modelo</label><input id="apiModel" required autocomplete="off">
-   <label for="apiKey">Clave API</label><input id="apiKey" type="password" autocomplete="new-password" placeholder="Dejar vacía para conservar la clave guardada"><div id="keyState" class="hint"></div>
-   <label class="check"><input id="clearKey" type="checkbox"> Eliminar la clave guardada para esta URL</label>
-   <label class="check consent"><input id="automatic" type="checkbox"> Analizar automáticamente las nuevas sesiones al terminar</label>
-   <p class="hint">Al activarlo autorizas el envío de transcripción, contexto y marcadores al destino indicado. No se analizan automáticamente sesiones anteriores.</p>
-   <details><summary>Límites y tarifas opcionales</summary><div class="form-grid">
-    <div><label for="outputParam">Parámetro de salida del proveedor</label><select id="outputParam"><option value="max_tokens">max_tokens · compatibilidad general</option><option value="max_completion_tokens">max_completion_tokens · OpenAI actual</option></select></div>
-    <div><label for="contextTokens">Ventana de contexto del modelo (tokens)</label><input id="contextTokens" type="number" min="512" max="2000000" required></div>
-    <div><label for="outputTokens">Salida máxima del proveedor (tokens)</label><input id="outputTokens" type="number" min="64" max="128000" required></div>
-    <div><label for="partialTokens">Salida por sección (tokens)</label><input id="partialTokens" type="number" min="32" max="16000" required></div>
-    <div><label for="consolidationTokens">Salida por consolidación (tokens)</label><input id="consolidationTokens" type="number" min="32" max="16000" required></div>
-    <div><label for="finalTokens">Salida de síntesis final (tokens)</label><input id="finalTokens" type="number" min="32" max="128000" required></div>
-    <div><label for="requestsMinute">Solicitudes por minuto</label><input id="requestsMinute" type="number" min="1" max="100000000" placeholder="Sin límite local"></div>
-    <div><label for="tokensMinute">Tokens por minuto (entrada + salida)</label><input id="tokensMinute" type="number" min="1" max="100000000" placeholder="Sin límite local"></div>
-    <div><label for="tokenizerEncoding">Contador de tokens</label><select id="tokenizerEncoding"><option value="conservative">Estimación conservadora UTF-8</option><option value="cl100k_base">cl100k_base · requiere tiktoken</option><option value="o200k_base">o200k_base · requiere tiktoken</option></select></div>
-    <div><label for="chunkChars">Tope adicional de caracteres por sección</label><input id="chunkChars" type="number" min="256" max="100000" required></div>
-    <div><label for="maxCalls">Máximo total de llamadas por trabajo</label><input id="maxCalls" type="number" min="1" max="1000" required></div>
-    <div><label for="timeout">Espera por llamada (segundos)</label><input id="timeout" type="number" min="10" max="600" required></div>
-    <div><label for="inputPrice">USD / millón de tokens de entrada</label><input id="inputPrice" type="number" min="0" step="any" placeholder="Sin estimación monetaria"></div>
-    <div><label for="outputPrice">USD / millón de tokens de salida</label><input id="outputPrice" type="number" min="0" step="any" placeholder="Sin estimación monetaria"></div>
-   </div><p class="hint">Configura los límites reales de tu proveedor. Se reserva un 15 % de margen e incluye instrucciones, contexto y salida. El contador debe ser compatible con el modelo; UTF-8 es una estimación conservadora, no un conteo exacto. Sin tiktoken se puede usar UTF-8 sin descargas. Un límite total bajo puede detener una reunión larga; podrás aumentarlo y continuar.</p></details>
-   <details id="compressionPanel"><summary>Comprimir audio de sesiones antiguas</summary><p class="hint">Convierte los WAV guardados a Opus. Cada WAV se borra solo después de comprobar su versión comprimida.</p><button type="button" id="compressAudio">Comprimir audio</button><div id="compressionState" class="hint" role="status" aria-live="polite"></div></details>
-   <details id="diagnosticsPanel"><summary>Diagnóstico del equipo</summary><p class="hint">Comprueba qué funciona y qué falta en este computador. No envía nada ni muestra tus datos.</p><button type="button" id="runDiagnostics">Comprobar</button><div id="diagnosticsState" class="hint" role="status" aria-live="polite"></div><ul id="diagnosticsList"></ul></details>
-  </div>
-  <div class="dialog-footer"><span id="settingsState" role="status" class="hint"></span><button type="button" id="testApi">Probar conexión guardada</button><button class="primary" type="submit">Guardar</button></div>
- </form>
-</dialog>
 
 <dialog id="templateDialog" class="wide"><form id="templateForm">
  <div class="dialog-heading"><h2>Formato de análisis</h2><button type="button" class="close-dialog" aria-label="Cerrar formato" data-icon="close"></button></div>
@@ -216,23 +255,6 @@
   <div id="templateError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button type="button" id="templateDelete" class="danger">Eliminar</button><span></span><button type="button" id="templateSaveNew">Guardar como formato nuevo</button><button id="templateSave" class="primary">Guardar cambios</button></div>
 </form></dialog>
-<dialog id="dictationSettingsDialog">
- <div class="dialog-heading"><div><div class="eyebrow">Atajo, pegado y audio</div><h2>Ajustes de dictado</h2></div><button class="close-dialog" aria-label="Cerrar ajustes de dictado" data-icon="close"></button></div>
- <div class="dialog-body"><form id="dictationSettingsForm">
-   <label for="dictationHotkey">Atajo para dictar</label><input id="dictationHotkey" readonly placeholder="Pulsa la combinación" aria-describedby="dictationHotkeyHint">
-   <p id="dictationHotkeyHint" class="hint">Haz clic en el campo y pulsa la combinación, por ejemplo Ctrl+D. Mientras el Transcriptor esté abierto, ese atajo deja de llegar a las demás aplicaciones. Ctrl+Alt+V vuelve a pegar el último dictado y Esc cancela mientras grabas.</p>
-   <fieldset class="dictation-radios"><legend>Al terminar</legend>
-    <label class="check"><input type="radio" name="dictationPaste" value="cursor"> Pegar en el cursor (también queda copiado)</label>
-    <label class="check"><input type="radio" name="dictationPaste" value="clipboard"> Solo copiar; pego yo con Ctrl+V</label></fieldset>
-   <label class="check"><input id="dictationSounds" type="checkbox"> Sonido al empezar y al terminar</label>
-   <label for="dictationLanguage">Idioma</label><select id="dictationLanguage"><option value="">Igual que las sesiones</option><option value="es">Español</option><option value="en">Inglés</option></select>
-   <label for="dictationRetention">Conservar el audio (días)</label><input id="dictationRetention" type="number" min="0" max="3650" step="1" aria-describedby="dictationRetentionHint">
-   <p id="dictationRetentionHint" class="hint">0 = no guardar. ≈ 120 KB por minuto. Pasado ese tiempo se borra el audio y el texto se conserva.</p>
-   <label class="check"><input id="dictationEnabled" type="checkbox"> Dictado activado</label>
-   <div id="dictationSettingsError" class="error" role="status"></div>
-   <div class="button-row"><button class="primary" id="saveDictationSettings">Guardar ajustes</button></div>
-  </form></div>
-</dialog>
 <dialog id="deleteDialog"><form id="deleteForm">
  <div class="dialog-heading"><h2>Eliminar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar eliminación" data-icon="close"></button></div>
  <div class="dialog-body"><p>¿Eliminar <strong id="deleteTitle"></strong>?</p><p id="deleteMeta" class="hint"></p>
@@ -259,4 +281,5 @@
 <script src="/static/review.js"></script>
 <script src="/static/analysis-templates.js"></script>
 <script src="/static/dictations.js"></script>
+<script src="/static/settings.js"></script>
 </body></html>

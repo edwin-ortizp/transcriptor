@@ -348,7 +348,6 @@ function setPrivate(enabled) {
   privateView = enabled; document.dispatchEvent(new Event('privacy-changed')); document.body.classList.toggle('private', enabled); $('privacyCover').hidden = !enabled;
   updateDocumentEditors();
   $('privacy').setAttribute('aria-pressed', String(enabled)); $('privacy').title = enabled ? 'Modo discreto activo: el contenido está oculto' : 'Ocultar el contenido';
-  $('configure').disabled = enabled;  // the sections stay reachable: their content is covered
   if (enabled) { player.pause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getSelection()?.removeAllRanges(); document.activeElement?.blur(); }
 }
 $('privacy').onclick = () => { setPrivate(!privateView); api('/discretion','POST',{enabled:privateView}).catch(error); };
@@ -401,17 +400,20 @@ $('preparationDialog').addEventListener('close', () => api('/probe/stop','POST')
 document.querySelectorAll('.close-dialog').forEach(button => button.onclick = () => button.closest('dialog').close());
 
 const configFields = {baseUrl:'base_url',apiModel:'model',outputParam:'output_token_field',chunkChars:'chunk_chars',outputTokens:'max_output_tokens',contextTokens:'context_window_tokens',partialTokens:'partial_output_tokens',consolidationTokens:'consolidation_output_tokens',finalTokens:'final_output_tokens',requestsMinute:'requests_per_minute',tokensMinute:'tokens_per_minute',tokenizerEncoding:'tokenizer_encoding',maxCalls:'max_calls',timeout:'timeout_seconds',inputPrice:'input_price',outputPrice:'output_price'};
-async function openSettings() {
-  if (privateView) return;
-  try { const config = await api('/analysis-settings'); Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = ''; if (!$('settingsDialog').open) $('settingsDialog').showModal(); }
-  catch (e) { error(e); }
+// Ajustes › Análisis (CHG-013): the only group with Guardar, because it holds credentials. A reload never
+// overwrites what the person is typing: unsaved changes are kept until Guardar or until leaving the section.
+let analysisDirty = false;
+$('settingsForm').addEventListener('input', () => { analysisDirty = true; });
+async function loadAnalysisSettings() {
+  const config = await api('/analysis-settings');
+  if (analysisDirty) return; Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = '';
 }
 $('baseUrl').oninput = () => { $('keyState').textContent = 'La clave se asocia a la URL exacta que guardes.'; };
 $('settingsForm').onsubmit = async event => {
   event.preventDefault(); const config = {automatic:$('automatic').checked,clear_key:$('clearKey').checked};
   Object.entries(configFields).forEach(([id,key]) => config[key] = ['baseUrl','apiModel','outputParam','tokenizerEncoding'].includes(id) ? $(id).value.trim() : $(id).value === '' ? null : +$(id).value);
   if ($('apiKey').value) config.api_key = $('apiKey').value;
-  try { const saved = await api('/analysis-settings','POST',config); $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = saved.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave'; $('settingsState').textContent = 'Configuración guardada'; }
+  try { const saved = await api('/analysis-settings','POST',config); analysisDirty = false; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = saved.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave'; $('settingsState').textContent = 'Configuración guardada'; }
   catch (e) { $('settingsState').textContent = e.message; }
 };
 $('testApi').onclick = async () => {
@@ -458,7 +460,7 @@ $('runDiagnostics').onclick = async () => {
   } catch (e) { $('diagnosticsState').textContent = `No se pudo comprobar: ${e.message}`; }
   finally { button.disabled = false; }
 };
-$('settingsDialog').addEventListener('close', () => $('apiKey').value = '');
+document.addEventListener('section-hidden', event => { if (event.detail === 'ajustes') { $('apiKey').value = ''; analysisDirty = false; } });
 
 function scheduleRefresh() {
   clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { refreshList().catch(error); if (selected) loadDetail(selected).catch(error); }, 250);
@@ -469,6 +471,8 @@ function message(data) {
   if (data.type === 'personal_terms_changed') { document.dispatchEvent(new Event('personal-terms-changed')); return; }
   if (data.type === 'dictionary_changed') { document.dispatchEvent(new Event('dictionary-changed')); return; }
   if (data.type === 'discretion') { setPrivate(data.enabled); return; }
+  if (data.type === 'download') { window.onModelDownload?.(data); return; }
+  if (data.type === 'settings_changed') { document.dispatchEvent(new Event('settings-changed')); return; }
   if (data.type === 'probe') { showProbe(data); return; }
   if (data.type === 'sources') { outputEnabled = data.Otros.enabled; updatePlayback(); return; }
   if (data.type === 'status' && data.state) {
@@ -476,7 +480,6 @@ function message(data) {
     if (data.revision !== undefined) captureRevision = data.revision;
     captureState = data.state; captureId = data.session_id;
     if ('discreet' in data) setPrivate(data.discreet);
-    if ('discreet' in data && !privacyKnown) { privacyKnown = true; if (pendingSection) { pendingSection = false; applyRoute().catch(error); } }
     renderCapture(data);
     $('prepare').disabled = !['ready','finished'].includes(captureState); validateContext(); updatePlayback();
     if (!['ready','finished'].includes(captureState) && $('preparationDialog').open) $('preparationDialog').close();
@@ -512,6 +515,7 @@ function renderCapture(data) {
   const paused = captureState === 'paused';
   $('capturePause').textContent = paused ? 'Reanudar' : 'Pausar';
   $('capturePause').disabled = captureBusy || !['recording','paused'].includes(captureState);
+  document.dispatchEvent(new Event('capture-changed'));
   $('captureStop').disabled = captureBusy || !['recording','paused'].includes(captureState);
 }
 async function captureAction(url) {
@@ -524,11 +528,10 @@ $('captureStop').onclick = async () => {
 };
 $('captureTitle').onclick = () => { if (!privateView && captureId) route.go(route.format('reuniones', captureId)); };
 
-// ── Sections and routes (docs/UX-DESIGN.md §2). Reuniones, Dictados (CHG-011) and Diccionario (CHG-012) are panels;
-// Ajustes still opens as a dialog over the current panel (CHG-013).
+// ── Sections and routes (docs/UX-DESIGN.md §2). Every section is a panel: Reuniones, Dictados (CHG-011),
+// Diccionario (CHG-012) and Ajustes (CHG-013). In discreet mode the cover hides whichever is shown.
 let section = 'reuniones', panel = 'reuniones';
-const sectionDialogs = {ajustes:'settingsDialog'};
-const panelTitles = {reuniones:'Reuniones', dictados:'Dictados', diccionario:'Diccionario'};
+const panelTitles = {reuniones:'Reuniones', dictados:'Dictados', diccionario:'Diccionario', ajustes:'Ajustes'};
 function showPanel(name) {
   if (panel !== name) document.dispatchEvent(new CustomEvent('section-hidden', {detail:panel}));
   panel = name;
@@ -540,43 +543,28 @@ function showPanel(name) {
 }
 const dictionaryViews = {sistema:'system', mappings:'mappings', terminos:'personal', reglas:'insights'};
 const dictionarySlugs = Object.fromEntries(Object.entries(dictionaryViews).map(([slug, view]) => [view, slug]));
+const settingsGroups = ['captura','modelo','dictado','analisis','privacidad','diagnostico'];
 function meetingsPath() { return route.format('reuniones', selected, selected && documentTab !== 'transcript' ? tabSlugs[documentTab] : null); }
 function syncRoute() { if (section === 'reuniones') route.go(meetingsPath(), {replace:true}); }
 function markSection(name) {
   section = name;
   document.querySelectorAll('.sections [data-section]').forEach(b => b.dataset.section === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
-// Opening a section dialog from anywhere (sidebar, address, review cards) marks it; closing it returns to Reuniones.
-// The window starts hidden-by-default until the server says whether discreet mode is on; a section asked for
-// before that waits for the first status (pendingSection) instead of bouncing back to Reuniones.
-let privacyKnown = false, pendingSection = false;
-function openSection(name, path, open) {
-  if (!privacyKnown) { pendingSection = true; return; }
-  if (privateView) { route.go(meetingsPath(), {replace:true}); return; }
-  markSection(name); route.go(path, {replace:true}); return open();
-}
-Object.entries(sectionDialogs).forEach(([name, id]) => $(id).addEventListener('close', () => {
-  if (section !== name || Object.values(sectionDialogs).some(other => $(other).open)) return;
-  markSection(panel);
-  if (panel === 'dictados') window.showDictations();
-  else if (panel === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[document.querySelector('[data-dictionary-view].active')?.dataset.dictionaryView]), {replace:true});
-  else route.go(meetingsPath(), {replace:true});
-}));
 async function applyRoute(target = route.current()) {
   if (!target.known) { route.go(meetingsPath(), {replace:true}); target = route.current(); }
-  if (target.section === 'dictados') {
-    Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
-    markSection('dictados'); showPanel('dictados'); return window.showDictations(target.id);
-  }
+  if (target.section === 'dictados') { markSection('dictados'); showPanel('dictados'); return window.showDictations(target.id); }
   if (target.section === 'diccionario') {
-    Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
     markSection('diccionario'); showPanel('diccionario');
     const view = dictionaryViews[target.view] || 'system';
     route.go(route.format('diccionario', dictionarySlugs[view]), {replace:true});
     return window.showDictionary(view);
   }
-  if (target.section === 'ajustes') return openSection('ajustes', route.format('ajustes'), openSettings);
-  Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
+  if (target.section === 'ajustes') {
+    markSection('ajustes'); showPanel('ajustes');
+    const group = settingsGroups.includes(target.view) ? target.view : null;
+    route.go(route.format('ajustes', group), {replace:true});
+    return window.showSettings(group);
+  }
   markSection('reuniones'); showPanel('reuniones');
   if (target.id && target.id !== selected) {
     if (rows.some(r => r.session_id === target.id)) await loadDetail(target.id, true);
@@ -587,15 +575,14 @@ async function applyRoute(target = route.current()) {
   syncRoute();
 }
 document.addEventListener('route-changed', event => applyRoute(event.detail).catch(error));
-$('navMeetings').onclick = () => { Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close()); markSection('reuniones'); showPanel('reuniones'); route.go(meetingsPath()); };
-$('configure').onclick = () => route.go(route.format('ajustes'));
+$('navMeetings').onclick = () => { markSection('reuniones'); showPanel('reuniones'); route.go(meetingsPath()); };
 ui.menu($('listMenuButton'), $('listMenu'));
 ui.menu($('sessionMenuButton'), $('sessionMenu'));
-// The section scripts (dictations.js, dictionary.js…) load after this file; wrap their openers once they exist.
+// The section scripts (dictations.js, dictionary.js, settings.js) load after this file.
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-dictionary-view]').forEach(button => button.addEventListener('click', () => {
     if (section === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[button.dataset.dictionaryView]), {replace:true});
   }));
-  ['showDictations','showDictionary'].forEach(id => $(id).onclick = () => route.go(route.format($(id).dataset.section)));
+  ['showDictations','showDictionary','configure'].forEach(id => $(id).onclick = () => route.go(route.format($(id).dataset.section)));
   refreshList({autoSelect:false}).then(() => applyRoute()).catch(error); connect();
 });

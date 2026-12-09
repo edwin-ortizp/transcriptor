@@ -1,5 +1,6 @@
 /* Dictados section (CHG-011): list by day → detail with text, audio and data. Dictating happens with the global
-   shortcut, not here. The section is shown by manager.js (showSection) through window.showDictations(id). */
+   shortcut, not here. The section is shown by manager.js (applyRoute) through window.showDictations(id).
+   The dictation fields of Ajustes › Dictado (CHG-013) are handled here too, next to the hotkey capture. */
 (() => {
   const panel = document.querySelector('[data-panel="dictados"]'), audioEl = $('dictationAudio');
   let page = 0, items = [], total = 0, query = '', searchTimer, request = 0, hotkeyLabel = 'Ctrl+D', pendingHotkey = null;
@@ -86,14 +87,16 @@
   async function loadSettings() {
     const config = await api('/dictation-settings');
     hotkeyLabel = config.hotkey_label; pendingHotkey = null;
-    $('dictationHotkey').value = config.hotkey_label;
+    if (document.activeElement !== $('dictationHotkey')) $('dictationHotkey').value = config.hotkey_label;
     document.querySelectorAll('[name=dictationPaste]').forEach(radio => radio.checked = radio.value === config.paste);
     $('dictationSounds').checked = config.sounds; $('dictationLanguage').value = config.language;
     $('dictationEnabled').checked = config.enabled;
-    retentionDays = config.retention_days; $('dictationRetention').value = config.retention_days;
+    retentionDays = config.retention_days;
+    if (document.activeElement !== $('dictationRetention')) $('dictationRetention').value = config.retention_days;
     $('dictationRetentionLabel').textContent = retentionText(retentionDays);
     document.querySelectorAll('#dictationRetentionMenu [data-days]').forEach(option => option.setAttribute('aria-checked', String(+option.dataset.days === retentionDays)));
-    $('dictationSettingsError').textContent = config.hotkey_error || (config.available ? '' : 'Los atajos globales solo funcionan en Windows.');
+    // State of the shortcut on this computer; save and validation errors go to #dictationSettingsError.
+    $('dictationNotice').textContent = config.hotkey_error || (config.available ? '' : 'Los atajos globales solo funcionan en Windows.');
   }
 
   // Called by manager.js when the route is #/dictados[/<id>].
@@ -138,9 +141,8 @@
           notify(retentionDays ? `El audio se guardará ${retentionText(retentionDays).slice(7)}` : 'El audio de los dictados nuevos no se guardará'); }
     catch (e) { error(e); }
   });
-  $('openDictationSettings').onclick = async () => {
-    try { await loadSettings(); $('dictationSettingsDialog').showModal(); } catch (e) { error(e); }
-  };
+  // The dictation settings live in Ajustes › Dictado (CHG-013); this link keeps history so Atrás returns here.
+  $('openDictationSettings').onclick = () => route.go(route.format('ajustes', 'dictado'));
   ui.menu($('dictationRetentionButton'), $('dictationRetentionMenu'));
   ui.menu($('dictationMenuButton'), $('dictationMenu'));
   ui.menu($('dictationItemMenuButton'), $('dictationItemMenu'));
@@ -160,20 +162,29 @@
     const label = k => ({ctrl:'Ctrl', alt:'Alt', shift:'Shift', win:'Win', space:'Espacio', enter:'Enter', tab:'Tab'}[k] || k.toUpperCase());
     $('dictationHotkey').value = pendingHotkey.split('+').map(label).join('+');
     $('dictationSettingsError').textContent = '';
+    saveSettings({hotkey: pendingHotkey});  // saved as soon as the combination is complete
   };
 
-  $('dictationSettingsForm').onsubmit = async event => {
-    event.preventDefault();
-    const body = {paste: document.querySelector('[name=dictationPaste]:checked')?.value || 'cursor',
-                  sounds: $('dictationSounds').checked, language: $('dictationLanguage').value, enabled: $('dictationEnabled').checked,
-                  retention_days: Number($('dictationRetention').value)};
-    if (!Number.isInteger(body.retention_days) || body.retention_days < 0 || body.retention_days > 3650) {
+  // Ajustes › Dictado saves each change when it is made (docs/UX-DESIGN.md §5); an error shows under the group
+  // and the fields return to what is saved.
+  async function saveSettings(body) {
+    try { await api('/dictation-settings', 'POST', body); $('dictationSettingsError').textContent = ''; }
+    catch (e) { $('dictationSettingsError').textContent = e.message; await loadSettings().catch(() => {}); return; }
+    await loadSettings(); if (loaded) { renderList(); renderDetail(); }
+  }
+  $('dictationSettingsForm').onsubmit = event => event.preventDefault();
+  document.querySelectorAll('[name=dictationPaste]').forEach(radio => radio.onchange = () => saveSettings({paste: radio.value}));
+  $('dictationSounds').onchange = () => saveSettings({sounds: $('dictationSounds').checked});
+  $('dictationEnabled').onchange = () => saveSettings({enabled: $('dictationEnabled').checked});
+  $('dictationLanguage').onchange = () => saveSettings({language: $('dictationLanguage').value});
+  $('dictationRetention').onchange = () => {
+    const days = Number($('dictationRetention').value);
+    if ($('dictationRetention').value === '' || !Number.isInteger(days) || days < 0 || days > 3650) {
       $('dictationSettingsError').textContent = 'Escribe un número de días entre 0 y 3650'; return;
     }
-    if (pendingHotkey) body.hotkey = pendingHotkey;
-    try { await api('/dictation-settings', 'POST', body); await loadSettings(); renderList(); renderDetail(); notify('Ajustes de dictado guardados'); }
-    catch (e) { $('dictationSettingsError').textContent = e.message; }
+    saveSettings({retention_days: days});
   };
+  window.loadDictationSettings = loadSettings;
 
 
   window.onDictation = data => {

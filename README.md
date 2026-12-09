@@ -17,7 +17,7 @@ python app.py --cpu            # forzar CPU
 python app.py --threads 4      # núcleos a usar en CPU
 ```
 
-**Modelos:** la app busca primero en la carpeta `modelos/` y luego en las de SpeechPulse (`%LOCALAPPDATA%\SpeechPulse\models`, cuyas DLL de CUDA también aprovecha). Si un modelo no está, aparece en el selector como "(descargar …)": al pulsar Iniciar o "Descargar ahora" se baja **una sola vez** a `modelos/` con barra de progreso. Más carpetas: variable `TRANSCRIPTOR_MODELS_DIR`.
+**Modelos:** la app busca primero en la carpeta `modelos/` y luego en las de SpeechPulse (`%LOCALAPPDATA%\SpeechPulse\models`, cuyas DLL de CUDA también aprovecha). Si un modelo no está, aparece en el selector como "(descargar …)": al pulsar "Descargar ahora" en **Ajustes › Modelo e idioma** se baja **una sola vez** a `modelos/` con barra de progreso. Más carpetas: variable `TRANSCRIPTOR_MODELS_DIR`.
 
 ## Repositorio y modelos
 
@@ -41,12 +41,12 @@ El repositorio Git contiene el código, la fuente Nunito y los vocabularios glob
 
 **Formas de tener el modelo en un equipo:**
 1. **Descarga automática** (`python app.py --download turbo` o el botón en la app): intenta Hugging Face y, si no responde, usa la release de GitHub.
-   - **Solo GitHub** (equipos donde Hugging Face está bloqueado): `python app.py --download turbo --source github`, o en ⚙ → "Descargar modelos desde" → "Solo GitHub" (queda guardado). Así la app **nunca** contacta Hugging Face: ni para descargar ni las librerías por su cuenta (`HF_HUB_OFFLINE=1`). Con un modelo ya instalado y el análisis mediante API desactivado, la transcripción no necesita conexiones de red.
-2. **Importar un .zip** bajado a mano desde la release (con el navegador): ⚙ → "Importar modelo (.zip)…" o `python app.py --import whisper-large-v3-turbo.zip`.
+   - **Solo GitHub** (equipos donde Hugging Face está bloqueado): `python app.py --download turbo --source github`, o en **Ajustes › Modelo e idioma** → "Descargar modelos desde" → "Solo GitHub" (queda guardado). Así la app **nunca** contacta Hugging Face: ni para descargar ni las librerías por su cuenta (`HF_HUB_OFFLINE=1`). Con un modelo ya instalado y el análisis mediante API desactivado, la transcripción no necesita conexiones de red.
+2. **Importar un .zip** bajado a mano desde la release (con el navegador): **Ajustes › Modelo e idioma** → "Importar modelo (.zip)…" o `python app.py --import whisper-large-v3-turbo.zip`.
 3. **Copiar la carpeta** de un modelo a `modelos/` (p. ej. `multi_turbo` de SpeechPulse).
 4. **Tener SpeechPulse instalado.**
 
-En ⚙, debajo del modelo, se ve de dónde viene el elegido.
+En **Ajustes › Modelo e idioma**, debajo del modelo, se ve de dónde viene el elegido.
 
 ## Instalar en un portátil (sin GPU ni SpeechPulse)
 
@@ -56,7 +56,7 @@ En ⚙, debajo del modelo, se ve de dónde viene el elegido.
    - `python app.py --download turbo` (~1,5 GB), o
    - abre la app, elige "Whisper large-v3-turbo (descargar …)" y pulsa Iniciar, o
    - **sin internet:** copia la carpeta `%LOCALAPPDATA%\SpeechPulse\models\multi_turbo` del PC a `transcriptor\modelos\multi_turbo` en el portátil (USB o Sync). Se detecta sola.
-4. Abre `transcriptor.bat`. En ⚙ → "Uso del procesador" eliges cuántos núcleos usa (Ligero por defecto).
+4. Abre `transcriptor.bat`. En **Ajustes › Modelo e idioma** → "Uso del procesador" eliges cuántos núcleos usa (Ligero por defecto).
 
 Para tener un respaldo rápido: `python app.py --download parakeet` (~640 MB).
 
@@ -67,11 +67,11 @@ Las transcripciones se guardan en `transcripciones/AAAA-MM-DD_HHMMSS-<título>.m
 [00:12:41] [Yo] mi respuesta
 ```
 
-**Ventana:** widget sin marco que se arrastra desde la cabecera o el título (doble clic en el título para renombrarlo). 📌 la deja siempre encima, ⚙ abre los ajustes, — minimiza y ✕ termina la captura y oculta el widget; la aplicación permanece en la bandeja. Desde allí puedes volver a abrirla, dictar o elegir Salir. Una tercera ventana, el aviso de dictado, solo aparece mientras dictas. Sobre los botones, una línea diminuta y gris muestra el micrófono y el modelo en uso, por ejemplo «🎙 Logitech BRIO · Whisper large-v3-turbo». Se oculta en modo discreto y en ventanas muy bajas. El modelo que eliges en ⚙ queda guardado al momento, así que el dictado usa el mismo que ves. Los círculos YO/OT se iluminan cuando cada fuente habla. Tipografía Nunito incluida en `static/fonts` (licencia OFL). Sin consola: doble clic en `transcriptor.bat`.
+**Ventana:** widget sin marco que se arrastra desde la cabecera o el título (doble clic en el título para renombrarlo). 📌 la deja siempre encima, ⚙ abre un panel rápido (transparencia, «Opaca al pasar el mouse», Copiar texto, Abrir .txt y **Más ajustes…**, que abre Ajustes en la ventana principal), — minimiza y ✕ termina la captura y oculta el widget; la aplicación permanece en la bandeja. Desde allí puedes volver a abrirla, dictar o elegir Salir. Una tercera ventana, el aviso de dictado, solo aparece mientras dictas. Sobre los botones, una línea diminuta y gris muestra el micrófono y el modelo en uso, por ejemplo «🎙 Logitech BRIO · Whisper large-v3-turbo». Se oculta en modo discreto y en ventanas muy bajas. El modelo y el idioma se eligen en **Ajustes › Modelo e idioma**: quedan guardados al momento, el widget inicia con ellos y el dictado usa el mismo modelo. Si el modelo guardado aún no está descargado, Iniciar avisa «Descarga el modelo en Ajustes». Los círculos YO/OT se iluminan cuando cada fuente habla. Tipografía Nunito incluida en `static/fonts` (licencia OFL). Sin consola: doble clic en `transcriptor.bat`.
 
 **Fuentes en el pie, siempre a la mano y cambiables en caliente:** 🎙 enciende/apaga el micrófono (tachado = apagado) y su ▾ elige cuál; 🔊 hace lo mismo con la salida de audio capturada (Otros). Se pueden cambiar en plena grabación sin reiniciar: las horas siguen continuas y el .md anota el cambio (`[00:12:03] — micrófono: Logitech BRIO —`).
 
-**Ajustes (⚙):** modelo, idioma, transparencia (30–100 %, con opción "opaca al pasar el mouse") y diccionario. Todo se recuerda en `settings.json`. Una selección explícita nunca cambia al dispositivo predeterminado si desaparece; la opción «Predeterminado de Windows» sí resuelve el predeterminado actual.
+**Ajustes:** todos están en la sección **Ajustes** de la ventana principal, en una sola página con grupos: Captura y audio, Modelo e idioma, Dictado, Análisis, Privacidad y Diagnóstico (`#/ajustes/<grupo>`: `captura`, `modelo`, `dictado`, `analisis`, `privacidad`, `diagnostico`). Cada cambio se guarda al hacerlo; las rutas (carpeta, diccionario) y los días se guardan al pulsar Enter o salir del campo. Solo Análisis tiene **Guardar**, porque lleva la clave. **Privacidad** reúne el modo discreto y los insights en vivo de las sesiones nuevas (Apagado, Solo local o Local + IA, que envía fragmentos al proveedor del análisis). Durante una reunión, el modelo, el idioma y el uso del procesador no se pueden cambiar. En el widget, ⚙ conserva la transparencia (30–100 %, con opción "opaca al pasar el mouse"). Todo se recuerda en `settings.json`. Una selección explícita nunca cambia al dispositivo predeterminado si desaparece; la opción «Predeterminado de Windows» sí resuelve el predeterminado actual.
 
 ## Dictado
 
@@ -85,8 +85,8 @@ Además de grabar reuniones, puedes dictar en cualquier aplicación sin abrir el
 - **Ctrl+Alt+V** vuelve a pegar el último dictado.
 - **Dictados** (barra lateral de la ventana principal) guarda el historial: a la izquierda la lista por día (Hoy, Ayer, fecha) con búsqueda que no distingue mayúsculas ni tildes; a la derecha el dictado elegido completo, su audio y sus datos (duración, micrófono, modelo, idioma y dónde se pegó; «—» si un dictado viejo no lo guardó). **Copiar** lo pone en el portapapeles y el menú ⋯ ofrece **Volver a transcribir** con el modelo actual (no pega nada; solo actualiza el texto) y **Borrar…** (va a la Papelera con su audio). Cada dictado tiene su dirección `#/dictados/<id>`; un dictado nuevo aparece arriba sin recargar. En modo discreto la sección queda tapada. Cada dictado es un `.json` en `<carpeta de guardado>/dictados/` con su audio al lado.
 - **Audio de los dictados:** se escribe en WAV antes de transcribir, así que si el motor falla el dictado queda como «Sin transcribir» con su audio y puedes reintentar. Al terminar se convierte a Opus mono de 16 kbps (≈ 120 KB por minuto, cifra calculada) con la misma verificación de las sesiones: el WAV solo se borra si el Opus es válido; si no, se conserva y se reintenta al abrir la app.
-- **Conservar el audio** (menú «Audio: 30 días» en la cabecera de Dictados, o en Ajustes de dictado; 30 días por defecto): pasado ese tiempo se borra el audio y el texto se queda. Se aplica al abrir la app y cada hora. Con 0 no se guarda audio de los dictados que salen bien.
-- **Dictados → ⋯ → Ajustes de dictado…:** atajo (haz clic en el campo y pulsa la combinación), «Pegar en el cursor» o «Solo copiar», sonidos, idioma y activar/desactivar.
+- **Conservar el audio** (menú «Audio: 30 días» en la cabecera de Dictados, o en **Ajustes › Dictado**; 30 días por defecto): pasado ese tiempo se borra el audio y el texto se queda. Se aplica al abrir la app y cada hora. Con 0 no se guarda audio de los dictados que salen bien.
+- **Ajustes › Dictado** (también desde Dictados → ⋯ → «Ajustes de dictado…»; Atrás vuelve a Dictados): atajo (haz clic en el campo y pulsa la combinación; se guarda al soltarla), «Pegar en el cursor» o «Solo copiar», sonidos, idioma y activar/desactivar.
 
 Límites:
 - **Ctrl+D se reserva para el Transcriptor** mientras esté abierto: deja de llegar a otras aplicaciones (marcador en el navegador, borrar en Outlook, rellenar hacia abajo en Excel). Si te estorba, cámbialo en los ajustes. Si otra aplicación ya registró el atajo, aparece «El atajo … está en uso por otra aplicación».
@@ -95,7 +95,7 @@ Límites:
 - Un dictado dura como máximo 10 minutos; al llegar al límite se termina y transcribe solo.
 - Puedes dictar con una reunión grabando: no la interrumpe ni aparece en su transcripción (comparten el modelo, así que el dictado espera su turno).
 - El texto aparece al terminar, no mientras hablas. En CPU, Parakeet responde más rápido que Whisper.
-- Las pausas no gastan GPU ni CPU: la vista previa solo se recalcula cuando dijiste algo nuevo, y con Parakeet los silencios largos se recortan antes de transcribir (Whisper ya lo hacía). Usa el mismo detector de voz que las reuniones; si apagas «Detección de voz» en ⚙, solo se omite el silencio absoluto en la vista previa.
+- Las pausas no gastan GPU ni CPU: la vista previa solo se recalcula cuando dijiste algo nuevo, y con Parakeet los silencios largos se recortan antes de transcribir (Whisper ya lo hacía). Usa el mismo detector de voz que las reuniones; si apagas «Detectar voz antes de transcribir» en **Ajustes › Captura y audio**, solo se omite el silencio absoluto en la vista previa.
 - Solo en Windows; los atajos y el pegado usan funciones del sistema, sin instalar nada más.
 
 `GET /dictations?q=`, `DELETE /dictations/{id}`, `GET /dictations/{id}/audio`, `POST /dictations/{id}/retranscribe`, `GET/POST /dictation-settings` y `POST /dictation/toggle`; los eventos `{"type":"dictation"}` llegan por `/ws`.
@@ -108,7 +108,7 @@ Una selección explícita ausente tampoco se sustituye al iniciar. Puedes elegir
 
 Un error identificado de CUDA/cuDNN/cuBLAS durante la inferencia cambia al mismo modelo en CPU y reintenta una sola vez el bloque final afectado. El resto del proceso permanece en CPU; reiniciar la aplicación permite volver a intentar GPU. Se conservan contexto y mappings, se ajustan los bloques y se desactiva el provisional cuando el motor CPU lo necesita. Los errores ajenos a CUDA no provocan este cambio. Un bloque que tampoco pueda transcribirse en CPU queda señalado con sus tiempos; la aplicación continúa con los siguientes y conserva el respaldo si estaba habilitado.
 
-En ⚙ → **Ahorro de recursos**, ambas opciones están activadas por defecto, incluso en configuraciones anteriores que todavía no tengan estas claves:
+En **Ajustes** («Detectar voz antes de transcribir» en Captura y audio, «Liberar modelos sin uso» en Modelo e idioma), ambas opciones están activadas por defecto, incluso en configuraciones anteriores que todavía no tengan estas claves:
 
 - **Detectar voz antes de transcribir:** utiliza Silero ONNX incluido en `faster-whisper`, en CPU y sin descargas adicionales. Solo descarta bloques donde no detecta voz; los demás llegan íntegros al motor. Se aplica al comenzar la próxima sesión, sin recortar el respaldo ni cambiar tiempos. Si el detector falla, se avisa y continúa la transcripción habitual. Whisper no ejecuta un segundo filtro VAD cuando la detección previa funciona; al desactivarla o fallar, conserva su filtro interno anterior. La detección de voz puede equivocarse: se puede desactivar si una muestra de voz o un entorno no funcionan bien.
 - **Liberar modelos tras 10 minutos sin uso:** libera los motores de transcripción entre sesiones, una vez procesado todo el audio. No libera durante una sesión pausada ni durante una carga o inferencia. La próxima sesión muestra **Cargando modelo**. Desactivarla conserva el modelo preparado; no carga uno que ya se hubiera liberado. El detector pequeño de Silero puede permanecer en la caché de la biblioteca.
@@ -144,7 +144,7 @@ Genera `.json` y `.csv` sin sobrescribir archivos existentes. Incluye referencia
 
 Se conservan los TSV existentes, con formato `origen\tdestino\tword|any\tcase|nocase`. `word` compara una palabra o frase completa, `any` cualquier parte; `case` distingue mayúsculas y `nocase` las ignora. Se admiten las variantes antiguas de dos o tres columnas, con `word` y `nocase` como valores por defecto. Se preserva la prioridad actual de grupos y de reglas largas.
 
-La selección mantiene esta prioridad: `--dict ruta.tsv` > variable `TRANSCRIPTOR_DICT` > preferencias > `~/Sync/android-apps-backups/dictate-keyboard/dictate_mappings-tcl.tsv`. Varios archivos se separan con `;`. El gestor muestra la configuración efectiva y exige elegir dónde agregar una regla si hay varios archivos. Los controles anteriores de ruta y apertura externa siguen en ⚙ del widget. Una preferencia no sustituye un `--dict` o variable de entorno activos.
+La selección mantiene esta prioridad: `--dict ruta.tsv` > variable `TRANSCRIPTOR_DICT` > preferencias > `~/Sync/android-apps-backups/dictate-keyboard/dictate_mappings-tcl.tsv`. Varios archivos se separan con `;`. El gestor muestra la configuración efectiva y exige elegir dónde agregar una regla si hay varios archivos. La ruta y la apertura externa están en **Ajustes › Modelo e idioma** → «Diccionario de reemplazos». Una preferencia no sustituye un `--dict` o variable de entorno activos.
 
 Si no existe ningún archivo efectivo y no hay una configuración de mayor prioridad, el gestor ofrece crear o utilizar `%LOCALAPPDATA%\Transcriptor\mappings.tsv`, fuera del repositorio y propio del usuario de Windows. Esta acción es explícita y no traslada archivos anteriores. Los vocabularios de `dictionaries/` están protegidos contra escritura incluso si se intenta configurarlos como mappings.
 
@@ -180,7 +180,7 @@ La búsqueda trabaja fuera de la interfaz y puede ejecutarse para una reunión a
 
 ## Texto en vivo
 
-Mientras alguien habla, la frase en curso se retranscribe cada ~0,6 s y se muestra en gris con un cursor (texto provisional). Al detectar una pausa, se reemplaza por la versión final: mejor contexto, diccionario aplicado y es la única que se guarda en el .md. Se activa o desactiva en ⚙ → "Transcripción en vivo". Si el motor va lento (p. ej. Whisper en CPU), el provisional se pausa solo para no retrasar los finales.
+Mientras alguien habla, la frase en curso se retranscribe cada ~0,6 s y se muestra en gris con un cursor (texto provisional). Al detectar una pausa, se reemplaza por la versión final: mejor contexto, diccionario aplicado y es la única que se guarda en el .md. Se activa o desactiva en **Ajustes › Captura y audio** → "Texto en vivo". Si el motor va lento (p. ej. Whisper en CPU), el provisional se pausa solo para no retrasar los finales.
 
 ## Whisper vs Parakeet
 
@@ -209,7 +209,7 @@ Un portátil de hace varios años puede ser 2–3× más lento que el PC de las 
 
 **Mínimo recomendado sin GPU:** CPU de 4 núcleos con AVX2 (Intel Core 6.ª gen. / Ryzen o posterior), **8 GB de RAM** para Turbo (Parakeet funciona con menos) y ~3 GB de disco.
 
-**Para no trabar el equipo:** la app siempre corre con prioridad "por debajo de lo normal" (Windows atiende primero a Teams, navegador, etc.). Sin GPU usa por defecto la mitad de los núcleos (⚙ → "Uso del procesador": Ligero / Equilibrado / Máximo, o `--threads N`). En las pruebas: Turbo en CPU ~20 % del procesador de media; Parakeet ~9 %.
+**Para no trabar el equipo:** la app siempre corre con prioridad "por debajo de lo normal" (Windows atiende primero a Teams, navegador, etc.). Sin GPU usa por defecto la mitad de los núcleos (**Ajustes › Modelo e idioma** → "Uso del procesador": Ligero / Equilibrado / Máximo, o `--threads N`). En las pruebas: Turbo en CPU ~20 % del procesador de media; Parakeet ~9 %.
 
 ## Notas
 - **[Otros]** es todo lo que suena por la salida elegida (Teams, Meet, Zoom…). **[Yo]** es el micrófono elegido.
@@ -218,7 +218,7 @@ Un portátil de hace varios años puede ser 2–3× más lento que el PC de las 
 
 ## Carpeta de guardado y sesiones
 
-En ⚙ → **Carpeta de transcripciones** puedes escribir una ruta o usar **Examinar…** en la ventana nativa. **Aplicar** comprueba que se pueda escribir y guarda la preferencia; **Restablecer** vuelve a `transcripciones/`. En navegador se introduce la ruta manualmente. **Abrir carpeta** abre el destino configurado. Los cambios se aplican a la siguiente sesión: nunca trasladan el archivo actual.
+En **Ajustes › Captura y audio** → **Carpeta de transcripciones** puedes escribir una ruta o usar **Examinar…** en la ventana nativa. Al pulsar Enter o salir del campo se comprueba que se pueda escribir y se guarda; si no se puede, la fila dice por qué y se conserva la anterior. **Restablecer** vuelve a `transcripciones/`. En navegador se introduce la ruta manualmente. **Abrir** abre el destino configurado. Los cambios se aplican a la siguiente sesión: nunca trasladan el archivo actual.
 
 - **Iniciar** crea un Markdown exclusivo. Si el nombre ya existe, añade un número sin sobrescribirlo.
 - **Pausar** detiene la captura y procesa lo pendiente. Después, **Reanudar** continúa en el mismo Markdown; las marcas de tiempo excluyen la pausa. Ambas acciones quedan anotadas.
@@ -236,7 +236,7 @@ La aplicación tiene dos ventanas independientes:
   - **Reuniones** lista las sesiones agrupadas por día (Hoy, Ayer, fecha), con búsqueda por título, ↻ para actualizar y ⋯ → **Abrir archivo…**. La lista se recorre con ↑/↓, Inicio y Fin; Enter abre.
   - El detalle muestra fecha, hora, duración y estado, el título y el menú ⋯ con **Renombrar…** y **Eliminar…**, y las pestañas **Transcripción**, **Marcadores**, **Análisis**, **Insights** y **Palabras sospechosas**.
   - Mientras se graba, la cabecera muestra el estado, el tiempo y el título de la reunión, con **Pausar/Reanudar** y **Terminar** (pide confirmación). Si no se graba, ofrece **Preparar sesión**.
-  - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados/<id>`, `#/diccionario/mappings`, `#/ajustes`… Reuniones, Dictados y Diccionario son secciones; por ahora Ajustes se abre como diálogo.
+  - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados/<id>`, `#/diccionario/mappings`, `#/ajustes`… Las cuatro son secciones; en modo discreto la tapa «Contenido oculto» cubre la que esté abierta.
   - En navegador se abre `/manager` en una pestaña con nombre para reutilizarla.
 
 El listado consulta la carpeta configurada y las sesiones abiertas explícitamente. Mantiene compatibilidad con transcripciones TXT anteriores y Markdown sin manifiesto, sin audio ni contexto; interpreta sus marcas temporales cuando existen. Los manifiestos incompatibles y archivos ausentes generan avisos. No se migran ni reescriben conversaciones al listarlas o abrirlas.
@@ -254,7 +254,7 @@ Cada sesión nueva conserva una transcripción `.md` y una carpeta del mismo nom
 
 Al terminar la sesión, cada parte se convierte en segundo plano a `audio-0001.ogg` (Opus a 24 kbps, unos 11 MB por hora según pruebas con audio sintético). El WAV se borra, sin pasar por la Papelera, solo después de comprobar el archivo comprimido; si algo falla, se conserva y la app avisa. A 24 kbps puede oírse muy bajo una voz en el canal de la otra si aíslas un canal. Mientras se comprime no se puede eliminar la sesión, y cambiar el título no renombra sus archivos.
 
-Para las sesiones que ya tienes, usa **Ajustes → Comprimir audio de sesiones antiguas**: muestra el espacio estimado, pide confirmación y omite lo ya convertido. Ese botón también termina una conversión interrumpida.
+Para las sesiones que ya tienes, usa **Ajustes › Captura y audio → Comprimir audio de sesiones antiguas**: muestra el espacio estimado, pide confirmación y omite lo ya convertido. Ese botón también termina una conversión interrumpida.
 
 ### Revisar texto, audio y marcadores
 
@@ -304,11 +304,11 @@ Limitación pendiente de otro cambio: la revisión de palabras de los Markdown s
 
 ## Diagnóstico del equipo
 
-En **Ajustes → Diagnóstico del equipo**, pulsa **Comprobar** para ver si en ese computador cargan las dependencias y los diccionarios, si se puede escribir en la carpeta de sesiones y si Windows permite guardar claves. Muestra la función afectada y qué hacer. Para probar, crea y borra un archivo y una credencial temporales; no envía nada ni muestra claves o contenido de sesiones.
+En **Ajustes › Diagnóstico**, pulsa **Comprobar** para ver si en ese computador cargan las dependencias y los diccionarios, si se puede escribir en la carpeta de sesiones y si Windows permite guardar claves. Muestra la función afectada y qué hacer. Para probar, crea y borra un archivo y una credencial temporales; no envía nada ni muestra claves o contenido de sesiones.
 
 ## Análisis mediante una API compatible
 
-En la ventana principal, abre **Ajustes** y guarda la URL base (por ejemplo, `https://api.openai.com/v1`), identificador del modelo y clave. La clave se asocia a la URL y se almacena explícitamente mediante Windows Credential Manager; nunca se devuelve a la interfaz ni se escribe en JSON o registros. Dejar el campo vacío conserva la clave guardada para ese destino. El almacenamiento seguro requiere Windows; no se usa una alternativa en texto plano.
+En la ventana principal, abre **Ajustes › Análisis** y guarda con **Guardar** la URL base (por ejemplo, `https://api.openai.com/v1`), identificador del modelo y clave. La clave se asocia a la URL y se almacena explícitamente mediante Windows Credential Manager; nunca se devuelve a la interfaz ni se escribe en JSON o registros. Dejar el campo vacío conserva la clave guardada para ese destino. El almacenamiento seguro requiere Windows; no se usa una alternativa en texto plano.
 
 **Probar conexión guardada** envía una solicitud mínima y sintética, sin conversaciones, al endpoint `/chat/completions`. Esa prueba puede consumir cuota del proveedor. No verifica capacidades adicionales. Si tu modelo exige `max_completion_tokens`, selecciónalo en las opciones avanzadas; el contrato general utiliza `max_tokens`. Un rechazo de parámetros o una respuesta no compatible se muestra como error, sin reintentos automáticos.
 

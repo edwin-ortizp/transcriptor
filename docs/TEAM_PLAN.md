@@ -18,7 +18,7 @@ _Última actualización: 2026-12-09_
 | CHG-010 | L | Ventana principal con barra lateral y estado de captura | in-progress | En verificación | 7/8 |
 | CHG-011 | M | Dictados como sección propia | in-progress | En verificación | 5/6 |
 | CHG-012 | M | Diccionario como sección propia | in-progress | En verificación | 4/5 |
-| CHG-013 | M | Ajustes unificados en una sola sección | to-do | Borrador | 0/0 |
+| CHG-013 | M | Ajustes unificados en una sola sección | in-progress | En verificación | 5/6 |
 | CHG-014 | M | Widget de grabación más claro | to-do | Borrador | 0/0 |
 <!-- team:table:end -->
 

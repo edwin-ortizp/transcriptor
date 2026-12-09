@@ -67,7 +67,7 @@ def validate_native(url, evidence):
             ImageGrab.grab(bbox=(window.x,window.y,window.x+window.width,window.y+window.height)).save(evidence/name)
         try:
             widget,manager = shell.widget,shell.manager
-            wait_for(widget,"typeof isWindow !== 'undefined' && isWindow && document.getElementById('model').value === 'fake'")
+            wait_for(widget,"typeof isWindow !== 'undefined' && isWindow && document.getElementById('context').textContent.includes('Motor sintético')")
             js(widget,"document.getElementById('sessions').click()")
             wait_for(manager,"typeof native !== 'undefined' && native && document.querySelector('.session-row') !== null")
             shell.show_manager(); assert len(webview.windows) == 2
@@ -80,6 +80,10 @@ def validate_native(url, evidence):
             js(manager,"document.getElementById('addMapping').click(); document.getElementById('mappingSource').value='se ge si'; document.getElementById('mappingTarget').value='SGSI'; document.getElementById('mappingForm').requestSubmit()")
             wait_for(manager,"document.getElementById('mappingRows').textContent.includes('se ge si') && document.getElementById('mappingForm').hidden")
             screenshot(manager,'native-dictionary.png')
+            # Ajustes (CHG-013): the widget ⚙ › Más ajustes… opens the section in the native window.
+            js(widget,"document.getElementById('gear').click(); document.getElementById('moreSettings').click()")
+            wait_for(manager,"!document.querySelector('[data-panel=ajustes]').hidden && location.hash === '#/ajustes' && document.getElementById('model').value === 'fake'")
+            screenshot(manager,'native-settings.png')
             js(manager,"document.getElementById('navMeetings').click()")
             js(manager,"loadDetail('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',true)")
             wait_for(manager,"detail && detail.session_id === 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'")
@@ -228,9 +232,10 @@ def validate_routes_browser(manager,widget,evidence):
     manager.locator('#navMeetings').click()
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     manager.locator('#configure').click()
-    expect(manager.locator('#settingsDialog')).to_be_visible()
+    expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
     assert manager.evaluate('location.hash')=='#/ajustes'
-    manager.get_by_label('Cerrar configuración').click()
+    manager.go_back()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     manager.evaluate("location.hash='#/reuniones/'+'f'.repeat(32)")
     expect(manager.locator('#notice')).to_have_text('Esa reunión ya no existe')
     manager.evaluate("location.hash='#/desconocida'")
@@ -251,9 +256,9 @@ def validate_routes_browser(manager,widget,evidence):
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'shell-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
-    # Discreet mode covers the content; only Ajustes (still a dialog) is disabled.
+    # Discreet mode covers the content; every section stays reachable (CHG-013).
     widget.locator('#discretion').click()
-    expect(manager.locator('#configure')).to_be_disabled()
+    expect(manager.locator('#configure')).to_be_enabled()
     expect(manager.locator('#showDictations')).to_be_enabled()
     expect(manager.locator('#showDictionary')).to_be_enabled()
     expect(manager.locator('#sessionList')).to_be_hidden()
@@ -294,10 +299,13 @@ def validate_dictations_browser(manager,widget,evidence):
     manager.locator('#dictationRetentionMenu [data-days="90"]').click()
     expect(manager.locator('#dictationRetentionLabel')).to_have_text('Audio: 90 días')
     assert app.settings.load()['dictation_retention_days']==90
+    # «Ajustes de dictado…» leads to Ajustes › Dictado; Atrás returns to the dictation.
     manager.locator('#dictationMenuButton').click();manager.locator('#openDictationSettings').click()
-    expect(manager.locator('#dictationSettingsDialog')).to_be_visible()
+    expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
+    assert manager.evaluate('location.hash')=='#/ajustes/dictado'
     expect(manager.locator('#dictationRetention')).to_have_value('90')
-    manager.get_by_label('Cerrar ajustes de dictado').click()
+    manager.go_back()
+    expect(manager.locator('[data-panel=dictados]')).to_be_visible()
     expect(manager.locator('#showDictations')).to_have_attribute('aria-current','page')
     # A finished dictation appears on top without reloading.
     fresh=store.save('Dictado recién terminado',3,model='fake',mic='BRIO 4K')
@@ -323,6 +331,107 @@ def validate_dictations_browser(manager,widget,evidence):
     manager.set_viewport_size({'width':1100,'height':760})
     manager.evaluate("location.hash='#/dictados/'+'0'.repeat(8)")
     expect(manager.locator('#notice')).to_have_text('Ese dictado ya no existe')
+    manager.locator('#navMeetings').click()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
+
+
+def wait_until(check,timeout=5):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if check():return
+        time.sleep(.05)
+    raise AssertionError('Condition not met in time')
+
+
+def validate_settings_browser(manager,widget,evidence):
+    # CHG-013: one page with six groups; each change saves when made, the API key only with Guardar.
+    manager.evaluate("document.getElementById('notice').hidden=true")  # an older notice would cover the screenshots
+    manager.evaluate("location.hash='#/ajustes/dictado'")
+    expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
+    expect(manager.locator('#sectionTitle')).to_have_text('Ajustes')
+    expect(manager.locator('#configure')).to_have_attribute('aria-current','page')
+    expect(manager.locator('#settings-dictado h2')).to_be_in_viewport()
+    assert manager.evaluate("document.querySelector('[data-panel=ajustes]').scrollTop")>0
+    expect(manager.locator('#dictationRetention')).to_have_value('90')
+    manager.screenshot(path=str(evidence/'settings-dictation.png'))
+    manager.locator('#dictationHotkey').click();manager.keyboard.press('Control+Shift+K')
+    wait_until(lambda:app.settings.load()['dictation_hotkey']=='ctrl+shift+k')
+    expect(manager.locator('#dictationHotkey')).to_have_value('Ctrl+Shift+K')
+    manager.locator('#dictationLanguage').select_option('en')
+    wait_until(lambda:app.settings.load()['dictation_language']=='en')
+    manager.locator('#dictationRetention').fill('5000');manager.locator('#dictationRetention').press('Tab')
+    expect(manager.locator('#dictationSettingsError')).to_have_text('Escribe un número de días entre 0 y 3650')
+    assert app.settings.load()['dictation_retention_days']==90
+    manager.locator('#dictationRetention').fill('30');manager.locator('#dictationRetention').press('Tab')
+    wait_until(lambda:app.settings.load()['dictation_retention_days']==30)
+    expect(manager.locator('#dictationSettingsError')).to_have_text('')
+    # Model and language: the widget starts with what is saved here and its line follows it.
+    manager.evaluate("location.hash='#/ajustes/modelo'")
+    expect(manager.locator('#settings-modelo h2')).to_be_in_viewport()
+    expect(manager.locator('#model')).to_have_value('fake')
+    manager.locator('#lang').select_option('en')
+    wait_until(lambda:app.settings.load()['language']=='en')
+    manager.locator('#lang').select_option('es')
+    wait_until(lambda:app.settings.load()['language']=='es')
+    manager.locator('#model').select_option('alterno')
+    wait_until(lambda:app.settings.load()['model']=='alterno')
+    expect(widget.locator('#context')).to_contain_text('Motor alterno')
+    expect(manager.locator('#lang')).to_be_disabled()
+    expect(manager.locator('#langNote')).to_have_text('Parakeet detecta el idioma')
+    manager.locator('#model').select_option('fake')
+    expect(widget.locator('#context')).to_contain_text('Motor sintético')
+    expect(manager.locator('#lang')).to_be_enabled()
+    # Captura y audio: a text field saves on confirm; a folder it cannot use shows why and keeps the saved one.
+    manager.evaluate("location.hash='#/ajustes/captura'")
+    expect(manager.locator('#outputInfo')).to_contain_text('Carpeta:')
+    manager.locator('#outputDir').fill(str(app.settings.PATH));manager.locator('#outputDir').press('Enter')
+    expect(manager.locator('#outputInfo')).to_have_class('setting-status error')
+    assert app.settings.load()['output_dir']==''
+    manager.locator('#live').uncheck()
+    wait_until(lambda:app.settings.load()['live_partials'] is False)
+    manager.locator('#live').check()
+    wait_until(lambda:app.settings.load()['live_partials'] is True)
+    # Análisis: a key that is typed but not saved never leaves the field.
+    manager.evaluate("location.hash='#/ajustes/analisis'")
+    manager.locator('#apiKey').fill('typed-not-saved')
+    manager.locator('#navMeetings').click();manager.locator('#configure').click()
+    expect(manager.locator('#apiKey')).to_have_value('')
+    assert 'typed-not-saved' not in app.settings.PATH.read_text(encoding='utf-8')
+    # Privacidad: the insights default and the discreet switch.
+    manager.evaluate("location.hash='#/ajustes/privacidad'")
+    manager.locator('#insightDefault').select_option('local')
+    wait_until(lambda:manager.evaluate("fetch('/insights-settings').then(r=>r.json()).then(d=>d.mode)")=='local')
+    manager.locator('#insightDefault').select_option('off')
+    wait_until(lambda:manager.evaluate("fetch('/insights-settings').then(r=>r.json()).then(d=>d.mode)")=='off')
+    manager.locator('#discreetSetting').check()
+    expect(widget.locator('body')).to_have_class('discreet')
+    expect(manager.locator('#privacyCover')).to_be_visible()
+    expect(manager.locator('#settings-privacidad')).to_be_hidden()
+    expect(manager.locator('#configure')).to_be_enabled()
+    manager.screenshot(path=str(evidence/'settings-private.png'))
+    manager.locator('#privacy').click()
+    expect(manager.locator('#discreetSetting')).not_to_be_checked()
+    expect(widget.locator('body')).not_to_have_class('discreet')
+    # Sizes.
+    manager.evaluate("document.querySelector('[data-panel=ajustes]').scrollTop=0")
+    manager.screenshot(path=str(evidence/'settings.png'))
+    manager.set_viewport_size({'width':760,'height':500})
+    assert manager.evaluate('document.body.scrollWidth <= innerWidth')
+    manager.screenshot(path=str(evidence/'settings-760.png'))
+    manager.set_viewport_size({'width':1100,'height':760})
+    # The widget ⚙ is a quick panel whose «Más ajustes…» opens this section.
+    manager.locator('#navMeetings').click()
+    widget.bring_to_front()  # a background tab does not run the panel's transition
+    widget.locator('#gear').click()
+    expect(widget.locator('#moreSettings')).to_be_visible()
+    assert widget.locator('#model, #lang, #outputDir').count()==0
+    widget.wait_for_timeout(300)  # the panel fades in
+    widget.screenshot(path=str(evidence/'widget-quick-settings.png'))
+    widget.locator('#moreSettings').click()
+    expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
+    assert manager.evaluate('location.hash')=='#/ajustes'
+    expect(widget.locator('#settings')).not_to_have_class('open')
+    manager.bring_to_front()
     manager.locator('#navMeetings').click()
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
 
@@ -502,7 +611,7 @@ def validate_browser(url, evidence, provider_url):
         context.on('page',lambda page:page.on('pageerror',lambda e:errors.append(str(e))))
         widget.on('pageerror',lambda e:errors.append(str(e)))
         widget.goto(url)
-        expect(widget.locator('#model')).to_have_value('fake')
+        expect(widget.locator('#context')).to_contain_text('Motor sintético')
         if widget.evaluate("document.body.classList.contains('discreet')"):widget.locator('#discretion').click()
         expect(widget.locator('body')).not_to_have_class('discreet')
         assert widget.locator('#playback, #preparation, #loadSession').count() == 0
@@ -513,6 +622,7 @@ def validate_browser(url, evidence, provider_url):
         count=len(context.pages); widget.locator('#sessions').click(); manager.wait_for_timeout(150); assert len(context.pages)==count
         validate_routes_browser(manager,widget,evidence)
         validate_dictations_browser(manager,widget,evidence)
+        validate_settings_browser(manager,widget,evidence)
         validate_dictionary_browser(manager,widget,evidence)
         validate_review_browser(manager,widget,evidence)
         validate_session_edits_browser(manager,widget,evidence)
@@ -526,7 +636,7 @@ def validate_browser(url, evidence, provider_url):
         expect(manager.locator('#apiKey')).to_have_value('')
         manager.locator('#testApi').click()
         expect(manager.locator('#settingsState')).to_have_text('Conexión y respuesta compatibles')
-        manager.get_by_label('Cerrar configuración').click()
+        manager.locator('#navMeetings').click()
         manager.locator('#prepare').click()
         manager.locator('#draftContext').fill('á'*2001)
         expect(manager.locator('#savePreparation')).to_be_disabled()
@@ -545,6 +655,12 @@ def validate_browser(url, evidence, provider_url):
         widget.locator('#toggle').click()
         expect(widget.locator('#tlabel')).to_have_text('Pausar')
         sid=app.session.session_id
+        # During the meeting the model, language and processor stay as they started (CHG-013).
+        manager.locator('#configure').click()
+        expect(manager.locator('#model')).to_be_disabled()
+        expect(manager.locator('#lang')).to_be_disabled()
+        expect(manager.locator('#settings-modelo .lock-note').first).to_be_visible()
+        manager.locator('#navMeetings').click()
         expect(widget.locator('#log .line').first).to_be_visible(timeout=10000)
         widget.locator('#mark').focus(); widget.keyboard.press('Enter')
         # The section header shows the live meeting and controls it from the main window.
@@ -711,7 +827,7 @@ def main():
         output=patch('app.OUT_DIR',output_folder); output.start()
         mapping_file=root/'mappings.tsv'
         mapping_file.write_text('# Archivo sintético de validación\nsi go\tSiigo\tword\tnocase\n',encoding='utf-8')
-        app.settings.save({'dict_paths':str(mapping_file)})
+        app.settings.save({'dict_paths':str(mapping_file),'model':'fake'})
         app.fixes=corrections.Corrections(str(mapping_file))
         app.session=app.Session(); device=Device()
         app.session.get_model=lambda _:SimpleNamespace(chunk=(.5,1),name='whisper',device='cpu',live_ok=False,transcribe=lambda *a,**kw:'Prueba sintética de sincronización.')
@@ -730,7 +846,8 @@ def main():
         app.analysis_queue=analysis.AnalysisQueue(app.repository,root/'queue.json',app.analysis_config,app.credentials,app.broadcast,lambda state:app.desktop.notify(state) if app.desktop else None)
         patches=[patch.dict(os.environ,{'LOCALAPPDATA':str(root/'profile')}),patch('app.audio.system_loopback',return_value=(device,False)),patch('app.audio.mic',return_value=(device,False)),
                  patch('app.audio.list_devices',return_value={'mics':[{'id':'mic','name':device.name}],'speakers':[{'id':'speaker','name':device.name}],'default_mic':'mic','default_speaker':'speaker'}),
-                 patch('app.models.discover',return_value=[{'id':'fake','engine':'whisper','label':'Motor sintético','path':'fake'}])]
+                 patch('app.models.discover',return_value=[{'id':'fake','engine':'whisper','label':'Motor sintético','path':'fake'},
+                                                           {'id':'alterno','engine':'parakeet','label':'Motor alterno (rápido)','path':'alterno'}])]
         for item in patches:item.start()
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
         server=uvicorn.Server(uvicorn.Config(app.app,host='127.0.0.1',port=port,log_level='error'))
