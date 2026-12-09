@@ -122,6 +122,8 @@ class Desktop:
 
     def dictation_activity(self, message):
         state = message.get('state')
+        if state == 'retranscribed':
+            return  # history work from the manager, not live dictation
         if self._indicator_timer:
             self._indicator_timer.cancel()
             self._indicator_timer = None

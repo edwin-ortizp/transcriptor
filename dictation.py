@@ -38,6 +38,27 @@ def silence_warning(mic):
     return f'No llega sonido de {mic}. ¿Es el correcto?'
 
 
+def read_audio(path):
+    """16 kHz mono float32 from a dictation's .wav or .ogg."""
+    import wave
+    if str(path).endswith('.wav'):
+        with wave.open(str(path), 'rb') as source:
+            raw = source.readframes(source.getnframes())
+            channels = source.getnchannels()
+        samples = np.frombuffer(raw, dtype='<i2').astype(np.float32) / 32768
+        return samples.reshape(-1, channels).mean(axis=1) if channels > 1 else samples
+    import av
+    chunks = []
+    with av.open(str(path)) as reader:
+        resampler = av.AudioResampler(format='flt', layout='mono', rate=audio.TARGET_RATE)
+        for frame in reader.decode(audio=0):
+            for converted in resampler.resample(frame):
+                chunks.append(converted.to_ndarray().reshape(-1))
+        for converted in resampler.resample(None):
+            chunks.append(converted.to_ndarray().reshape(-1))
+    return np.concatenate(chunks).astype(np.float32) if chunks else np.zeros(0, dtype=np.float32)
+
+
 def split(samples, max_seconds):
     """Blocks of at most max_seconds, cut at the quietest recent point; no sample is lost."""
     limit = int(max_seconds * audio.TARGET_RATE)
@@ -56,11 +77,13 @@ def split(samples, max_seconds):
 class DictationController:
     def __init__(self, *, open_mic, get_engine, gpu_lock, corrections, store, deliver, emit,
                  settings_load, foreground_app=lambda: None, on_recording=lambda active: None,
-                 sound=lambda kind: None, clock=time.monotonic, max_seconds=MAX_SECONDS):
+                 sound=lambda kind: None, clock=time.monotonic, max_seconds=MAX_SECONDS,
+                 compress=lambda dictation_id: None):
         self.open_mic, self.get_engine, self.gpu_lock = open_mic, get_engine, gpu_lock
         self.corrections, self.store, self.deliver, self.emit = corrections, store, deliver, emit
         self.settings_load, self.foreground_app = settings_load, foreground_app
         self.on_recording, self.sound, self.clock, self.max_seconds = on_recording, sound, clock, max_seconds
+        self.compress = compress
         self.lock = threading.Lock()
         self.state = 'idle'
         self.blocks = []
@@ -71,6 +94,7 @@ class DictationController:
         self.reason = None
         self.mic_name = None
         self.partials = None
+        self.retranscribing = set()
 
     # --- public actions ----------------------------------------------------------------
     def busy(self):
@@ -270,26 +294,50 @@ class DictationController:
         config = self.settings_load()
         duration = len(samples) / audio.TARGET_RATE
         model_id = config.get('model')
+        language = self.language(config, model_id)
+        record = None
+        if len(samples):
+            # The audio goes to disk before transcribing: an engine failure or a crash keeps it.
+            try:
+                record = self.store.create(duration, model=model_id, language=language)
+                self.store.save_audio(record['id'], samples)
+            except Exception as exc:
+                self._emit('error', f'No se pudo guardar el audio del dictado: {exc}')
         try:
             if self.reason == 'limit':
                 self._emit('transcribing', MESSAGES['limit'])
             else:
                 self._emit('transcribing')
-            text = self.transcribe(samples, self.language(config, model_id)) if len(samples) else ''
+            text = self.transcribe(samples, language) if len(samples) else ''
         except Exception as exc:
+            kept = False
+            if record:
+                try:
+                    self.store.update(record['id'], status='untranscribed')
+                    kept = bool(self.store.get(record['id']).get('audio'))
+                except Exception:
+                    pass
             self._reset()
-            self._emit('error', f'No se pudo transcribir el dictado: {exc}')
+            suffix = '; el audio quedó guardado en Dictados' if kept else ''
+            self._emit('error', f'No se pudo transcribir el dictado: {exc}{suffix}')
             return
         if not text:
+            if record:
+                try:
+                    self.store.remove(record['id'])
+                except Exception:
+                    pass
             self._reset()
             self._emit('empty', MESSAGES['empty'])
             return
         target = self.foreground_app()
-        record = None
         try:
-            record = self.store.save(text, duration, model=model_id, language=self.language(config, model_id),
-                                     target_app=target)
+            if record:
+                record = self.store.update(record['id'], text=text, status='done', target_app=target)
+            else:
+                record = self.store.save(text, duration, model=model_id, language=language, target_app=target)
         except Exception as exc:
+            record = None
             self._emit('error', f'No se pudo guardar el dictado en el historial: {exc}')
         with self.lock:
             self.state = 'pasting'
@@ -297,6 +345,7 @@ class DictationController:
             result = self.deliver(text, config.get('dictation_paste', 'cursor'))
         except Exception as exc:
             self._reset()
+            self._after_saved(record, config)
             self._emit('error', f'No se pudo pegar ni copiar el texto: {exc}', text=text)
             return
         if record:
@@ -305,8 +354,47 @@ class DictationController:
             except Exception:
                 pass
         self._reset()
+        self._after_saved(record, config)
         self._emit('done', MESSAGES['done'] if result == 'cursor' else MESSAGES[result],
                    result=result, id=record and record['id'], text=text)
+
+    def _after_saved(self, record, config):
+        """Compress the kept audio, or drop it at once when the retention is zero days."""
+        if not record or not record.get('audio'):
+            return
+        try:
+            if int(config.get('dictation_retention_days', 30)) <= 0:
+                self.store.drop_audio(record['id'])
+            else:
+                self.compress(record['id'])
+        except Exception:
+            pass  # the WAV stays; startup recovery retries the compression
+
+    def retranscribe(self, dictation_id):
+        """Transcribe a saved dictation again with the current model. Never pastes."""
+        with self.lock:
+            if dictation_id in self.retranscribing:
+                raise RuntimeError('Ya se está transcribiendo este dictado')
+            self.retranscribing.add(dictation_id)
+        try:
+            path = self.store.audio_path(dictation_id)
+            samples = read_audio(path)
+            config = self.settings_load()
+            model_id = config.get('model')
+            language = self.language(config, model_id)
+            text = self.transcribe(samples, language)
+            if not text:
+                record = self.store.update(dictation_id, status='untranscribed', model=model_id)
+                self._emit('retranscribed', MESSAGES['empty'], id=dictation_id)
+                return record
+            record = self.store.update(dictation_id, text=text, status='done', model=model_id, language=language)
+            if path.suffix == '.wav':
+                self._after_saved(record, config)
+            self._emit('retranscribed', 'Texto actualizado', id=dictation_id)
+            return self.store.get(dictation_id)
+        finally:
+            with self.lock:
+                self.retranscribing.discard(dictation_id)
 
     # --- helpers -------------------------------------------------------------------------
     def _reset(self):

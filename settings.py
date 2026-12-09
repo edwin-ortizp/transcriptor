@@ -31,6 +31,7 @@ DEFAULTS = {
     "dictation_paste": "cursor",
     "dictation_sounds": True,
     "dictation_language": "",
+    "dictation_retention_days": 30,
 }
 
 

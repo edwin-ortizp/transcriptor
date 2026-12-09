@@ -1,9 +1,9 @@
 # CHG-005 · Audio de dictados en Opus con retención
-**Estado:** Borrador
+**Estado:** En desarrollo
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
 **Relacionado:** CHG-004 (lo necesita implementado), CHG-003 (reutiliza su compresión)
 
 ## 0. En palabras simples
@@ -141,16 +141,26 @@ Configuración → Dictado
 - Docs a actualizar: `README.md`, sección «Dictado» de CHG-004: dónde se guarda el audio, el tamaño aproximado, la retención y volver a transcribir.
 
 ## 7. Tareas
-- [ ] T1 · Comprimir audio mono sin cambiar las sesiones estéreo — Resp: developer — Modelo: estandar — Archivos: audio_compress.py, test_audio_compress.py — Hecho cuando: los casos mono y la regresión estéreo pasan
-- [ ] T2 · Guardar el audio de cada dictado de forma segura y escucharlo en el historial — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: se reproduce en Edge y Chrome y los casos de fallo y cierre pasan
-- [ ] T3 · Volver a transcribir y guardar los dictados que fallaron — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de re-transcripción y fallo del motor pasan
-- [ ] T4 · Retención configurable del audio — Resp: developer — Modelo: estandar — Archivos: settings.py, dictation_store.py, app.py, static/manager.html, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de purga pasan y el ajuste se guarda
+- [x] T1 · Comprimir audio mono sin cambiar las sesiones estéreo — Resp: developer — Modelo: estandar — Archivos: audio_compress.py, test_audio_compress.py — Hecho cuando: los casos mono y la regresión estéreo pasan
+- [x] T2 · Guardar el audio de cada dictado de forma segura y escucharlo en el historial — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: se reproduce en Edge y Chrome y los casos de fallo y cierre pasan
+- [x] T3 · Volver a transcribir y guardar los dictados que fallaron — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de re-transcripción y fallo del motor pasan
+- [x] T4 · Retención configurable del audio — Resp: developer — Modelo: estandar — Archivos: settings.py, dictation_store.py, app.py, static/manager.html, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de purga pasan y el ajuste se guarda
 - [ ] T5 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y se anota el KB por minuto medido en §8
-- [ ] T6 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
+- [x] T6 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-09 — Inicio. Base: 273 tests en verde (1 omitido, previo), con CHG-006 ya implementado.
+- 2026-12-09 — T1: `audio_compress.encode(channels, bitrate)` y `verify(channels)`; por defecto siguen en estéreo 24 kbps y la suite de sesiones no cambió. Opus mono de 16 kbps medido en prueba: < 22 kbps con contenedor para un tono de 10 s.
+- 2026-12-09 — T2: `dictation_store`: `create` (marcador `pending`), `save_audio` (WAV mono 16 kHz con `atomic_bytes`) **antes** de transcribir, `compress` (orden seguro de CHG-003), `pending_audio`, `recover` (un `pending` con audio pasa a `untranscribed`, sin audio se borra), `audio_path` validado. Ruta `GET /dictations/{id}/audio` y ▶ en el historial. Opus de 4 s reproducido en Chromium (duración 4,0 s). WebView2 no se probó directamente.
+- 2026-12-09 — T3: fallo del motor → `untranscribed` con audio y aviso «…; el audio quedó guardado en Dictados»; `retranscribe` lee WAV u Ogg (PyAV), aplica mappings, no pega, 409 si ya corre; ruta `POST /dictations/{id}/retranscribe` y botón con estado «Transcribiendo…». Sin modelo descargado el botón muestra el error del servidor.
+- 2026-12-09 — T4: `dictation_retention_days` (0–3650, 30 por defecto) en ajustes; `purge` al iniciar y cada hora en `maintain_models`; conserva el texto y anota `audio_purged_at`. Con 0 días se borra el audio tras una transcripción exitosa.
+- 2026-12-09 — T6: README.
+- 2026-12-09 — Compresión de dictados en una cola propia (`enqueue_dictation_compression`), fuera de los locks de sesiones. El indicador ignora los eventos `retranscribed`.
+- 2026-12-09 — Suite: 292 tests OK (1 omitido, previo). Pendiente T5 en Windows: ▶ en la ventana de la app (WebView2), volver a transcribir con modelo real, purga real y KB por minuto medidos.
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-09 — Creado en to-do/ (Borrador, nivel M)
 - 2026-12-09 — Decisión del usuario: guardar el audio de los dictados en Opus con retención; 30 días por defecto y configurable.
 - 2026-12-09 — Decisión del usuario: los dictados usan Opus mono de **16 kbps** (≈ 120 KB por minuto), suficiente para voz. Las sesiones siguen en 24 kbps estéreo. La cifra es un cálculo; T5 la mide.
+- 2026-12-09 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-09 — Movido a in-progress/ (En desarrollo)

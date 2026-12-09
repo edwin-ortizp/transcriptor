@@ -33,13 +33,15 @@ def wav_duration(path):
         return audio.getnframes() / audio.getframerate()
 
 
-def encode(source, target):
+def encode(source, target, channels=2, bitrate=BITRATE):
+    """Sessions: stereo (Yo left, Otros right) at 24 kbps. Dictations pass channels=1 and 16 kbps."""
     import av
+    layout = 'mono' if channels == 1 else 'stereo'
     with av.open(str(source)) as reader, av.open(str(target), 'w', format='ogg') as writer:
         # Default VBR measured at twice the requested rate; constrained VBR keeps the size predictable.
-        output = writer.add_stream('libopus', rate=OPUS_RATE, layout='stereo',
-                                   options={'b':str(BITRATE), 'vbr':'constrained'})
-        resampler = av.AudioResampler(format='s16', layout='stereo', rate=OPUS_RATE)
+        output = writer.add_stream('libopus', rate=OPUS_RATE, layout=layout,
+                                   options={'b':str(bitrate), 'vbr':'constrained'})
+        resampler = av.AudioResampler(format='s16', layout=layout, rate=OPUS_RATE)
         for frame in reader.decode(audio=0):
             for converted in resampler.resample(frame):
                 for packet in output.encode(converted):
@@ -51,13 +53,13 @@ def encode(source, target):
             writer.mux(packet)
 
 
-def verify(path, expected):
+def verify(path, expected, channels=2):
     """Decode the whole file: a readable header alone does not prove the audio is complete."""
     import av
     decoded = 0
     with av.open(str(path)) as reader:
         stream = reader.streams.audio[0]
-        if stream.codec_context.name not in ('opus', 'libopus') or stream.codec_context.channels != 2:
+        if stream.codec_context.name not in ('opus', 'libopus') or stream.codec_context.channels != channels:
             raise CompressionError('El audio comprimido no tiene el formato esperado')
         for frame in reader.decode(stream):
             decoded += frame.samples / frame.sample_rate

@@ -181,6 +181,8 @@
     <label class="check"><input type="radio" name="dictationPaste" value="clipboard"> Solo copiar; pego yo con Ctrl+V</label></fieldset>
    <label class="check"><input id="dictationSounds" type="checkbox"> Sonido al empezar y al terminar</label>
    <label for="dictationLanguage">Idioma</label><select id="dictationLanguage"><option value="">Igual que las sesiones</option><option value="es">Español</option><option value="en">Inglés</option></select>
+   <label for="dictationRetention">Conservar el audio (días)</label><input id="dictationRetention" type="number" min="0" max="3650" step="1" aria-describedby="dictationRetentionHint">
+   <p id="dictationRetentionHint" class="hint">0 = no guardar. ≈ 120 KB por minuto. Pasado ese tiempo se borra el audio y el texto se conserva.</p>
    <label class="check"><input id="dictationEnabled" type="checkbox"> Dictado activado</label>
    <div id="dictationSettingsError" class="error" role="status"></div>
    <div class="button-row"><button class="primary" id="saveDictationSettings">Guardar ajustes</button></div>

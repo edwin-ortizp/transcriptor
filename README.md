@@ -83,7 +83,9 @@ Además de grabar reuniones, puedes dictar en cualquier aplicación sin abrir el
 
 - **Esc** cancela mientras grabas (solo entonces; el resto del tiempo Esc funciona normal en las demás apps).
 - **Ctrl+Alt+V** vuelve a pegar el último dictado.
-- **Sesiones → Dictados** guarda el historial: buscar (sin importar mayúsculas ni tildes), copiar y borrar (va a la Papelera). Cada dictado es un `.json` en `<carpeta de guardado>/dictados/`.
+- **Sesiones → Dictados** guarda el historial: buscar (sin importar mayúsculas ni tildes), copiar, borrar (va a la Papelera con su audio), escuchar (▶) y **Volver a transcribir** con el modelo actual (no pega nada; solo actualiza el texto). Cada dictado es un `.json` en `<carpeta de guardado>/dictados/` con su audio al lado.
+- **Audio de los dictados:** se escribe en WAV antes de transcribir, así que si el motor falla el dictado queda como «Sin transcribir» con su audio y puedes reintentar. Al terminar se convierte a Opus mono de 16 kbps (≈ 120 KB por minuto, cifra calculada) con la misma verificación de las sesiones: el WAV solo se borra si el Opus es válido; si no, se conserva y se reintenta al abrir la app.
+- **Conservar el audio** (Dictados → Ajustes, 30 días por defecto): pasado ese tiempo se borra el audio y el texto se queda. Se aplica al abrir la app y cada hora. Con 0 no se guarda audio de los dictados que salen bien.
 - **Dictados → Ajustes de dictado:** atajo (haz clic en el campo y pulsa la combinación), «Pegar en el cursor» o «Solo copiar», sonidos, idioma y activar/desactivar.
 
 Límites:
@@ -95,7 +97,7 @@ Límites:
 - El texto aparece al terminar, no mientras hablas. En CPU, Parakeet responde más rápido que Whisper.
 - Solo en Windows; los atajos y el pegado usan funciones del sistema, sin instalar nada más.
 
-`GET /dictations?q=`, `DELETE /dictations/{id}`, `GET/POST /dictation-settings` y `POST /dictation/toggle`; los eventos `{"type":"dictation"}` llegan por `/ws`.
+`GET /dictations?q=`, `DELETE /dictations/{id}`, `GET /dictations/{id}/audio`, `POST /dictations/{id}/retranscribe`, `GET/POST /dictation-settings` y `POST /dictation/toggle`; los eventos `{"type":"dictation"}` llegan por `/ws`.
 
 ## Recuperación y ahorro de recursos
 

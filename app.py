@@ -114,9 +114,13 @@ force_cpu_after_failure = False
 
 
 async def maintain_models():
+    last_purge = time.monotonic()
     while True:
         await asyncio.sleep(5)
         await asyncio.to_thread(session.unload_if_idle)
+        if time.monotonic() - last_purge >= 3600:
+            last_purge = time.monotonic()
+            await asyncio.to_thread(maintain_dictation_audio)
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -126,6 +130,7 @@ async def lifespan(_app):
     maintenance = asyncio.create_task(maintain_models())
     try:
         await asyncio.to_thread(register_hotkeys)
+        await asyncio.to_thread(maintain_dictation_audio, True)
         repository.list()
         try:
             get_analysis_queue().start()
@@ -1009,7 +1014,41 @@ dictation = dictation_module.DictationController(
     open_mic=lambda mic_id: audio.mic(mic_id)[0], get_engine=dictation_engine, gpu_lock=session.gpu,
     corrections=current_corrections, store=dictation_store, deliver=paste.deliver, emit=broadcast,
     settings_load=settings.load, foreground_app=paste.foreground_app, on_recording=dictation_recording,
-    sound=dictation_sound)
+    sound=dictation_sound, compress=lambda dictation_id: enqueue_dictation_compression(dictation_id))
+
+dictation_compress_jobs = queue.Queue()
+dictation_compress_worker = None
+
+
+def dictation_compression_loop():
+    while True:
+        dictation_id = dictation_compress_jobs.get()
+        try:
+            dictation_store.compress(dictation_id)
+        except Exception as exc:  # the WAV stays and plays; the next startup retries
+            print(f"[transcriptor] No se pudo comprimir el dictado {dictation_id}: {exc}")
+
+
+def enqueue_dictation_compression(dictation_id):
+    global dictation_compress_worker
+    dictation_compress_jobs.put(dictation_id)
+    if dictation_compress_worker is None or not dictation_compress_worker.is_alive():
+        dictation_compress_worker = threading.Thread(target=dictation_compression_loop, name='dictation-compress',
+                                                     daemon=True)
+        dictation_compress_worker.start()
+
+
+def maintain_dictation_audio(startup=False):
+    """Apply the audio retention; at startup also recover what a crash left behind."""
+    try:
+        if startup:
+            dictation_store.recover()
+        dictation_store.purge(settings.load()["dictation_retention_days"])
+        if startup:
+            for dictation_id in dictation_store.pending_audio():
+                enqueue_dictation_compression(dictation_id)
+    except Exception as exc:
+        print(f"[transcriptor] Mantenimiento del audio de dictados: {exc}")
 
 
 def register_hotkeys():
@@ -2459,6 +2498,7 @@ class DictationSettingsReq(BaseModel):
     paste: Literal["cursor", "clipboard"] | None = None
     sounds: bool | None = None
     language: Literal["", "es", "en"] | None = None
+    retention_days: int | None = Field(default=None, ge=0, le=3650)
 
 
 def dictation_settings_state():
@@ -2466,6 +2506,7 @@ def dictation_settings_state():
     return {"enabled": config["dictation_enabled"], "hotkey": config["dictation_hotkey"],
             "hotkey_label": hotkey.format_spec(config["dictation_hotkey"]), "paste": config["dictation_paste"],
             "sounds": config["dictation_sounds"], "language": config["dictation_language"],
+            "retention_days": config["dictation_retention_days"],
             "available": hotkeys.available(), "hotkey_error": hotkey_error, "state": dictation.state}
 
 
@@ -2486,7 +2527,8 @@ def save_dictation_settings(req: DictationSettingsReq):
         if changes["dictation_hotkey"] == "ctrl+alt+v":
             raise HTTPException(422, "Ctrl+Alt+V ya se usa para volver a pegar el último dictado")
     for field, key in (("enabled", "dictation_enabled"), ("paste", "dictation_paste"),
-                       ("sounds", "dictation_sounds"), ("language", "dictation_language")):
+                       ("sounds", "dictation_sounds"), ("language", "dictation_language"),
+                       ("retention_days", "dictation_retention_days")):
         if getattr(req, field) is not None:
             changes[key] = getattr(req, field)
     settings.save(changes)
@@ -2506,6 +2548,29 @@ def toggle_dictation():
 @app.get("/dictations")
 def list_dictations(q: str = Query("", max_length=200), page: int = Query(0, ge=0)):
     return dictation_store.list(q, page)
+
+
+@app.get("/dictations/{dictation_id}/audio")
+def dictation_audio(dictation_id: str):
+    try:
+        path = dictation_store.audio_path(dictation_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    return FileResponse(path, media_type=AUDIO_TYPES[path.suffix])
+
+
+@app.post("/dictations/{dictation_id}/retranscribe")
+def retranscribe_dictation(dictation_id: str):
+    try:
+        return dictation.retranscribe(dictation_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except RuntimeError as exc:
+        if "Ya se está transcribiendo" in str(exc):
+            raise HTTPException(409, str(exc))
+        raise HTTPException(500, f"No se pudo transcribir: {exc}")
+    except Exception as exc:
+        raise HTTPException(500, f"No se pudo transcribir: {exc}")
 
 
 @app.delete("/dictations/{dictation_id}")
