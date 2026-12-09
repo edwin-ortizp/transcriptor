@@ -3,6 +3,8 @@ window.name = 'transcriptor-widget';
 let privateView = true;
 let geometryQueue = Promise.resolve(), lastGeometry = null;
 function setPrivate(enabled) {
+  // Repeated calls (each message, each reconnection) must not cancel an open confirmation.
+  if (enabled && !privateView) window.ui?.cancel();
   privateView = enabled;
   if (enabled) {
     closeMenu(); $('settings').classList.remove('open'); $('gear').classList.remove('active');

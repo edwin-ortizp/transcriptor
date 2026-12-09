@@ -3,27 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Dictado</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<script src="/static/icons.js"></script>
 <style>
-  @font-face { font-family: 'Nunito'; src: url('/static/fonts/Nunito.ttf') format('truetype'); font-weight: 200 1000; }
-  html, body { margin: 0; height: 100%; background: #1c1f24; overflow: hidden; user-select: none; cursor: default; }
-  body { font: 600 14px/1.25 'Nunito', 'Segoe UI', sans-serif; color: #f3f5f7; padding: 9px 16px; box-sizing: border-box;
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; user-select: none; cursor: default; }
+  body { font: 600 var(--fs-body)/1.25 var(--font); color: var(--text); padding: 9px 16px; box-sizing: border-box;
          display: flex; flex-direction: column; justify-content: center; gap: 3px; }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  #dot { width: 10px; height: 10px; border-radius: 50%; background: #e5534b; flex: none; animation: pulse 1s ease-in-out infinite; }
-  #dot.busy { background: #2bb3ff; }
-  #dot.ok { background: #3fb950; animation: none; }
-  #dot.warn { background: #d29922; animation: none; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rec); flex: none; animation: pulse 1s ease-in-out infinite; }
+  #dot.busy { background: var(--accent); }
+  #dot.ok { background: var(--ok); animation: none; }
+  #dot.warn { background: var(--warn); animation: none; }
   #text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #meter { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
-  #meter i { width: 3px; height: 14px; background: #3fb950; border-radius: 1px; transform-origin: bottom; transform: scaleY(.12); transition: transform 90ms linear; }
-  #hint { margin-left: auto; color: #9aa4af; font-weight: 500; font-size: 12px; white-space: nowrap; }
-  #mic, #partial { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; }
-  #mic { color: #9aa4af; text-overflow: ellipsis; }
-  #mic.warn { color: #d29922; font-weight: 700; }
+  #meter i { width: 3px; height: 14px; background: var(--ok); border-radius: var(--r-badge); transform-origin: bottom; transform: scaleY(.12); transition: transform 90ms linear; }
+  #hint { margin-left: auto; color: var(--muted); font-weight: 500; font-size: var(--fs-desc); white-space: nowrap; }
+  #mic, #partial { font-size: var(--fs-desc); font-weight: 500; white-space: nowrap; overflow: hidden; }
+  #mic { color: var(--muted); text-overflow: ellipsis; }
+  #mic.warn { color: var(--warn); font-weight: 700; }
   /* Keep the newest words visible: the text is right-aligned and clipped on the left. */
-  #partial { color: #c9d1d9; direction: rtl; text-align: left; }
+  #partial { color: var(--text); direction: rtl; text-align: left; }
   #partial span { direction: ltr; unicode-bidi: bidi-override; }
-  #partial.note { color: #6e7781; font-style: italic; }
+  #partial.note { color: var(--faint); font-style: italic; }
   [hidden] { display: none !important; }
   @keyframes pulse { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { #dot { animation: none; } #meter i { transition: none; } }
@@ -36,7 +37,7 @@
     <span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
     <span id="hint">Esc cancela</span>
   </div>
-  <div id="mic"></div>
+  <div id="mic" class="inline-icon"></div>
   <div id="partial"><span></span></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -55,7 +56,8 @@ function setPartial(value, note = false) {
 }
 function setMic(warning) {
   mic.classList.toggle('warn', !!warning);
-  mic.textContent = warning || [micName && `🎙 ${micName}`, modelName].filter(Boolean).join(' · ');
+  const text = warning || [micName, modelName].filter(Boolean).join(' · ');
+  mic.replaceChildren(...(!warning && micName ? [Icons.node('mic')] : []), text);
 }
 function reset() {
   clearInterval(timer); timer = null; recording = false;

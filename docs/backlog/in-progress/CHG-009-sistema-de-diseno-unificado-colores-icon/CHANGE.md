@@ -1,9 +1,9 @@
 # CHG-009 · Sistema de diseño unificado: colores, iconos y diálogos propios
-**Estado:** Borrador
+**Estado:** En verificación
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
 **Relacionado:** CHG-010, CHG-011, CHG-012, CHG-013, CHG-014 (dependen de este)
 
 ## 0. En palabras simples
@@ -99,7 +99,7 @@ Cabecera del widget (misma disposición; solo cambian los iconos)
     - `--line #303946`
     - `--text #e8edf4`
     - `--muted #98a6b7`
-    - `--faint #7d8a9b`
+    - `--faint #8996a7` (era `#7d8a9b`; subido para llegar a 4,5:1 sobre `--surface-raised`)
   - Acento:
     - `--accent #52bdff`
     - `--accent-bg #123d58`
@@ -243,18 +243,53 @@ Cabecera del widget (misma disposición; solo cambian los iconos)
   - `README.md`, en «Validación de desarrollo»: mencionar `test_ui_static.py`.
 
 ## 7. Tareas
-- [ ] T1 · Mismos colores, letra y esquinas en las tres ventanas — Resp: developer — Modelo: estandar — Archivos: static/tokens.css (nuevo), static/manager.css, static/manager.html, static/index.html, static/indicator.html — Hecho cuando: las tres páginas enlazan tokens.css, no quedan colores hexadecimales fuera de tokens.css y las capturas solo cambian el tono
-- [ ] T2 · Iconos de línea en lugar de emoji y glifos — Resp: developer — Modelo: estandar — Archivos: static/icons.js (nuevo), static/index.html, static/manager.html, static/manager.js, static/dictations.js, static/insight-rules.js — Hecho cuando: no queda ningún glifo de la lista de §3.2 y todo botón con solo icono tiene aria-label
-- [ ] T3 · Diálogo propio en lugar de las ventanitas del sistema — Resp: developer — Modelo: estandar — Archivos: static/ui-dialogs.js (nuevo), dictations.js, dictionary.js, insight-rules.js, personal-terms.js, analysis-templates.js, manager.js, insights.js, index.html — Hecho cuando: los 12 casos de §3.3 usan ui.confirm/ui.prompt con esos textos, incluida la barra del widget discreto
-- [ ] T4 · Menos movimiento si el sistema lo pide — Resp: developer — Modelo: estandar — Archivos: static/tokens.css — Hecho cuando: con prefers-reduced-motion no hay transiciones y el punto de grabación queda fijo
-- [ ] T5 · Pruebas estáticas y capturas — Resp: developer — Modelo: estandar — Archivos: test_ui_static.py (nuevo), tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan y las capturas se guardan
+- [x] T1 · Mismos colores, letra y esquinas en las tres ventanas — Resp: developer — Modelo: estandar — Archivos: static/tokens.css (nuevo), static/manager.css, static/manager.html, static/index.html, static/indicator.html — Hecho cuando: las tres páginas enlazan tokens.css, no quedan colores hexadecimales fuera de tokens.css y las capturas solo cambian el tono
+- [x] T2 · Iconos de línea en lugar de emoji y glifos — Resp: developer — Modelo: estandar — Archivos: static/icons.js (nuevo), static/index.html, static/manager.html, static/manager.js, static/dictations.js, static/insight-rules.js — Hecho cuando: no queda ningún glifo de la lista de §3.2 y todo botón con solo icono tiene aria-label
+- [x] T3 · Diálogo propio en lugar de las ventanitas del sistema — Resp: developer — Modelo: estandar — Archivos: static/ui-dialogs.js (nuevo), dictations.js, dictionary.js, insight-rules.js, personal-terms.js, analysis-templates.js, manager.js, insights.js, index.html — Hecho cuando: los 12 casos de §3.3 usan ui.confirm/ui.prompt con esos textos, incluida la barra del widget discreto
+- [x] T4 · Menos movimiento si el sistema lo pide — Resp: developer — Modelo: estandar — Archivos: static/tokens.css — Hecho cuando: con prefers-reduced-motion no hay transiciones y el punto de grabación queda fijo
+- [x] T5 · Pruebas estáticas y capturas — Resp: developer — Modelo: estandar — Archivos: test_ui_static.py (nuevo), tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan y las capturas se guardan
 - [ ] T6 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
-- [ ] T7 · Documentación — Resp: tech-writer — Archivos: docs/UI-DESIGN.md, README.md — Hecho cuando: §6 está hecho
+- [x] T7 · Documentación — Resp: tech-writer — Archivos: docs/UI-DESIGN.md, README.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-09 — Entorno: se instalaron aquí las dependencias, PulseAudio con un sumidero virtual, `websockets` y el cliente Playwright de Python. Suite de partida: 304 OK, 1 omitida.
+- 2026-12-09 — T1:
+  - `static/tokens.css` reúne colores, la escala de letra, el espaciado, los radios, el foco y `@font-face`, y lo enlazan las tres páginas.
+  - `manager.css` está reescrito con una regla por línea y solo `var(--…)`.
+  - El CSS en línea del widget y del aviso usa tokens.
+  - `--faint` subió a `#8996a7` porque la prueba de contraste falló con `#7d8a9b` (4,33:1).
+- 2026-12-09 — T2:
+  - `static/icons.js` tiene 19 iconos dibujados aquí y las funciones `Icons.svg`, `Icons.node` y `Icons.hydrate` (para `[data-icon]`).
+  - Se sustituyeron todos los glifos: cabecera y pie del widget, cierre de diálogos, actualizar, estado vacío, ▶ de referencias y dictados, × de exclusiones y 🎙 en la línea de contexto y en el aviso (ahora un icono en línea).
+  - Ahora tienen `aria-label` `#pin`, `#gear`, `#min`, `#close`, las fuentes y ▾.
+  - Los logotipos de Obsidian y VS Code llevan `data-brand`.
+- 2026-12-09 — T3:
+  - `static/ui-dialogs.js` ofrece `ui.confirm`, `ui.prompt` y `ui.cancel`, con cola, foco en Cancelar si la acción es destructiva, vuelta del foco y Esc.
+  - Por debajo de 200 px de alto muestra la barra compacta con `barText`.
+  - Se migraron los 12 casos con los textos de §3.3.
+  - La función local `prompt()` de `analysis-templates.js` pasó a llamarse `promptPreview()`.
+  - **Fallo encontrado al capturar:** el widget llama a `setPrivate(true)` con cada mensaje y con cada reconexión, y eso cancelaba la barra al instante. Ahora `ui.cancel()` solo actúa al entrar en modo discreto, en las dos ventanas.
+- 2026-12-09 — T4: `prefers-reduced-motion` global en `tokens.css`.
+- 2026-12-09 — T5:
+  - `test_ui_static.py` cubre 6 casos: diálogos nativos, colores, escala de letra, enlaces, iconos y etiquetas, y contraste.
+  - `tools/validate_session_ui.py`:
+    - fuera de Windows usa Chromium (`CHROMIUM_PATH`) y guarda las capturas en `TRANSCRIPTOR_UI_EVIDENCE`;
+    - abre el widget fuera del modo discreto (antes fallaba en `#sessions`);
+    - confirma con el diálogo propio y comprueba el foco;
+    - comprueba el renombrado de marcadores con el contador y Guardar desactivado.
+  - Resultados:
+    - Suite: 310 OK, 1 omitida.
+    - `node --check static/*.js`: OK.
+    - Validador en Linux: pasa diccionario, revisión, términos y edición. Se detiene al esperar texto en vivo tras Iniciar (`#log .line`), y el código original sin este cambio se detiene en el mismo punto: es la captura sintética en este entorno. El resto se valida en Windows (T6).
+    - Capturas de antes y después a 1100×760, 760×500, widget 360×540, 300×360 y discreto 320×64, y aviso de 380×78: la misma disposición y sin errores de JS.
+- 2026-12-09 — T7: `docs/UI-DESIGN.md` (tabla de tokens con valores, uso de iconos y diálogos) y `README.md` (Validación de desarrollo).
+- Pendiente: T6, verificación en Windows (WebView2).
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-09 — Creado en to-do/ (Borrador, nivel M)
 - 2026-12-09 — Origen: plan de rediseño de UI con Hex (anomalyco/hex, MIT) como referente; se toman ideas, no código ni aspecto. Hallazgos: UI-1, UI-2, UI-3, UI-4, UI-5, UI-10, UX-7 (docs/backlog/ui-designer.md, ux-designer.md).
 - 2026-12-09 — Especificadas §3-§7 a pedido del usuario. Inventario: 12 diálogos nativos, 67 colores hexadecimales en 4 archivos, 21 tamaños de letra y 12 radios distintos.
 - 2026-12-09 — Decisión: en el widget discreto (64 px de alto) la confirmación es una barra en línea, porque un diálogo no cabe.
+- 2026-12-09 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-09 — Movido a in-progress/ (En desarrollo)
+- 2026-12-09 — Implementación terminada → En verificación

@@ -119,7 +119,7 @@ function renderMarkers(markers) {
     const row = document.createElement('div'); row.className = 'marker-row';
     const jump = document.createElement('button'); jump.className = 'marker-jump'; jump.textContent = `${stamp(marker.start)} · ${marker.text}`; jump.onclick = () => { showTab('transcript'); seek(marker.start); };
     const edit = document.createElement('button'); edit.textContent = 'Renombrar'; edit.onclick = async () => {
-      const text = prompt('Nombre del marcador (máximo 300 caracteres)', marker.text);
+      const text = await ui.prompt({title:'Renombrar marcador', label:'Nombre del marcador', value:marker.text, maxLength:300, confirmLabel:'Guardar'});
       if (text === null) return;
       try { await api(`/sessions/${selected}/markers/${marker.id}`, 'PATCH', {text}); await loadDetail(selected); } catch (e) { error(e); }
     };
@@ -137,7 +137,7 @@ function renderInsights(items) {
     const row = document.createElement('button'); row.className = 'insight-row' + (item.dismissed ? ' dismissed' : '');
     const kind = document.createElement('span'); kind.className = 'insight-kind'; kind.textContent = insightNames[item.type] || item.type;
     const extra = document.createElement('span'); extra.className = 'insight-extra';
-    extra.textContent = [item.start != null ? stamp(item.start) : '', item.source === 'ai' ? 'IA' : 'local', item.pinned ? '📌 fijado' : '', item.dismissed ? 'descartado' : ''].filter(Boolean).join(' · ');
+    extra.textContent = [item.start != null ? stamp(item.start) : '', item.source === 'ai' ? 'IA' : 'local', item.pinned ? 'fijado' : '', item.dismissed ? 'descartado' : ''].filter(Boolean).join(' · ');
     row.append(kind, document.createTextNode(item.text), extra);
     if (item.start != null) row.onclick = () => navigateAnalysis(item.start); else row.disabled = true;
     $('insightList').append(row);
@@ -243,7 +243,7 @@ $('showAnalysisDetails').onclick = () => { $('analysisResult').hidden = true; $(
 $('continueAnalysis').onclick = async () => {
   if (!analysisJob || privateView || analysisJob.session_id !== selected) return;
   const sid = selected, job = analysisJob;
-  if (job.uncertain && !confirm('Una solicitud no tiene resultado confirmado y podría haber consumido cuota. ¿Continuar y autorizar repetirla si hace falta?')) return;
+  if (job.uncertain && !await ui.confirm({title:'¿Continuar el análisis?', message:'Una solicitud no tiene resultado confirmado y podría haber consumido cuota. Si continúas, se repetirá si hace falta', confirmLabel:'Continuar'})) return;
   $('continueAnalysis').disabled = true;
   try { await api(`/analysis-jobs/${job.id}/continue`, 'POST', {acknowledge_uncertain:!!job.uncertain}); await loadAnalysis(sid); refreshList().catch(error); }
   catch (e) { error(e); if (selected === sid) await loadAnalysis(sid); }
@@ -255,7 +255,7 @@ function renderAnalysis(text, target = $('analysisResult')) {
     const value = heading ? line.slice(heading[0].length) : line;
     for (const token of value.split(/(\*\*[^*]+\*\*|\[\d+:\d{2}:\d{2}\])/)) {
       if (/^\[\d+:\d{2}:\d{2}\]$/.test(token)) {
-        const ref = document.createElement('button'); ref.className = 'reference'; ref.textContent = '▶'; ref.title = `Ir a ${token.slice(1,-1)}`; ref.setAttribute('aria-label', ref.title);
+        const ref = document.createElement('button'); ref.className = 'reference'; ref.innerHTML = Icons.svg('play'); ref.title = `Ir a ${token.slice(1,-1)}`; ref.setAttribute('aria-label', ref.title);
         ref.onclick = () => { const [h,m,s] = token.slice(1,-1).split(':').map(Number); navigateAnalysis(h*3600+m*60+s); }; block.append(ref);
       } else if (token.startsWith('**') && token.endsWith('**')) { const strong = document.createElement('strong'); strong.textContent = token.slice(2,-2); block.append(strong); }
       else block.append(document.createTextNode(token));
@@ -293,12 +293,13 @@ $('refresh').onclick = () => refreshList().catch(error);
 $('search').oninput = renderList;
 $('openSession').onclick = async () => {
   try {
-    const path = native ? '' : prompt('Ruta completa a session.json o un TXT'); if (path === null) return;
+    const path = native ? '' : await ui.prompt({title:'Abrir archivo', label:'Ruta completa a session.json o a un TXT', placeholder:'Ruta completa a session.json o a un TXT', confirmLabel:'Abrir'}); if (path === null) return;
     const data = await api('/open-session', 'POST', {path}); await refreshList(); await loadDetail(data.session_id, true);
   } catch (e) { error(e); }
 };
 $('showWidget').onclick = () => { if (native) api('/show-widget','POST').catch(error); else { const target = window.open('', 'transcriptor-widget'); if (target) { try { if (target.location.href === 'about:blank') target.location.href = '/'; target.focus(); } catch (_) { window.open('/', 'transcriptor-widget'); } } } };
 function setPrivate(enabled) {
+  if (enabled && !privateView) window.ui?.cancel();
   privateView = enabled; document.dispatchEvent(new Event('privacy-changed')); document.body.classList.toggle('private', enabled); $('privacyCover').hidden = !enabled;
   updateDocumentEditors();
   $('privacy').textContent = enabled ? 'Mostrar contenido' : 'Ocultar contenido'; $('privacy').setAttribute('aria-pressed', String(enabled));
@@ -385,7 +386,7 @@ $('compressAudio').onclick = async () => {
     const state = await api('/audio-compression');
     if (state.batch) { showCompressionBatch(state.batch); return; }
     if (!state.sessions) { $('compressionState').textContent = 'No hay audio por comprimir'; button.disabled = false; return; }
-    if (!confirm(`Se comprimirá el audio de ${state.sessions} sesión(es) y se liberarán unos ${megabytes(state.estimated_free)}. Los WAV se borrarán tras comprobar cada archivo comprimido. ¿Continuar?`)) { $('compressionState').textContent = ''; button.disabled = false; return; }
+    if (!await ui.confirm({title:`¿Comprimir el audio de ${state.sessions} sesión(es)?`, message:`Se liberarán unos ${megabytes(state.estimated_free)}. Cada WAV se borra después de comprobar su archivo comprimido`, confirmLabel:'Comprimir'})) { $('compressionState').textContent = ''; button.disabled = false; return; }
     const started = await api('/audio-compression','POST');
     if (started.batch) showCompressionBatch(started.batch); else { $('compressionState').textContent = 'No hay audio por comprimir'; button.disabled = false; }
   } catch (e) { $('compressionState').textContent = e.message; button.disabled = false; }

@@ -58,7 +58,7 @@
     const kind = button.dataset.feedback, body = {kind};
     if (kind === 'exclude') {
       // Prefill with the matched phrase; the user can widen it ("no hay problema") to avoid hiding real cases.
-      const phrase = prompt('Frase que no debe generar insights:', (current.phrases || [])[0] || '');
+      const phrase = await ui.prompt({title:'Frase que no debe generar insights', label:'Frase', value:(current.phrases || [])[0] || '', confirmLabel:'Guardar'});
       if (!phrase) return;
       body.phrase = phrase;
     }

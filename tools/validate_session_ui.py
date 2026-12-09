@@ -23,6 +23,11 @@ import app
 import corrections
 
 
+def launch(pw):
+    # Edge on Windows (the real WebView2 engine); the bundled Chromium elsewhere.
+    return pw.chromium.launch(channel='msedge',headless=True) if os.name=='nt' else pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None)
+
+
 class Recorder:
     def __enter__(self): return self
     def __exit__(self, *_): pass
@@ -174,6 +179,15 @@ def validate_native(url, evidence):
     print(json.dumps({'result':'OK','surface':'Native Windows WebView2 + tray','screenshots':str(evidence)},ensure_ascii=False))
 
 
+def confirm_app_dialog(page,label):
+    # App dialog from static/ui-dialogs.js: focus starts on Cancelar for destructive actions.
+    dialog=page.locator('.ui-dialog')
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role('button',name='Cancelar',exact=True)).to_be_focused()
+    dialog.get_by_role('button',name=label,exact=True).click()
+    expect(dialog).to_have_count(0)
+
+
 def validate_dictionary_browser(manager,widget,evidence):
     manager.locator('#showDictionary').click()
     manager.locator('#termSearch').fill('Colombia')
@@ -215,8 +229,8 @@ def validate_dictionary_browser(manager,widget,evidence):
     box=manager.locator('#dictionaryDialog').bounding_box();assert box['y']+box['height']<=500
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.set_viewport_size({'width':1100,'height':760})
-    manager.once('dialog',lambda dialog:dialog.accept())
     row.get_by_role('button',name='Eliminar',exact=True).click()
+    confirm_app_dialog(manager,'Eliminar')
     expect(manager.locator('#mappingRows')).not_to_contain_text('se ge si')
     assert list(path.parent.glob(path.name+'.bak-*'))
     widget.locator('#discretion').click()
@@ -257,7 +271,7 @@ def validate_review_browser(manager,widget,evidence):
     manager.locator('#personalTerm').fill('')
     manager.screenshot(path=str(evidence/'personal-terms.png'))
     manual=manager.locator('#personalTermsRows tr').filter(has=manager.get_by_text('Qzmanual',exact=True))
-    manager.once('dialog',lambda d:d.accept());manual.get_by_role('button',name='Eliminar',exact=True).click()
+    manual.get_by_role('button',name='Eliminar',exact=True).click();confirm_app_dialog(manager,'Eliminar')
     expect(manager.locator('#personalTermsRows')).not_to_contain_text('Qzmanual')
     manager.get_by_label('Cerrar diccionario').click()
     manager.locator('#reviewStatus').select_option('pending')
@@ -334,7 +348,7 @@ def validate_session_edits_browser(manager,widget,evidence):
 
 def validate_browser(url, evidence, provider_url):
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='msedge',headless=True)
+        browser = launch(pw)
         context = browser.new_context()
         widget = context.new_page(); widget.set_viewport_size({'width':360,'height':540})
         errors=[]
@@ -342,6 +356,8 @@ def validate_browser(url, evidence, provider_url):
         widget.on('pageerror',lambda e:errors.append(str(e)))
         widget.goto(url)
         expect(widget.locator('#model')).to_have_value('fake')
+        if widget.evaluate("document.body.classList.contains('discreet')"):widget.locator('#discretion').click()
+        expect(widget.locator('body')).not_to_have_class('discreet')
         assert widget.locator('#playback, #preparation, #loadSession').count() == 0
         with context.expect_page() as opened: widget.locator('#sessions').click()
         manager=opened.value; manager.set_viewport_size({'width':1100,'height':760})
@@ -442,8 +458,13 @@ def validate_browser(url, evidence, provider_url):
         manager.screenshot(path=str(evidence/'manager-transcript.png'))
         manager.locator('[data-tab=markers]').click()
         expect(manager.locator('#markers')).to_contain_text('Marcador 1')
-        manager.once('dialog',lambda dialog:dialog.accept('Acuerdo revisado'))
         manager.locator('#markers').get_by_role('button',name='Renombrar',exact=True).click()
+        expect(manager.locator('.ui-dialog-counter')).to_have_text('10/300')
+        manager.locator('.ui-dialog-input').fill('');expect(manager.locator('.ui-dialog button.primary')).to_be_disabled()
+        manager.locator('.ui-dialog-input').fill('Acuerdo revisado')
+        manager.screenshot(path=str(evidence/'app-dialog-prompt.png'))
+        manager.locator('.ui-dialog-input').press('Enter')
+        expect(manager.locator('.ui-dialog')).to_have_count(0)
         expect(manager.locator('#markers')).to_contain_text('Acuerdo revisado')
         # A new capture must remain independent of manual analysis and selected sessions.
         widget.locator('#toggle').click(); expect(widget.locator('#tlabel')).to_have_text('Iniciar')
@@ -470,7 +491,7 @@ def validate_browser(url, evidence, provider_url):
 
 def validate_document_editors_browser(url,evidence):
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(channel='msedge',headless=True)
+        browser=launch(pw)
         page=browser.new_page(viewport={'width':1100,'height':760})
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         requests=[]
@@ -521,7 +542,7 @@ def main():
     import analysis
     import recording
     with tempfile.TemporaryDirectory(prefix='transcriptor-ui-data-') as temporary:
-        root=Path(temporary); evidence=Path(tempfile.mkdtemp(prefix='transcriptor-ui-evidence-'))
+        root=Path(temporary); evidence=Path(os.environ.get('TRANSCRIPTOR_UI_EVIDENCE') or tempfile.mkdtemp(prefix='transcriptor-ui-evidence-'));evidence.mkdir(parents=True,exist_ok=True)
         output_folder=root/'sessions'; output_folder.mkdir()
         prefs=patch('app.settings.PATH',root/'settings.json'); prefs.start()
         output=patch('app.OUT_DIR',output_folder); output.start()

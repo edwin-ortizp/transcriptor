@@ -14,7 +14,7 @@ _Última actualización: 2026-12-09_
 | CHG-006 | M | Actividad del micrófono y texto parcial en el aviso de dictado | done | Cerrado | 5/5 |
 | CHG-007 | S | Micrófono y modelo visibles en el widget y el aviso | done | Cerrado | 4/4 |
 | CHG-008 | S | Dictado sin gastar recursos en silencios | done | Cerrado | 4/4 |
-| CHG-009 | M | Sistema de diseño unificado: colores, iconos y diálogos propios | to-do | Borrador | 0/0 |
+| CHG-009 | M | Sistema de diseño unificado: colores, iconos y diálogos propios | in-progress | En verificación | 6/7 |
 | CHG-010 | L | Ventana principal con barra lateral y estado de captura | to-do | Borrador | 0/0 |
 | CHG-011 | M | Dictados como sección propia | to-do | Borrador | 0/0 |
 | CHG-012 | M | Diccionario como sección propia | to-do | Borrador | 0/0 |

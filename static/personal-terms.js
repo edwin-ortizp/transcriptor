@@ -18,7 +18,7 @@
         const term=document.createElement('td');term.textContent=entry.term;
         const actions=document.createElement('td');const remove=document.createElement('button');remove.textContent='Eliminar';
         remove.onclick=async()=>{
-          if(!confirm(`¿Eliminar «${entry.term}» del vocabulario personal? Puede volver a aparecer en futuras búsquedas.`))return;
+          if(!await ui.confirm({title:`¿Eliminar «${entry.term}» del vocabulario personal?`,message:'Puede volver a aparecer en búsquedas futuras',confirmLabel:'Eliminar',danger:true}))return;
           try{await send(`/dictionary/personal-terms/${entry.id}`,'DELETE',{revision});await load();$('personalTermsMessage').textContent='Término eliminado. Se creó un respaldo.';}
           catch(e){$('personalTermsError').textContent=e.message;}
         };

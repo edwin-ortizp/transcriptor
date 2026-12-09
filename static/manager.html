@@ -3,27 +3,30 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Transcriptor · Sesiones</title>
+<link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/manager.css">
+<script src="/static/icons.js"></script>
+<script src="/static/ui-dialogs.js"></script>
 </head>
 <body class="private">
-<header><div class="brand"><span class="brand-icon">◉</span><strong>Transcriptor</strong><span class="muted">/ Sesiones</span></div>
+<header><div class="brand"><span class="brand-icon" data-icon="record"></span><strong>Transcriptor</strong><span class="muted">/ Sesiones</span></div>
   <div class="header-actions"><span id="captureState" class="badge">Listo</span><button id="showWidget">Widget</button><button id="showDictations">Dictados</button><button id="showDictionary">Diccionario</button><button id="privacy" aria-pressed="false">Ocultar contenido</button><button id="configure">Configuración</button></div>
 </header>
 <div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
 <main>
   <aside>
-    <div class="aside-heading"><h2>Sesiones</h2><button id="refresh" aria-label="Actualizar sesiones">↻</button></div>
+    <div class="aside-heading"><h2>Sesiones</h2><button id="refresh" aria-label="Actualizar sesiones" title="Actualizar sesiones" data-icon="refresh"></button></div>
     <input id="search" type="search" placeholder="Buscar por título" aria-label="Buscar sesiones">
     <div class="aside-actions"><button id="prepare" class="primary">Preparar sesión</button><button id="openSession">Abrir archivo</button></div>
     <div id="sessionList" aria-label="Sesiones guardadas"></div>
     <div id="listWarnings" class="hint"></div>
   </aside>
   <section id="detail">
-    <div id="empty"><span class="empty-icon">▤</span><h1>Tu espacio de sesiones</h1><p>Selecciona una conversación para consultar su texto, escuchar el audio o revisar el análisis.</p><p class="hint">El widget sigue dedicado a grabar.</p></div>
+    <div id="empty"><span class="empty-icon" data-icon="waveform"></span><h1>Tu espacio de sesiones</h1><p>Selecciona una conversación para consultar su texto, escuchar el audio o revisar el análisis.</p><p class="hint">El widget sigue dedicado a grabar.</p></div>
     <div id="sessionDetail" hidden>
       <div class="session-heading"><div><div class="eyebrow">Sesión</div><div class="session-title-row"><h1 id="sessionTitle"></h1><div id="documentEditors" class="document-editors" role="group" aria-label="Abrir documento en otra aplicación">
-        <button id="openObsidian" type="button" disabled aria-label="Abrir transcripción en Obsidian" title="Abrir transcripción en Obsidian"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9b7bdb" d="M15.2 2 7 5.7 3.8 14l4.7 7.8 7.4-1.3 4.3-8.2-2.8-4.1Z"/><path fill="#c4a7ed" d="m15.2 2-3.4 8.1 4.1 10.4 4.3-8.2-2.8-4.1Z"/><path fill="#6c45ae" d="m7 5.7 4.8 4.4-3.3 11.7L3.8 14Z"/></svg></button>
-        <button id="openInsiders" type="button" disabled aria-label="Abrir transcripción en VS Code Insiders" title="Abrir transcripción en VS Code Insiders"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#24bfa5" d="m17.4 2.1 5.1 2.5v14.8l-5.1 2.5-10-8.2-4.2 3.2L1 15.7V8.3l2.2-1.2 4.2 3.2Zm0 5.1-7 4.8 7 4.8ZM3.2 9.5v5L6 12Z"/></svg></button>
+        <button id="openObsidian" type="button" disabled aria-label="Abrir transcripción en Obsidian" title="Abrir transcripción en Obsidian"><svg data-brand viewBox="0 0 24 24" aria-hidden="true"><path fill="#9b7bdb" d="M15.2 2 7 5.7 3.8 14l4.7 7.8 7.4-1.3 4.3-8.2-2.8-4.1Z"/><path fill="#c4a7ed" d="m15.2 2-3.4 8.1 4.1 10.4 4.3-8.2-2.8-4.1Z"/><path fill="#6c45ae" d="m7 5.7 4.8 4.4-3.3 11.7L3.8 14Z"/></svg></button>
+        <button id="openInsiders" type="button" disabled aria-label="Abrir transcripción en VS Code Insiders" title="Abrir transcripción en VS Code Insiders"><svg data-brand viewBox="0 0 24 24" aria-hidden="true"><path fill="#24bfa5" d="m17.4 2.1 5.1 2.5v14.8l-5.1 2.5-10-8.2-4.2 3.2L1 15.7V8.3l2.2-1.2 4.2 3.2Zm0 5.1-7 4.8 7 4.8ZM3.2 9.5v5L6 12Z"/></svg></button>
       </div></div><button id="renameSession" disabled>Renombrar</button> <button id="deleteSession" class="danger" disabled>Eliminar</button><div id="sessionMeta" class="muted"></div></div><span id="sessionBadge" class="badge"></span><section id="playback" hidden><audio id="player" controls preload="metadata"></audio><div class="player-row"><span id="playTime">00:00:00</span><label>Velocidad <select id="rate"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></label></div><input id="seek" type="range" min="0" value="0" step="0.1" aria-label="Posición en la sesión"></section></div>
       <div id="sessionWarning" class="error" role="status" hidden></div>
       <nav aria-label="Contenido de la sesión"><button data-tab="transcript" class="active">Transcripción</button><button data-tab="markers">Marcadores <span id="markerCount"></span></button><button data-tab="analysis">Análisis</button><button data-tab="insights">Insights <span id="insightCount"></span></button><button data-tab="suspects">Palabras sospechosas <span id="suspectCount"></span></button></nav>
@@ -54,7 +57,7 @@
 <div id="notice" role="status" hidden></div>
 <dialog id="preparationDialog">
  <form id="preparationForm">
-  <div class="dialog-heading"><div><div class="eyebrow">Próxima grabación</div><h2>Preparar sesión</h2></div><button type="button" class="close-dialog" aria-label="Cerrar preparación">×</button></div>
+  <div class="dialog-heading"><div><div class="eyebrow">Próxima grabación</div><h2>Preparar sesión</h2></div><button type="button" class="close-dialog" aria-label="Cerrar preparación" data-icon="close"></button></div>
   <div class="dialog-body">
    <label for="draftTitle">Título</label><input id="draftTitle" maxlength="120" required>
    <label for="draftContext">Contexto previo</label><textarea id="draftContext" rows="4" placeholder="Tema, nombres propios, siglas…"></textarea><div id="contextHint" class="hint"></div>
@@ -70,7 +73,7 @@
 </dialog>
 <dialog id="settingsDialog">
  <form id="settingsForm">
-  <div class="dialog-heading"><div><div class="eyebrow">Procesamiento posterior</div><h2>Configurar análisis</h2></div><button type="button" class="close-dialog" aria-label="Cerrar configuración">×</button></div>
+  <div class="dialog-heading"><div><div class="eyebrow">Procesamiento posterior</div><h2>Configurar análisis</h2></div><button type="button" class="close-dialog" aria-label="Cerrar configuración" data-icon="close"></button></div>
   <div class="dialog-body">
    <p class="hint">Compatible inicialmente con Chat Completions. La API y su consumo se contratan con el proveedor; una suscripción a ChatGPT no incluye este acceso.</p>
    <label for="baseUrl">URL base</label><input id="baseUrl" type="url" required placeholder="https://api.openai.com/v1">
@@ -102,7 +105,7 @@
  </form>
 </dialog>
 <dialog id="dictionaryDialog">
- <div class="dialog-heading"><div><div class="eyebrow">Vocabulario y preferencias personales</div><h2>Diccionario</h2></div><button class="close-dialog" aria-label="Cerrar diccionario">×</button></div>
+ <div class="dialog-heading"><div><div class="eyebrow">Vocabulario y preferencias personales</div><h2>Diccionario</h2></div><button class="close-dialog" aria-label="Cerrar diccionario" data-icon="close"></button></div>
  <div class="dictionary-content">
   <nav aria-label="Vistas del diccionario"><button data-dictionary-view="system" class="active">Términos del sistema</button><button data-dictionary-view="mappings">Mis mappings</button><button data-dictionary-view="personal">Mis términos</button><button data-dictionary-view="insights">Reglas de insights</button></nav>
   <section id="dictionarySystem" class="dictionary-panel">
@@ -156,7 +159,7 @@
  <div class="dialog-footer"><span class="hint">Los términos del sistema se mantienen en el repo. Los mappings pertenecen al usuario.</span></div>
 </dialog>
 <dialog id="templateDialog" class="wide"><form id="templateForm">
- <div class="dialog-heading"><h2>Formato de análisis</h2><button type="button" class="close-dialog" aria-label="Cerrar formato">×</button></div>
+ <div class="dialog-heading"><h2>Formato de análisis</h2><button type="button" class="close-dialog" aria-label="Cerrar formato" data-icon="close"></button></div>
  <div class="dialog-body">
   <label for="templatePick">Formato</label><select id="templatePick"></select>
   <label for="templateName">Nombre</label><input id="templateName" maxlength="60">
@@ -167,7 +170,7 @@
  <div class="dialog-footer"><button type="button" id="templateDelete" class="danger">Eliminar</button><span></span><button type="button" id="templateSaveNew">Guardar como formato nuevo</button><button id="templateSave" class="primary">Guardar cambios</button></div>
 </form></dialog>
 <dialog id="dictationsDialog">
- <div class="dialog-heading"><div><div class="eyebrow">Lo que dictaste con el atajo</div><h2>Dictados</h2></div><button class="close-dialog" aria-label="Cerrar dictados">×</button></div>
+ <div class="dialog-heading"><div><div class="eyebrow">Lo que dictaste con el atajo</div><h2>Dictados</h2></div><button class="close-dialog" aria-label="Cerrar dictados" data-icon="close"></button></div>
  <div class="dialog-body">
   <input id="dictationSearch" type="search" placeholder="Buscar en dictados…" aria-label="Buscar en dictados">
   <div id="dictationStatus" class="hint" role="status" aria-live="polite"></div>
@@ -190,19 +193,19 @@
  </div>
 </dialog>
 <dialog id="deleteDialog"><form id="deleteForm">
- <div class="dialog-heading"><h2>Eliminar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar eliminación">×</button></div>
+ <div class="dialog-heading"><h2>Eliminar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar eliminación" data-icon="close"></button></div>
  <div class="dialog-body"><p>¿Eliminar <strong id="deleteTitle"></strong>?</p><p id="deleteMeta" class="hint"></p>
   <p class="hint">Se enviarán a la <b>Papelera de reciclaje de Windows</b> la transcripción, el audio de respaldo, el análisis y el historial de cambios. Puedes restaurarlos desde allí mientras no la vacíes.</p>
   <div id="deleteError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button type="button" id="cancelDelete">Cancelar</button><button id="confirmDelete" class="danger">Eliminar reunión</button></div>
 </form></dialog>
 <dialog id="renameDialog"><form id="renameForm">
- <div class="dialog-heading"><h2>Renombrar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar renombrado">×</button></div>
+ <div class="dialog-heading"><h2>Renombrar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar renombrado" data-icon="close"></button></div>
  <div class="dialog-body"><label for="savedTitle">Título</label><input id="savedTitle" required><p id="savedTitleHint" class="hint">Entre 1 y 120 caracteres. Los archivos y la carpeta se renombran a «fecha_hora-título»; la fecha se conserva.</p><div id="renameError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button id="reloadRename" type="button">Recargar datos</button><button id="saveRename" class="primary">Guardar título</button></div>
 </form></dialog>
 <dialog id="textEditDialog"><form id="textEditForm">
- <div class="dialog-heading"><h2 id="textEditHeading">Reaplicar mappings</h2><button type="button" class="close-dialog" aria-label="Cerrar correcciones">×</button></div>
+ <div class="dialog-heading"><h2 id="textEditHeading">Reaplicar mappings</h2><button type="button" class="close-dialog" aria-label="Cerrar correcciones" data-icon="close"></button></div>
  <div class="dialog-body"><p id="textEditNotice" class="hint"></p><div id="textEditFiles" class="hint"></div><p id="textEditCount"></p><div id="textEditChanges"></div><div class="dictionary-pagination"><button type="button" id="editPrev">Anterior</button><span id="editPage"></span><button type="button" id="editNext">Siguiente</button></div><div id="textEditError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button id="recalculateEdit" type="button">Recalcular vista previa</button><button id="confirmTextEdit" class="primary" disabled>Confirmar cambios y guardar respaldo</button></div>
 </form></dialog>

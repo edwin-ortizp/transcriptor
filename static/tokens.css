@@ -1,0 +1,138 @@
+/* Shared design tokens for the widget, the main window and the dictation overlay.
+   Rules: docs/UI-DESIGN.md. Colors live only in this file. */
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/static/fonts/Nunito.ttf') format('truetype');
+  font-weight: 200 1000;
+  font-display: block;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #171b22;
+  --surface: #20262f;
+  --surface-raised: #262d38;
+  --surface-hover: #2a323e;
+  --surface-selected: #2f3a48;
+  --line: #303946;
+
+  /* Text */
+  --text: #e8edf4;
+  --muted: #98a6b7;
+  --faint: #8996a7;
+  --on-color: #0f1216;
+
+  /* Accent */
+  --accent: #52bdff;
+  --accent-bg: #123d58;
+  --accent-line: #2c739d;
+  --accent-tint: color-mix(in srgb, var(--accent) 12%, var(--bg));
+
+  /* States */
+  --danger: #ff8990;
+  --danger-bg: #7a3036;
+  --danger-tint: color-mix(in srgb, var(--danger-bg) 45%, var(--bg));
+  --rec: #ef5350;
+  --ok: #3fb950;
+  --warn: #e5b974;
+  --warn-bg: #342e23;
+
+  /* Audio sources */
+  --yo: #79caff;
+  --otros: #ffbd73;
+
+  /* Overlays */
+  --backdrop: rgb(8 11 16 / 73%);
+  --shadow: 0 8px 24px rgb(0 0 0 / 45%);
+
+  /* Type scale: the only six sizes */
+  --fs-headline: 22px;
+  --fs-display: 18px;
+  --fs-body: 14px;
+  --fs-ui: 13px;
+  --fs-desc: 12px;
+  --fs-meta: 11px;
+  --font: 'Nunito', system-ui, sans-serif;
+
+  /* Spacing (4 px grid) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radii */
+  --r-badge: 4px;
+  --r-control: 6px;
+  --r-card: 8px;
+  --r-dialog: 10px;
+  --r-widget: 14px;
+  --r-pill: 999px;
+
+  --focus: 0 0 0 2px var(--accent);
+}
+
+:where(button, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Icons from static/icons.js */
+.icon { width: 16px; height: 16px; flex: none; display: block; }
+
+/* App dialogs from static/ui-dialogs.js */
+.ui-dialog {
+  width: min(360px, 92vw); max-height: calc(100vh - var(--sp-4)); overflow: auto;
+  padding: var(--sp-6); border: 1px solid var(--line); border-radius: var(--r-dialog);
+  background: var(--surface-raised); color: var(--text); font: var(--fs-body)/1.45 var(--font);
+  box-shadow: var(--shadow);
+}
+.ui-dialog::backdrop { background: var(--backdrop); }
+.ui-dialog-title { margin: 0 0 var(--sp-2); font-size: var(--fs-display); font-weight: 700; overflow-wrap: anywhere; }
+.ui-dialog-message { margin: 0 0 var(--sp-2); font-size: var(--fs-ui); color: var(--muted); overflow-wrap: anywhere; }
+.ui-dialog-input {
+  width: 100%; box-sizing: border-box; margin-top: var(--sp-2); padding: var(--sp-2);
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--r-control);
+}
+.ui-dialog-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-dialog-counter { margin-top: var(--sp-1); text-align: right; font-size: var(--fs-meta); color: var(--faint); }
+.ui-dialog-footer { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-6); }
+.ui-dialog button, .ui-bar button {
+  font: inherit; font-size: var(--fs-ui); font-weight: 700; cursor: pointer; white-space: nowrap;
+  padding: 6px var(--sp-3); border-radius: var(--r-control);
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+.ui-dialog button:hover, .ui-bar button:hover { border-color: var(--accent); }
+.ui-dialog button:disabled { opacity: .45; cursor: default; }
+.ui-dialog button.primary, .ui-bar button.primary { background: var(--accent-bg); border-color: var(--accent-line); }
+.ui-dialog button.danger, .ui-bar button.danger { background: var(--danger-bg); border-color: var(--danger-bg); color: var(--text); }
+.ui-dialog button.danger:hover, .ui-bar button.danger:hover { border-color: var(--danger); }
+
+/* Compact confirm for windows too short for a dialog (discreet widget) */
+.ui-bar {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; gap: var(--sp-2);
+  padding: 0 var(--sp-2) 0 var(--sp-3); background: var(--surface-raised); color: var(--text);
+  font: var(--fs-desc)/1.3 var(--font);
+}
+.ui-bar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ui-bar-actions { display: flex; gap: var(--sp-1); flex: none; }
+.ui-bar button { padding: var(--sp-1) var(--sp-2); font-size: var(--fs-desc); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Small icon before a line of text (microphone in the widget and the overlay) */
+.inline-icon .icon { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; margin-right: .25em; }

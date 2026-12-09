@@ -349,6 +349,13 @@ La activación es manual. No detecta pantallas compartidas ni excluye las ventan
 
 `python -m unittest -v` ejecuta pruebas aisladas de captura, persistencia, consulta independiente, credenciales simuladas y análisis contra un proveedor HTTP local. No usa modelos, conversaciones ni claves reales.
 
-Con Playwright y Edge instalados, `python tools/validate_session_ui.py` recorre widget y gestor en navegador. `python tools/validate_session_ui.py --native` comprueba las dos ventanas reales WebView2 y la bandeja de Windows. Ambas variantes usan dispositivos y proveedor sintéticos, con datos en carpetas temporales; al terminar informan la ubicación de las capturas de evidencia.
+`test_ui_static.py` (incluido en la suite) vigila el sistema de diseño de `docs/UI-DESIGN.md`:
+- colores solo en `static/tokens.css`;
+- tamaños de letra de la escala;
+- iconos de `static/icons.js` con su `aria-label`;
+- ningún `confirm()`, `prompt()` ni `alert()` nativo (se usa `static/ui-dialogs.js`);
+- contraste AA de los textos.
+
+Con Playwright y Edge instalados, `python tools/validate_session_ui.py` recorre widget y gestor en navegador. Fuera de Windows usa el Chromium de Playwright, o el de `CHROMIUM_PATH`; `TRANSCRIPTOR_UI_EVIDENCE` fija la carpeta de capturas. `python tools/validate_session_ui.py --native` comprueba las dos ventanas reales WebView2 y la bandeja de Windows. Ambas variantes usan dispositivos y proveedor sintéticos, con datos en carpetas temporales; al terminar informan la ubicación de las capturas de evidencia.
 
 La compatibilidad con un proveedor y modelo reales queda pendiente hasta configurarlos y ejecutar expresamente la prueba de conexión. Ninguna validación de desarrollo envía conversaciones existentes.

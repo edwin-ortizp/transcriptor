@@ -31,7 +31,7 @@
       const actions = el('td', '', {className:'mapping-actions'});
       if (rule.origin !== 'base') {
         const remove = el('button', 'Eliminar');
-        remove.onclick = () => confirm(`¿Eliminar la regla «${rule.phrase}»?`) && act(send('/insight-rules/' + rule.id, 'DELETE'), 'Regla eliminada');
+        remove.onclick = async () => { if (await ui.confirm({title:`¿Eliminar la regla «${rule.phrase}»?`, confirmLabel:'Eliminar', danger:true})) act(send('/insight-rules/' + rule.id, 'DELETE'), 'Regla eliminada'); };
         actions.append(remove);
       }
       const cells = [el('td'), el('td', TYPES[rule.type]), el('td', rule.phrase || `/${rule.pattern}/`), el('td'), el('td', ORIGINS[rule.origin] || rule.origin), usage, actions];
@@ -40,7 +40,7 @@
     }));
     if (!rows.length) { const tr = el('tr'), td = el('td', 'No hay reglas para mostrar.'); td.colSpan = 7; tr.append(td); $('insightRulesRows').append(tr); }
     $('insightExclusions').replaceChildren(...data.exclusions.map(phrase => {
-      const chip = el('button', phrase + ' ×', {className:'insight-chip', title:'Quitar exclusión'});
+      const chip = el('button', phrase, {className:'insight-chip', title:'Quitar exclusión'}); chip.setAttribute('aria-label', `Quitar exclusión «${phrase}»`); chip.append(Icons.node('close'));
       chip.onclick = () => act(send('/insight-rules/exclusions/remove', 'POST', {phrase}), 'Exclusión quitada');
       return chip;
     }));

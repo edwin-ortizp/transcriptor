@@ -8,25 +8,30 @@ Este documento manda sobre el aspecto de las tres ventanas: el widget (`static/i
 - Todos los colores salen de `static/tokens.css`, que importan las tres ventanas. No se escriben colores hexadecimales fuera de ese archivo, salvo los logotipos de terceros (Obsidian, VS Code).
 
 ## 2. Tokens de color
-| Token | Uso |
-|---|---|
-| `--bg` | Fondo de la ventana y de la barra lateral |
-| `--surface` | Panel de contenido, listas |
-| `--surface-raised` | Tarjetas de detalle, diálogos, menús |
-| `--surface-hover` / `--surface-selected` | Fila con el puntero encima / fila seleccionada |
-| `--line` | Separadores finos y bordes de campos |
-| `--text` | Texto principal |
-| `--muted` | Texto secundario y metadatos |
-| `--faint` | Horas, contadores y marcadores de posición |
-| `--accent` / `--accent-strong` | Botón primario, foco, interruptor encendido, enlaces |
-| `--danger` | Acciones destructivas **y** grabación en vivo |
-| `--ok` | Listo, guardado, copiado |
-| `--warn` | Avisos que no bloquean (silencio, sin transcribir) |
-| `--yo` / `--otros` | Las dos fuentes de audio, siempre con esos colores |
+| Token | Valor | Uso |
+|---|---|---|
+| `--bg` | `#171b22` | Fondo de la ventana, de la barra lateral y del aviso |
+| `--surface` | `#20262f` | Panel de contenido, listas, campos del widget |
+| `--surface-raised` | `#262d38` | Tarjetas de detalle, diálogos, menús, avisos emergentes |
+| `--surface-hover` / `--surface-selected` | `#2a323e` / `#2f3a48` | Fila con el puntero encima / fila seleccionada |
+| `--line` | `#303946` | Separadores finos y bordes de campos |
+| `--text` | `#e8edf4` | Texto principal |
+| `--muted` | `#98a6b7` | Texto secundario y metadatos |
+| `--faint` | `#8996a7` | Horas, contadores y marcadores de posición |
+| `--on-color` | `#0f1216` | Texto sobre colores claros (avatares YO/OT) |
+| `--accent` | `#52bdff` | Foco, interruptor encendido, enlaces, pestaña activa |
+| `--accent-bg` / `--accent-line` | `#123d58` / `#2c739d` | Fondo y borde del botón primario |
+| `--accent-tint` | mezcla | Fragmento en reproducción, resaltados |
+| `--danger` / `--danger-bg` | `#ff8990` / `#7a3036` | Acciones destructivas: texto y fondo |
+| `--rec` | `#ef5350` | Punto y anillo de grabación en vivo |
+| `--ok` | `#3fb950` | Listo, guardado, copiado, nivel de micrófono |
+| `--warn` / `--warn-bg` | `#e5b974` / `#342e23` | Avisos que no bloquean (silencio, sin transcribir) |
+| `--yo` / `--otros` | `#79caff` / `#ffbd73` | Las dos fuentes de audio, siempre con esos colores |
+| `--backdrop` / `--shadow` | — | Fondo detrás de los diálogos / sombra de diálogos y menús |
 
-- El rojo solo se usa para borrar y para indicar que se está grabando. Para «Terminar sesión» no se usa rojo.
+- El rojo solo se usa para borrar (`--danger`) y para indicar que se está grabando (`--rec`). Para «Terminar sesión» no se usa rojo.
 - El verde solo se usa para estados de listo y en vivo.
-- Cualquier texto sobre `--bg` o `--surface` cumple WCAG AA (4,5:1). `--faint` solo vale para texto de 12 px o más que no sea imprescindible.
+- Cualquier texto sobre `--bg`, `--surface` o `--surface-raised` cumple WCAG AA (4,5:1), incluido `--faint`. Lo comprueba `test_ui_static.py`.
 
 ## 3. Tipografía
 - Solo se usa Nunito (`/static/fonts/Nunito.ttf`), y monoespaciada solo en rutas y código.
@@ -41,6 +46,8 @@ Este documento manda sobre el aspecto de las tres ventanas: el widget (`static/i
 
 ## 5. Iconos
 - Hay un solo conjunto de iconos SVG de línea (`static/icons.js`): caja de 24, trazo 1,5 y `currentColor`. Se muestran a 16 px en filas y botones y a 20 px en la barra lateral.
+- **Uso:** en el marcado, `<button data-icon="mic" aria-label="…">`. En código, `Icons.svg('play')` o `Icons.node('close')`. Delante de una línea de texto, la clase `inline-icon`.
+- **Iconos disponibles:** sessions, privacy, pin, settings, minimize, close, mic, speaker, chevron-down, flag, backup, play, pause, refresh, grip, record, waveform, check y more. Un icono nuevo se dibuja en `icons.js`; no se copia de otros productos.
 - No se usan emoji ni glifos Unicode como iconos (▤ ◉ 📌 ⚙ ⚑ 💾 🎙 🔊).
 - Todo botón que solo tiene icono lleva `aria-label` y `title`.
 
@@ -61,6 +68,9 @@ Este documento manda sobre el aspecto de las tres ventanas: el widget (`static/i
 - **Tabla de datos:** columna de rótulos de 120 px en `--muted` y valores en `--text`, con separadores finos.
 - **Interruptor:** en `--accent` cuando está encendido, sin palabra de estado al lado.
 - **Diálogo:** `<dialog>` con radio 10, título de 18 px y botones al pie a la derecha (Cancelar · Acción). No se usan `confirm()`, `prompt()` ni `alert()`: se usa `static/ui-dialogs.js`.
+  - `await ui.confirm({title, message, confirmLabel, danger})` y `await ui.prompt({title, value, maxLength, confirmLabel})`.
+  - Con `danger`, el foco empieza en Cancelar.
+  - Si la ventana mide menos de 200 px de alto (el widget discreto), se muestra una barra de una línea con `barText`.
 - **Aviso emergente (toast):** el `notify` existente, abajo y centrado, que se cierra solo a los 7 s.
 
 ## 7. Movimiento

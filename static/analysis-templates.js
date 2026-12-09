@@ -20,7 +20,7 @@
   // The session detail sets the select before formats load; keep it once they arrive.
   document.addEventListener('session-detail-loaded', e => { if (listing && listing.templates[e.detail.template]) $('analysisTemplate').value = e.detail.template; });
 
-  function prompt() {
+  function promptPreview() {
     const sections = $('templateSections').value.trim() || '…';
     return `${listing.system}\nEstructura requerida: ${sections}\n${listing.stages.final.replace(/^Estructura requerida: \{formato\}\n?/,'')}`;
   }
@@ -32,16 +32,16 @@
     $('templateHint').textContent = item.base ? (item.modified ? 'Formato base editado. "Restaurar" vuelve al texto original.' : 'Formato base. Puedes ajustar su texto o guardarlo como formato nuevo.') : 'Formato propio.';
     $('templateDelete').textContent = item.base ? 'Restaurar original' : 'Eliminar';
     $('templateDelete').disabled = item.base && !item.modified;
-    $('templatePrompt').textContent = prompt();
+    $('templatePrompt').textContent = promptPreview();
   }
   window.openTemplate = (sections = null) => {
     if (!listing) return;
     $('templateDialog').showModal(); show($('analysisTemplate').value);
-    if (sections !== null) { $('templateName').disabled = false; $('templateName').value = ''; $('templateSections').value = sections; $('templatePrompt').textContent = prompt(); $('templateName').focus(); }
+    if (sections !== null) { $('templateName').disabled = false; $('templateName').value = ''; $('templateSections').value = sections; $('templatePrompt').textContent = promptPreview(); $('templateName').focus(); }
   };
   $('editTemplate').onclick = () => window.openTemplate();
   $('templatePick').onchange = () => show($('templatePick').value);
-  $('templateSections').oninput = () => { $('templatePrompt').textContent = prompt(); };
+  $('templateSections').oninput = () => { $('templatePrompt').textContent = promptPreview(); };
   async function done(id, message) { await load({analysisTemplate:id, templatePick:id}); show(id); notify(message); }
   $('templateForm').onsubmit = async e => {
     e.preventDefault(); const id = $('templatePick').value;
@@ -49,14 +49,14 @@
     catch (err) { $('templateError').textContent = err.message; }
   };
   $('templateSaveNew').onclick = async () => {
-    const name = $('templateName').disabled || !$('templateName').value.trim() ? window.prompt('Nombre del formato nuevo') : $('templateName').value;
+    const name = $('templateName').disabled || !$('templateName').value.trim() ? await ui.prompt({title:'Nombre del formato nuevo', confirmLabel:'Guardar'}) : $('templateName').value;
     if (!name) return;
     try { const data = await api('/analysis-templates','POST',{name, sections:$('templateSections').value}); await done(data.id,'Formato creado y seleccionado.'); }
     catch (err) { $('templateError').textContent = err.message; }
   };
   $('templateDelete').onclick = async () => {
     const id = $('templatePick').value, item = listing.templates[id];
-    if (!item.base && !confirm(`¿Eliminar el formato "${item.name}"?`)) return;
+    if (!item.base && !await ui.confirm({title:`¿Eliminar el formato «${item.name}»?`, confirmLabel:'Eliminar', danger:true})) return;
     try { await api(`/analysis-templates/${id}`,'DELETE'); const next = listing.templates[id]?.base ? id : 'meeting'; await done(next, item.base ? 'Formato restaurado.' : 'Formato eliminado.'); }
     catch (err) { $('templateError').textContent = err.message; }
   };

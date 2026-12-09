@@ -131,7 +131,7 @@
     finally{if(draft)$('saveMapping').disabled=false;}
   };
   async function deleteRule(rule){
-    if(!confirm(`¿Eliminar el mapping «${rule.source}»? Se creará un respaldo.`))return;
+    if(!await ui.confirm({title:`¿Eliminar el mapping «${rule.source}»?`,message:'Se creará un respaldo',confirmLabel:'Eliminar',danger:true}))return;
     const file=mappingData.files.find(f=>f.id===rule.file_id);
     try{const result=await request(`/dictionary/mappings/${file.id}/rules/${rule.id}`,'DELETE',{revision:file.revision});await loadMappings();$('mappingStatus').textContent='Mapping eliminado. Respaldo: '+result.backup;}
     catch(e){$('mappingStatus').textContent=e.message;}

@@ -23,7 +23,7 @@
     const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'danger'; remove.textContent = 'Borrar';
     remove.setAttribute('aria-label', `Borrar dictado de ${friendlyDate(item.created_at)}`);
     remove.onclick = async () => {
-      if (!confirm('¿Borrar este dictado? Irá a la papelera')) return;
+      if (!await ui.confirm({title:'¿Borrar este dictado?', message:'Irá a la papelera', confirmLabel:'Borrar', danger:true})) return;
       try { await api(`/dictations/${encodeURIComponent(item.id)}`, 'DELETE'); notify('Dictado enviado a la papelera'); await load(true); } catch (e) { error(e); }
     };
     const actions = [];
@@ -33,7 +33,7 @@
     }
     let player = null;
     if (item.audio) {
-      const play = document.createElement('button'); play.type = 'button'; play.textContent = '▶';
+      const play = document.createElement('button'); play.type = 'button'; play.className = 'icon-button'; play.innerHTML = Icons.svg('play');
       play.setAttribute('aria-label', `Escuchar dictado de ${friendlyDate(item.created_at)}`);
       play.onclick = () => {
         if (!player) {
