@@ -11,7 +11,7 @@ _Última actualización: 2026-12-09_
 | CHG-003 | M | Audio de sesiones en Opus | done | Cerrado | 6/6 |
 | CHG-004 | L | Dictado con atajo global | in-progress | En verificación | 7/8 |
 | CHG-005 | M | Audio de dictados en Opus con retención | to-do | Borrador | 0/6 |
-| CHG-006 | M | Actividad del micrófono y texto parcial en el aviso de dictado | in-progress | En desarrollo | 0/5 |
+| CHG-006 | M | Actividad del micrófono y texto parcial en el aviso de dictado | in-progress | En verificación | 4/5 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

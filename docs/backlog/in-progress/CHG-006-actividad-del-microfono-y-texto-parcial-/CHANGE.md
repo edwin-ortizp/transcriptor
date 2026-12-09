@@ -1,5 +1,5 @@
 # CHG-006 · Actividad del micrófono y texto parcial en el aviso de dictado
-**Estado:** En desarrollo
+**Estado:** En verificación
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
@@ -144,3 +144,4 @@ El texto final no cambia: se sigue transcribiendo completo al terminar.
 - 2026-12-09 — Decisión: los parciales siguen la regla de las reuniones. Con Whisper en CPU no hay parciales, porque saturarían el procesador; el medidor y el nombre del micrófono sí aparecen siempre.
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
+- 2026-12-09 — Implementación terminada → En verificación
