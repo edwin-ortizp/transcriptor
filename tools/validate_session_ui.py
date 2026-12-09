@@ -188,6 +188,71 @@ def confirm_app_dialog(page,label):
     expect(dialog).to_have_count(0)
 
 
+def validate_routes_browser(manager,widget,evidence):
+    # CHG-010: sidebar sections, hash routes, grouped list with keyboard, menus and the compact sidebar.
+    sid='b'*32
+    expect(manager.locator('#navMeetings')).to_have_attribute('aria-current','page')
+    expect(manager.locator('#sessionList .list-group-label').first).to_be_visible()
+    manager.locator(f'[data-session-id="{sid}"]').click()
+    assert manager.evaluate('location.hash')==f'#/reuniones/{sid}'
+    expect(manager.locator('#sessionMeta')).to_contain_text('·')
+    manager.locator('[data-tab=markers]').click()
+    assert manager.evaluate('location.hash')==f'#/reuniones/{sid}/marcadores'
+    manager.locator('[data-tab=transcript]').click()
+    # The list is one tab stop: arrows move the focus, Enter opens.
+    manager.locator(f'[data-session-id="{sid}"]').focus()
+    manager.keyboard.press('End'); manager.keyboard.press('Enter')
+    last=manager.locator('#sessionList [role=option]').last
+    expect(last).to_have_attribute('aria-selected','true')
+    manager.keyboard.press('Home'); manager.keyboard.press('Enter')
+    expect(manager.locator('#sessionList [role=option]').first).to_have_attribute('aria-selected','true')
+    assert manager.evaluate("[...document.querySelectorAll('#sessionList [role=option]')].filter(o=>o.tabIndex===0).length")==1
+    manager.locator(f'[data-session-id="{sid}"]').click()
+    manager.screenshot(path=str(evidence/'shell-meetings.png'))
+    # Address routes open sections; closing the dialog returns to the meeting.
+    manager.evaluate("location.hash='#/dictados'")
+    expect(manager.locator('#dictationsDialog')).to_be_visible()
+    expect(manager.locator('#showDictations')).to_have_attribute('aria-current','page')
+    manager.keyboard.press('Escape')
+    expect(manager.locator('#dictationsDialog')).not_to_be_visible()
+    expect(manager.locator('#navMeetings')).to_have_attribute('aria-current','page')
+    assert manager.evaluate('location.hash')==f'#/reuniones/{sid}'
+    manager.evaluate("location.hash='#/diccionario/terminos'")
+    expect(manager.locator('#dictionaryPersonal')).to_be_visible()
+    manager.get_by_label('Cerrar diccionario').click()
+    manager.locator('#configure').click()
+    expect(manager.locator('#settingsDialog')).to_be_visible()
+    assert manager.evaluate('location.hash')=='#/ajustes'
+    manager.get_by_label('Cerrar configuración').click()
+    manager.evaluate("location.hash='#/reuniones/'+'f'.repeat(32)")
+    expect(manager.locator('#notice')).to_have_text('Esa reunión ya no existe')
+    manager.evaluate("location.hash='#/desconocida'")
+    expect(manager.locator('#navMeetings')).to_have_attribute('aria-current','page')
+    assert manager.evaluate('location.hash').startswith('#/reuniones')
+    # Menus: ⋯ opens below the button; Esc closes and returns the focus.
+    manager.locator('#sessionMenuButton').click()
+    expect(manager.locator('#renameSession')).to_be_focused()
+    manager.screenshot(path=str(evidence/'shell-session-menu.png'))
+    manager.keyboard.press('Escape')
+    expect(manager.locator('#sessionMenu')).to_be_hidden()
+    expect(manager.locator('#sessionMenuButton')).to_be_focused()
+    manager.locator('#search').fill('zzz sin coincidencias')
+    expect(manager.locator('#sessionList')).to_contain_text('No hay reuniones que coincidan')
+    manager.locator('#search').fill('')
+    manager.set_viewport_size({'width':760,'height':500})
+    assert manager.evaluate("document.querySelector('.sidebar').getBoundingClientRect().width")<=56
+    assert manager.evaluate('document.body.scrollWidth <= innerWidth')
+    manager.screenshot(path=str(evidence/'shell-760.png'))
+    manager.set_viewport_size({'width':1100,'height':760})
+    # Discreet mode disables the content sections.
+    widget.locator('#discretion').click()
+    expect(manager.locator('#showDictations')).to_be_disabled()
+    expect(manager.locator('#sessionList')).to_be_hidden()
+    manager.screenshot(path=str(evidence/'shell-private.png'))
+    widget.locator('#discretion').click()
+    expect(manager.locator('#showDictations')).to_be_enabled()
+
+
 def validate_dictionary_browser(manager,widget,evidence):
     manager.locator('#showDictionary').click()
     manager.locator('#termSearch').fill('Colombia')
@@ -301,7 +366,7 @@ def validate_review_browser(manager,widget,evidence):
 def validate_session_edits_browser(manager,widget,evidence):
     sid='b'*32
     manager.locator('[data-tab=transcript]').click()
-    manager.locator('#renameSession').click()
+    manager.locator('#sessionMenuButton').click(); manager.locator('#renameSession').click()
     expect(manager.locator('#renameDialog')).to_be_visible()
     manager.locator('#savedTitle').fill('á'*121)
     expect(manager.locator('#saveRename')).to_be_disabled()
@@ -334,7 +399,7 @@ def validate_session_edits_browser(manager,widget,evidence):
     expect(manager.locator('#textEditDialog')).not_to_be_visible()
     expect(manager.locator('#transcript')).to_contain_text('qzthird')
     expect(manager.locator('#sessionTitle')).to_have_text('Reunión revisada ágil')
-    manager.locator('#renameSession').click()
+    manager.locator('#sessionMenuButton').click(); manager.locator('#renameSession').click()
     expect(manager.locator('#renameDialog')).to_be_visible()
     widget.locator('#discretion').click()
     expect(manager.locator('#renameDialog')).not_to_be_visible()
@@ -364,6 +429,7 @@ def validate_browser(url, evidence, provider_url):
         expect(manager.locator('.session-row').first).to_be_visible()
         # The named target must reuse the existing manager tab.
         count=len(context.pages); widget.locator('#sessions').click(); manager.wait_for_timeout(150); assert len(context.pages)==count
+        validate_routes_browser(manager,widget,evidence)
         validate_dictionary_browser(manager,widget,evidence)
         validate_review_browser(manager,widget,evidence)
         validate_session_edits_browser(manager,widget,evidence)
@@ -398,6 +464,20 @@ def validate_browser(url, evidence, provider_url):
         sid=app.session.session_id
         expect(widget.locator('#log .line').first).to_be_visible(timeout=10000)
         widget.locator('#mark').focus(); widget.keyboard.press('Enter')
+        # The section header shows the live meeting and controls it from the main window.
+        expect(manager.locator('#capture')).to_be_visible()
+        expect(manager.locator('#captureState')).to_have_text('Grabando')
+        expect(manager.locator('#captureTitle')).to_have_text('Reunión sintética nueva')
+        expect(manager.locator('#prepare')).to_be_hidden()
+        manager.locator('#capturePause').click()
+        expect(widget.locator('#tlabel')).to_have_text('Reanudar')
+        expect(manager.locator('#capturePause')).to_have_text('Reanudar')
+        manager.locator('#capturePause').click()
+        expect(widget.locator('#tlabel')).to_have_text('Pausar')
+        manager.locator('#captureStop').click()
+        manager.locator('.ui-dialog').get_by_role('button',name='Cancelar',exact=True).click()
+        assert app.session.state=='recording'
+        manager.screenshot(path=str(evidence/'shell-capture.png'))
         # Consult an older session while the widget keeps recording.
         old='b'*32
         manager.locator(f'[data-session-id="{old}"]').click()

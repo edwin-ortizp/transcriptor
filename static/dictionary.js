@@ -24,7 +24,6 @@
       }
     }catch(e){$('mappingStatus').textContent=e.message;}
   };
-  $('showDictionary').onclick=()=>window.openDictionary();
   document.querySelectorAll('[data-dictionary-view]').forEach(button=>button.onclick=()=>{
     const view=button.dataset.dictionaryView;
     $('dictionarySystem').hidden=view!=='system';$('dictionaryMappings').hidden=view!=='mappings';$('dictionaryPersonal').hidden=view!=='personal';$('dictionaryInsights').hidden=view!=='insights';

@@ -10,14 +10,18 @@ _Última actualización: 2026-12-09_
 | **Bandeja** | Acceso rápido: mostrar el widget, abrir una sección, dictar, salir | Ajustes |
 
 ## 2. Navegación de la ventana principal
-- La **barra lateral** tiene secciones fijas: Reuniones, Dictados, Diccionario y Ajustes. En el pie van el modo discreto, «Mostrar widget» y la versión.
+- La **barra lateral** tiene secciones fijas: Reuniones, Dictados, Diccionario y Ajustes. En el pie van el modo discreto y «Mostrar widget» (la versión no va en la barra: CHG-010).
 - **Rutas por hash**, que se pueden enlazar desde el widget, la bandeja y otras secciones:
-  - `#/reuniones`, `#/reuniones/<id>`, `#/reuniones/<id>/analisis`
+  - `#/reuniones`, `#/reuniones/<id>`, `#/reuniones/<id>/<pestaña>` (`transcripcion`, `marcadores`, `analisis`, `insights`, `palabras`)
   - `#/dictados`, `#/dictados/<id>`
   - `#/diccionario/sistema`, `#/diccionario/mappings`, `#/diccionario/terminos`, `#/diccionario/reglas`
   - `#/ajustes`, `#/ajustes/<grupo>`
 - Al volver a una sección se recupera la última selección.
-- El **estado de captura** (punto, tiempo, Pausar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso.
+- Una ruta desconocida lleva a Reuniones. Si la reunión de la ruta ya no existe, se avisa «Esa reunión ya no existe» y se abre la primera.
+- Seleccionar una reunión o una pestaña reescribe la ruta sin crear una entrada de historial; los clics en la barra lateral sí la crean.
+- Hasta CHG-011, CHG-012 y CHG-013, Dictados, Diccionario y Ajustes se abren como diálogos sobre Reuniones: la barra lateral los marca y al cerrarlos vuelve a la reunión.
+- En modo discreto, Dictados, Diccionario y Ajustes quedan deshabilitados; la lista y el detalle se ocultan.
+- El **estado de captura** (punto, tiempo, título, Pausar/Reanudar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso. Terminar pide confirmación: «¿Terminar la reunión? / Se guardará y dejará de grabar». El título lleva a esa reunión.
 
 ## Anatomía
 Toda pantalla de la ventana principal tiene la misma estructura (definida en CHG-010):
@@ -31,14 +35,21 @@ Toda pantalla de la ventana principal tiene la misma estructura (definida en CHG
 └───────────────────┴─────────────────────────────────────────────┴────────────────────────────────────┘
 ```
 
-- Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la lista mide 240 px.
-- Una sección sin lista (Ajustes) usa todo el ancho después de la barra lateral, con una columna de contenido de 640 px como máximo.
+**Plantillas de página** (cada CHG con UI nombra una en §3.1):
+- **Lista y detalle:** barra lateral, cabecera de sección, lista y detalle. Para Reuniones, Dictados y Diccionario.
+- **Página de ajustes:** barra lateral, cabecera de sección y una sola columna de contenido de 640 px como máximo. Para Ajustes.
+- **Diálogo:** las decisiones y confirmaciones de §4, sobre cualquier plantilla.
+- **Widget:** la ventana flotante de captura, con cabecera, contenido en vivo y pie de controles. Tiene su propia estructura.
+
+Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la lista mide 240 px.
 - La cabecera de sección lleva como mucho un botón primario. Mientras se graba, no lleva ninguno: Pausar y Terminar son secundarios.
 
 ## 3. Patrón lista→detalle
 - Reuniones y Dictados usan este patrón: búsqueda arriba de la lista, filas agrupadas por día (Hoy, Ayer, fecha) y detalle a la derecha.
 - Sin selección, el detalle muestra un estado vacío: «Elige un dictado / Su texto y sus datos aparecen aquí».
-- Por debajo de 850 px, la lista y el detalle se apilan, con un botón para volver.
+- Fila de 52 px: título y hora; debajo, duración y estado del análisis (o «Grabando»/«En pausa» con el punto rojo). La reunión en curso va primero.
+- Estados vacíos de la lista: «Aún no hay reuniones / Prepara una sesión o inicia una desde el widget» y «No hay reuniones que coincidan / Prueba con otra búsqueda».
+- Por debajo de 850 px la lista mide 240 px; por debajo de 620 px la lista y el detalle se apilan.
 
 ## 4. Cuándo usar un diálogo
 Un diálogo solo se usa para:
@@ -61,7 +72,7 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 - **Modo discreto:** oculta el texto de reuniones y dictados en todas las ventanas y bloquea copiar y reproducir. La navegación sigue funcionando.
 
 ## 7. Teclado y accesibilidad
-- Todo se puede usar con teclado. Tab recorre la barra lateral, la lista y el detalle, en ese orden. ↑/↓ mueven la selección en las listas. Esc cierra los menús y diálogos.
+- Todo se puede usar con teclado. Tab recorre la barra lateral, la lista y el detalle, en ese orden. Cada lista es una sola parada de Tab: ↑/↓, Inicio y Fin mueven el foco dentro de ella y Enter abre el elemento. Esc cierra los menús y diálogos.
 - El foco siempre es visible (anillo de 2 px en `--accent`).
 - Los mensajes de estado usan `aria-live="polite"`.
 - Los objetivos táctiles miden al menos 28×28 px.

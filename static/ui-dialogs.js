@@ -108,10 +108,10 @@
     return () => { document.removeEventListener('keydown', onKey, true); strip.remove(); };
   }
 
-  window.ui = {
+  window.ui = Object.assign(window.ui || {}, {
     confirm: (options) => open(options || {}, 'confirm'),
     prompt: (options) => open(options || {}, 'prompt'),
     // Cancels the open dialog, e.g. when content must be hidden.
     cancel: () => { if (active) active.finish(active.cancelValue); },
-  };
+  });
 })();

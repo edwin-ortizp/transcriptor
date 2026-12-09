@@ -2184,11 +2184,22 @@ def continue_analysis(job_id: str, req: ContinueAnalysisReq):
         raise HTTPException(400, str(exc))
 
 
+class ShowManagerReq(BaseModel):
+    route: str | None = Field(None, max_length=122)
+
+
+MANAGER_ROUTE = re.compile(r'^#/[a-z0-9/_-]{0,120}$')
+
+
 @app.post('/show-manager')
-def show_manager():
+def show_manager(req: ShowManagerReq | None = None):
+    # Opens the main window, optionally on a section (docs/UX-DESIGN.md §2). Only plain hash routes pass.
+    route = req.route if req else None
+    if route is not None and not MANAGER_ROUTE.fullmatch(route):
+        raise HTTPException(422, 'Ruta no válida')
     if desktop:
-        desktop.show_manager()
-    return {'native':desktop is not None, 'url':'/manager'}
+        desktop.show_manager(route)
+    return {'native':desktop is not None, 'url':'/manager' + (route or '')}
 
 
 @app.post('/show-widget')

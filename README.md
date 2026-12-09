@@ -83,7 +83,7 @@ Además de grabar reuniones, puedes dictar en cualquier aplicación sin abrir el
 
 - **Esc** cancela mientras grabas (solo entonces; el resto del tiempo Esc funciona normal en las demás apps).
 - **Ctrl+Alt+V** vuelve a pegar el último dictado.
-- **Sesiones → Dictados** guarda el historial: buscar (sin importar mayúsculas ni tildes), copiar, borrar (va a la Papelera con su audio), escuchar (▶) y **Volver a transcribir** con el modelo actual (no pega nada; solo actualiza el texto). Cada dictado es un `.json` en `<carpeta de guardado>/dictados/` con su audio al lado.
+- **Ventana principal → Dictados** guarda el historial: buscar (sin importar mayúsculas ni tildes), copiar, borrar (va a la Papelera con su audio), escuchar (▶) y **Volver a transcribir** con el modelo actual (no pega nada; solo actualiza el texto). Cada dictado es un `.json` en `<carpeta de guardado>/dictados/` con su audio al lado.
 - **Audio de los dictados:** se escribe en WAV antes de transcribir, así que si el motor falla el dictado queda como «Sin transcribir» con su audio y puedes reintentar. Al terminar se convierte a Opus mono de 16 kbps (≈ 120 KB por minuto, cifra calculada) con la misma verificación de las sesiones: el WAV solo se borra si el Opus es válido; si no, se conserva y se reintenta al abrir la app.
 - **Conservar el audio** (Dictados → Ajustes, 30 días por defecto): pasado ese tiempo se borra el audio y el texto se queda. Se aplica al abrir la app y cada hora. Con 0 no se guarda audio de los dictados que salen bien.
 - **Dictados → Ajustes de dictado:** atajo (haz clic en el campo y pulsa la combinación), «Pegar en el cursor» o «Solo copiar», sonidos, idioma y activar/desactivar.
@@ -136,7 +136,7 @@ Genera `.json` y `.csv` sin sobrescribir archivos existentes. Incluye referencia
 
 ## Diccionarios globales y mappings personales
 
-En **Sesiones → Diccionario** hay tres vistas independientes:
+En **Ventana principal → Diccionario** hay tres vistas independientes:
 
 - **Términos del sistema:** vocabulario general de español e inglés, más el glosario de términos propios. Permite buscar y paginar entradas, consultar su origen, versión y número de términos. Es de solo lectura: los cambios se realizan en el repo. Los datos Hunspell y sus licencias están en `dictionaries/`, con commit y checksums en `sources.json`; no se descargan durante el uso. Se muestran entradas de referencia, sin expandir afijos ni afirmar que todas las formas derivadas o variantes regionales estén incluidas. El glosario propio comienza vacío y su formato está documentado en `dictionaries/README.md`.
 - **Mis términos:** vocabulario personal de palabras o términos aceptados. Se guarda en `%LOCALAPPDATA%\Transcriptor\terms.tsv`, fuera del repo, con un término por línea en UTF-8. Permite buscar, agregar y eliminar entradas, con revisión del archivo, respaldos y guardado seguro. No genera reemplazos ni formas derivadas; mantiene acentos y agrupa diferencias de mayúsculas.
@@ -231,8 +231,13 @@ Durante el procesamiento se muestra «Pausando…» o «Terminando…» y se blo
 
 La aplicación tiene dos ventanas independientes:
 
-- **Widget:** texto en vivo, fuentes, pausa/reanudación, terminar, marcar momento (⚑), discreción (◉) y acceso a **Sesiones** (▤). Mantiene sus ajustes locales de captura. Abrir o analizar otra conversación no modifica la grabación activa.
-- **Sesiones:** ventana amplia de 1100 × 760 con listado, búsqueda por título, actualización y apertura de archivos externos. El detalle ofrece pestañas **Transcripción**, **Marcadores**, **Análisis** y **Palabras sospechosas**. En navegador se abre `/manager` en una pestaña con nombre para reutilizarla.
+- **Widget:** texto en vivo, fuentes, pausa/reanudación, terminar, marcar momento, modo discreto y acceso a la ventana principal (abre **Reuniones**). Mantiene sus ajustes locales de captura. Abrir o analizar otra conversación no modifica la grabación activa.
+- **Ventana principal** (1100 × 760): una barra lateral con **Reuniones**, **Dictados**, **Diccionario** y **Ajustes**, y en su pie **Modo discreto** y **Mostrar widget**. Por debajo de 850 px de ancho la barra muestra solo iconos.
+  - **Reuniones** lista las sesiones agrupadas por día (Hoy, Ayer, fecha), con búsqueda por título, ↻ para actualizar y ⋯ → **Abrir archivo…**. La lista se recorre con ↑/↓, Inicio y Fin; Enter abre.
+  - El detalle muestra fecha, hora, duración y estado, el título y el menú ⋯ con **Renombrar…** y **Eliminar…**, y las pestañas **Transcripción**, **Marcadores**, **Análisis**, **Insights** y **Palabras sospechosas**.
+  - Mientras se graba, la cabecera muestra el estado, el tiempo y el título de la reunión, con **Pausar/Reanudar** y **Terminar** (pide confirmación). Si no se graba, ofrece **Preparar sesión**.
+  - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados`, `#/diccionario/mappings`, `#/ajustes`… Por ahora Dictados, Diccionario y Ajustes se abren como diálogos.
+  - En navegador se abre `/manager` en una pestaña con nombre para reutilizarla.
 
 El listado consulta la carpeta configurada y las sesiones abiertas explícitamente. Mantiene compatibilidad con transcripciones TXT anteriores y Markdown sin manifiesto, sin audio ni contexto; interpreta sus marcas temporales cuando existen. Los manifiestos incompatibles y archivos ausentes generan avisos. No se migran ni reescriben conversaciones al listarlas o abrirlas.
 
@@ -249,7 +254,7 @@ Cada sesión nueva conserva una transcripción `.md` y una carpeta del mismo nom
 
 Al terminar la sesión, cada parte se convierte en segundo plano a `audio-0001.ogg` (Opus a 24 kbps, unos 11 MB por hora según pruebas con audio sintético). El WAV se borra, sin pasar por la Papelera, solo después de comprobar el archivo comprimido; si algo falla, se conserva y la app avisa. A 24 kbps puede oírse muy bajo una voz en el canal de la otra si aíslas un canal. Mientras se comprime no se puede eliminar la sesión, y cambiar el título no renombra sus archivos.
 
-Para las sesiones que ya tienes, usa **Configuración → Comprimir audio de sesiones antiguas**: muestra el espacio estimado, pide confirmación y omite lo ya convertido. Ese botón también termina una conversión interrumpida.
+Para las sesiones que ya tienes, usa **Ajustes → Comprimir audio de sesiones antiguas**: muestra el espacio estimado, pide confirmación y omite lo ya convertido. Ese botón también termina una conversión interrumpida.
 
 ### Revisar texto, audio y marcadores
 
@@ -299,11 +304,11 @@ Limitación pendiente de otro cambio: la revisión de palabras de los Markdown s
 
 ## Diagnóstico del equipo
 
-En **Configuración → Diagnóstico del equipo**, pulsa **Comprobar** para ver si en ese computador cargan las dependencias y los diccionarios, si se puede escribir en la carpeta de sesiones y si Windows permite guardar claves. Muestra la función afectada y qué hacer. Para probar, crea y borra un archivo y una credencial temporales; no envía nada ni muestra claves o contenido de sesiones.
+En **Ajustes → Diagnóstico del equipo**, pulsa **Comprobar** para ver si en ese computador cargan las dependencias y los diccionarios, si se puede escribir en la carpeta de sesiones y si Windows permite guardar claves. Muestra la función afectada y qué hacer. Para probar, crea y borra un archivo y una credencial temporales; no envía nada ni muestra claves o contenido de sesiones.
 
 ## Análisis mediante una API compatible
 
-En el gestor, abre **Configuración** y guarda la URL base (por ejemplo, `https://api.openai.com/v1`), identificador del modelo y clave. La clave se asocia a la URL y se almacena explícitamente mediante Windows Credential Manager; nunca se devuelve a la interfaz ni se escribe en JSON o registros. Dejar el campo vacío conserva la clave guardada para ese destino. El almacenamiento seguro requiere Windows; no se usa una alternativa en texto plano.
+En la ventana principal, abre **Ajustes** y guarda la URL base (por ejemplo, `https://api.openai.com/v1`), identificador del modelo y clave. La clave se asocia a la URL y se almacena explícitamente mediante Windows Credential Manager; nunca se devuelve a la interfaz ni se escribe en JSON o registros. Dejar el campo vacío conserva la clave guardada para ese destino. El almacenamiento seguro requiere Windows; no se usa una alternativa en texto plano.
 
 **Probar conexión guardada** envía una solicitud mínima y sintética, sin conversaciones, al endpoint `/chat/completions`. Esa prueba puede consumir cuota del proveedor. No verifica capacidades adicionales. Si tu modelo exige `max_completion_tokens`, selecciónalo en las opciones avanzadas; el contrato general utiliza `max_tokens`. Un rechazo de parámetros o una respuesta no compatible se muestra como error, sin reintentos automáticos.
 
@@ -335,13 +340,13 @@ Las APIs nuevas son `GET /analysis-jobs/{id}/stages` y `POST /analysis-jobs/{id}
 
 ## Bandeja y cierre
 
-En Windows la bandeja ofrece **Mostrar widget**, **Abrir sesiones**, **Dictar (Ctrl+D)**, estado del trabajo y **Salir**. Cada ventana tiene una sola instancia. Cerrar el gestor lo oculta. Cerrar el widget termina la captura y procesa todo lo pendiente, pero deja la aplicación funcionando para completar el análisis. Las notificaciones no incluyen contenido de la conversación.
+En Windows la bandeja ofrece **Mostrar widget**, **Abrir reuniones**, **Abrir dictados**, **Dictar (Ctrl+D)**, estado del trabajo y **Salir**. Cada ventana tiene una sola instancia. Cerrar el gestor lo oculta. Cerrar el widget termina la captura y procesa todo lo pendiente, pero deja la aplicación funcionando para completar el análisis. Las notificaciones no incluyen contenido de la conversación.
 
 **Salir** detiene la captura, guarda la transcripción pendiente y cierra el proceso. Conserva pendientes para la próxima ejecución y marca como interrumpida una solicitud sin resultado guardado. En navegador no hay bandeja: el backend trabaja mientras su proceso permanezca abierto.
 
 ## Discreción al compartir pantalla
 
-El botón **◉** del widget y **Ocultar contenido** del gestor comparten estado: ocultan texto, título, contexto, marcadores, resultados, rutas y paneles en ambas ventanas. La captura, el guardado y el análisis continúan; la reproducción se pausa y se bloquea la copia desde la interfaz. El estado se conserva al reconectar, recargar o crear una sesión dentro de la misma ejecución.
+El botón de modo discreto del widget y **Modo discreto** de la ventana principal comparten estado: ocultan texto, título, contexto, marcadores, resultados, rutas y paneles en ambas ventanas. La captura, el guardado y el análisis continúan; la reproducción se pausa y se bloquea la copia desde la interfaz. El estado se conserva al reconectar, recargar o crear una sesión dentro de la misma ejecución.
 
 La activación es manual. No detecta pantallas compartidas ni excluye las ventanas de capturas.
 

@@ -65,6 +65,30 @@ class DesktopEventsTest(unittest.TestCase):
         desktop.indicator.hide.assert_called_once()
         self.stop.assert_not_called()
 
+    def test_show_manager_route(self):
+        self.desktop.show_manager('#/dictados')
+        self.desktop.manager.evaluate_js.assert_called_once_with('location.hash = "#/dictados"')
+        self.desktop.manager.show.assert_called_once()
+        self.desktop.manager.evaluate_js.reset_mock()
+        self.desktop.show_manager()  # without a route the window keeps where it was
+        self.desktop.manager.evaluate_js.assert_not_called()
+        with patch('webview.create_window', side_effect=fake_window) as create:
+            Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe)
+        self.assertEqual(create.call_args_list[1].args[0], 'Transcriptor')
+
+    def test_tray_routes(self):
+        items = []
+        pystray = SimpleNamespace(MenuItem=lambda label, action, **kw: items.append((label, action)),
+                                  Menu=lambda *a: a, Icon=Mock())
+        with patch.dict('sys.modules', {'pystray': pystray}), patch('threading.Thread'):
+            self.desktop.start_tray()
+        labels = [label for label, _ in items if isinstance(label, str)]
+        self.assertEqual(labels, ['Mostrar widget', 'Abrir reuniones', 'Abrir dictados', 'Salir'])
+        dict(items)['Abrir dictados'](None, None)
+        self.desktop.manager.evaluate_js.assert_called_with('location.hash = "#/dictados"')
+        dict(items)['Abrir reuniones'](None, None)
+        self.desktop.manager.evaluate_js.assert_called_with('location.hash = "#/reuniones"')
+
     def test_manager_close_does_not_stop_capture(self):
         with patch('webview.event.logger.exception') as errors:
             self.assertTrue(self.desktop.manager.events.closing.set())

@@ -20,6 +20,10 @@
     record: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>',
     waveform: '<path d="M3.5 12h1.5M7.5 8.5v7M11 5v14M14.5 8v8M18 10.5v3M20.5 12h0"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    meetings: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.2a4.5 4.5 0 0 1 5 4.8"/>',
+    dictation: '<rect x="8" y="3" width="5.5" height="10" rx="2.75"/><path d="M5 10.5a5.75 5.75 0 0 0 11.5 0M10.75 16.25V20.5"/><path d="M18.5 7.5a4 4 0 0 1 0 5M20.5 5.5a7 7 0 0 1 0 9"/>',
+    dictionary: '<path d="M3.5 18l4-11 4 11M5 14h5"/><path d="M20 18v-4.2a2.6 2.6 0 0 0-4.7-1.5M20 15.5c-.4-.3-1.3-.6-2.4-.6-1.7 0-2.6.8-2.6 1.6 0 .9.8 1.6 2.1 1.6 1.4 0 2.9-.9 2.9-2.6"/>',
+    widget: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17M7 6.8h.01M9.5 6.8h.01"/><rect x="11.5" y="12" width="6" height="4.5" rx="1"/>',
     more: '<g fill="currentColor" stroke="none"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></g>',
   };
 

@@ -28,10 +28,10 @@ $('sessions').onclick = async () => {
   // Open synchronously to preserve the browser's user gesture and reuse the named tab.
   if (!isWindow) {
     const target = window.open('', 'transcriptor-sessions');
-    if (target) { try { if (target.location.href === 'about:blank') target.location.href = '/manager'; target.focus(); } catch (_) { window.open('/manager', 'transcriptor-sessions'); } }
+    if (target) { try { if (target.location.href === 'about:blank') target.location.href = '/manager#/reuniones'; else target.location.hash = '#/reuniones'; target.focus(); } catch (_) { window.open('/manager#/reuniones', 'transcriptor-sessions'); } }
     return;
   }
-  await post('/show-manager');
+  await post('/show-manager', {route:'#/reuniones'});
 };
 let backupOn = false;
 function showBackup(m) {

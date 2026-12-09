@@ -105,7 +105,6 @@
     player.pause(); if (!dialog.open) dialog.showModal();
     try { await Promise.all([loadSettings(), load(true)]); } catch (e) { $('dictationStatus').textContent = e.message; }
   };
-  $('showDictations').onclick = () => window.openDictations();
   $('dictationSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { query = $('dictationSearch').value.trim(); load(true).catch(error); }, 250); };
   $('dictationMore').onclick = () => { page += 1; load().catch(error); };
 

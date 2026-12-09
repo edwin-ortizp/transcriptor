@@ -5,7 +5,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 import app
@@ -612,6 +612,20 @@ class SessionsTest(unittest.TestCase):
         self.assertIn('Segunda',self.engine.hotwords)
         self.client.post('/stop');self.wait('finished')
         self.assertIn('Segunda',self.session.path.read_text(encoding='utf-8'))
+
+    def test_show_manager_route_validation(self):
+        fake = SimpleNamespace(show_manager=Mock())
+        with patch.object(app, 'desktop', fake):
+            self.assertEqual(self.client.post('/show-manager').json(), {'native':True, 'url':'/manager'})
+            fake.show_manager.assert_called_with(None)
+            r = self.client.post('/show-manager', json={'route':'#/diccionario/mappings'})
+            self.assertEqual(r.json()['url'], '/manager#/diccionario/mappings')
+            fake.show_manager.assert_called_with('#/diccionario/mappings')
+            fake.show_manager.reset_mock()
+            for route in ('#/reuniones";alert(1)//', 'javascript:alert(1)', '#/Dictados', '#/' + 'a' * 121, '/manager'):
+                with self.subTest(route=route):
+                    self.assertEqual(self.client.post('/show-manager', json={'route':route}).status_code, 422)
+            fake.show_manager.assert_not_called()
 
     def test_discretion_survives_new_session_and_reconnect(self):
         self.client.post('/discretion', json={'enabled':True})

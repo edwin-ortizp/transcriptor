@@ -111,10 +111,50 @@ class DesignSystemTest(unittest.TestCase):
         pairs = [('text', 'bg'), ('text', 'surface'), ('text', 'surface-raised'),
                  ('muted', 'bg'), ('muted', 'surface'), ('muted', 'surface-raised'),
                  ('faint', 'bg'), ('faint', 'surface'), ('faint', 'surface-raised'),
-                 ('text', 'accent-bg'), ('text', 'danger-bg'), ('accent', 'bg'), ('danger', 'bg')]
+                 ('text', 'accent-bg'), ('text', 'danger-bg'), ('accent', 'bg'), ('danger', 'bg'),
+                 ('text', 'surface-selected'), ('muted', 'surface-selected'), ('danger', 'surface-raised')]
         for fore, back in pairs:
             with self.subTest(pair=f'{fore} on {back}'):
                 self.assertGreaterEqual(contrast(tokens[fore], tokens[back]), 4.5)
+
+
+class ManagerShellTest(unittest.TestCase):
+    """CHG-010: sidebar sections, routes and the capture header in the main window."""
+
+    def test_manager_shell(self):
+        html = read('manager.html')
+        sidebar = html[html.index('<aside class="sidebar"'):html.index('</aside>')]
+        sections = re.findall(r'<button id="(\w+)"[^>]*data-section="([\w-]+)"', sidebar)
+        self.assertEqual(sections, [('navMeetings', 'reuniones'), ('showDictations', 'dictados'),
+                                    ('showDictionary', 'diccionario'), ('configure', 'ajustes')])
+        self.assertIn('aria-label="Secciones"', sidebar)
+        for name in ('Reuniones', 'Dictados', 'Diccionario', 'Ajustes', 'Modo discreto', 'Mostrar widget'):
+            self.assertIn(f'<span class="label">{name}</span>', sidebar)
+        # The old top button bar and its badge are gone; the section header carries the capture state.
+        self.assertNotIn('class="header-actions"', html)
+        self.assertNotIn('id="sessionBadge"', html)
+        for element in ('sectionTitle', 'capture', 'captureState', 'captureTime', 'captureTitle', 'capturePause',
+                        'captureStop', 'prepare', 'sessionMeta', 'sessionMenuButton', 'listMenuButton'):
+            self.assertIn(f'id="{element}"', html)
+        self.assertIn('id="sessionList" role="listbox"', html)
+        self.assertIn('placeholder="Buscar reuniones"', html)
+        for menu in ('listMenu', 'sessionMenu'):
+            self.assertRegex(html, rf'id="{menu}" class="ui-menu" role="menu" hidden')
+        self.assertIn('>Renombrar…</button>', html)
+        self.assertIn('>Eliminar…</button>', html)
+        self.assertIn('>Abrir archivo…</button>', html)
+        order = [html.index(f'<script src="/static/{name}"></script>') for name in
+                 ('icons.js', 'ui-dialogs.js', 'ui-menu.js', 'router.js', 'manager.js', 'dictations.js')]
+        self.assertEqual(order, sorted(order))
+        # Every route the router knows is one the API accepts.
+        router = read('router.js')
+        self.assertIn("const SECTIONS = ['reuniones', 'dictados', 'diccionario', 'ajustes'];", router)
+        manager = read('manager.js')
+        self.assertIn("title:'¿Terminar la reunión?'", manager)
+        self.assertIn("'Esa reunión ya no existe'", manager)
+        css = read('manager.css')
+        self.assertIn('grid-template-columns: 200px minmax(0, 1fr)', css)
+        self.assertIn('grid-template-columns: 56px minmax(0, 1fr)', css)
 
 
 if __name__ == '__main__':

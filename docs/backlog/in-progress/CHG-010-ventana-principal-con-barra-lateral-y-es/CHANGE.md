@@ -1,9 +1,9 @@
 # CHG-010 · Ventana principal con barra lateral y estado de captura
-**Estado:** Borrador
+**Estado:** En verificación
 **Nivel:** L
 **Modelo sugerido:** razonamiento
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
 **Relacionado:** Depende de CHG-009 · Base de CHG-011, CHG-012, CHG-013
 
 ## 0. En palabras simples
@@ -39,6 +39,7 @@ La ventana de Sesiones solo piensa en reuniones y usa una botonera de botones de
 
 ## 3. UX/UI
 ### 3.1 Experiencia (ux-designer)
+- **Plantilla:** Lista y detalle (docs/UX-DESIGN.md, Anatomía). Los tres diálogos que se conservan usan la plantilla Diálogo.
 - **Flujo y cantidad de pasos:**
   - Abrir una sección: 1 clic en la barra lateral, o un enlace directo desde la bandeja o el widget.
   - Pausar o terminar desde la ventana principal: 1 clic (Pausar) o 2 (Terminar → confirmar).
@@ -281,16 +282,28 @@ flowchart LR
   - `docs/UX-DESIGN.md`: completar la anatomía con las medidas finales, si cambian al implementar.
 
 ## 7. Tareas
-- [ ] T1 · Barra lateral en lugar de la botonera de arriba, con Modo discreto y Mostrar widget al pie — Resp: developer — Modelo: razonamiento — Archivos: static/manager.html, static/manager.css, static/manager.js, static/icons.js — Hecho cuando: las capturas a 1100×760 y 760×500 muestran la barra (solo iconos a 760) y los id de siempre funcionan
-- [ ] T2 · Enlaces directos a cada sección desde la bandeja y el widget — Resp: developer — Modelo: razonamiento — Archivos: static/router.js (nuevo), static/manager.js, static/dictations.js, static/dictionary.js, app.py, desktop.py, static/session.js — Hecho cuando: las rutas de §3.1 funcionan al cargar y al navegar, y /show-manager {route} pasa sus pruebas
-- [ ] T3 · Estado de la grabación con Pausar y Terminar en todas las secciones — Resp: developer — Modelo: razonamiento — Archivos: static/manager.html, static/manager.js, static/manager.css — Hecho cuando: el tiempo avanza mientras se graba, Pausar y Reanudar se reflejan en el widget, y Terminar pide confirmación
-- [ ] T4 · Lista de reuniones por día y con teclado — Resp: developer — Modelo: estandar — Archivos: static/manager.js, static/manager.css, static/ui-menu.js (nuevo) — Hecho cuando: hay grupos por día, ↑/↓ y Enter funcionan, y «Abrir archivo…» está en el menú ⋯
-- [ ] T5 · Detalle con metadatos, título grande y menú ⋯ — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.css, static/manager.js — Hecho cuando: Renombrar… y Eliminar… funcionan desde el menú y los metadatos siguen §3.3
-- [ ] T6 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_desktop.py, test_sessions.py, test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
+- [x] T1 · Barra lateral en lugar de la botonera de arriba, con Modo discreto y Mostrar widget al pie — Resp: developer — Modelo: razonamiento — Archivos: static/manager.html, static/manager.css, static/manager.js, static/icons.js — Hecho cuando: las capturas a 1100×760 y 760×500 muestran la barra (solo iconos a 760) y los id de siempre funcionan
+- [x] T2 · Enlaces directos a cada sección desde la bandeja y el widget — Resp: developer — Modelo: razonamiento — Archivos: static/router.js (nuevo), static/manager.js, static/dictations.js, static/dictionary.js, app.py, desktop.py, static/session.js — Hecho cuando: las rutas de §3.1 funcionan al cargar y al navegar, y /show-manager {route} pasa sus pruebas
+- [x] T3 · Estado de la grabación con Pausar y Terminar en todas las secciones — Resp: developer — Modelo: razonamiento — Archivos: static/manager.html, static/manager.js, static/manager.css — Hecho cuando: el tiempo avanza mientras se graba, Pausar y Reanudar se reflejan en el widget, y Terminar pide confirmación
+- [x] T4 · Lista de reuniones por día y con teclado — Resp: developer — Modelo: estandar — Archivos: static/manager.js, static/manager.css, static/ui-menu.js (nuevo) — Hecho cuando: hay grupos por día, ↑/↓ y Enter funcionan, y «Abrir archivo…» está en el menú ⋯
+- [x] T5 · Detalle con metadatos, título grande y menú ⋯ — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.css, static/manager.js — Hecho cuando: Renombrar… y Eliminar… funcionan desde el menú y los metadatos siguen §3.3
+- [x] T6 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_desktop.py, test_sessions.py, test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
 - [ ] T7 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2, incluida la bandeja
-- [ ] T8 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
+- [x] T8 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+- **Armazón** (`manager.html`, `manager.css`): `body` es una rejilla `200px | 1fr` (56 px por debajo de 850 px, con las etiquetas ocultas solo a la vista). La barra lateral `nav.sections` tiene `#navMeetings`, `#showDictations`, `#showDictionary` y `#configure`, que conservan sus id; en el pie, `#privacy` («Modo discreto», `aria-pressed`) y `#showWidget`. La cabecera de sección (52 px) tiene `#sectionTitle`, `#capture` y `#prepare`. `.workspace` es una rejilla `300px | 1fr` (240 px por debajo de 850 px; apilada por debajo de 620 px), y `#privacyCover` la tapa solo a ella. La botonera vieja, `#sessionBadge` y sus reglas se quitaron; `nav` pasó a `.tab-nav`.
+- **Rutas** (`router.js`, nuevo): `route.parse/format/go/current`. `hashchange` emite `route-changed`; `go(…, {replace:true})` solo reescribe la dirección. `manager.js`: `applyRoute` abre la sección; las reuniones y pestañas reescriben la ruta con `syncRoute`. `openDictations` y `openDictionary` se envuelven en `DOMContentLoaded` para que también las llamadas desde review.js o «Crear mapping» marquen la sección. Al cerrar un diálogo de sección se vuelve a `#/reuniones/<id>`.
+- **Discreción al arrancar**: la ventana empieza oculta hasta el primer estado del servidor. Una ruta de sección pedida antes espera a ese estado (`pendingSection`) en lugar de rebotar a Reuniones.
+- **Backend**: `POST /show-manager` acepta `{route}` opcional, validado con `^#/[a-z0-9/_-]{0,120}$` (si no, 422). `Desktop.show_manager(route)` hace `evaluate_js("location.hash = " + json.dumps(route))`. La bandeja ofrece «Abrir reuniones» y «Abrir dictados». La ventana se titula «Transcriptor». El widget abre `#/reuniones`.
+- **Cabecera de captura**: `renderCapture` toma `duration` del estado y avanza con `performance.now()` mientras se graba. Pausar/Reanudar llama a `/pause` o `/resume`. Terminar confirma con `ui.confirm` y llama a `/stop`. El título lleva a la reunión en curso y se oculta en modo discreto.
+- **Lista**: grupos por día con `role=group`; filas `role=option` de 52 px con hora absoluta, duración `m:ss`/`h:mm:ss` y estado. Sus estados vacíos siguen §3.2. **Desviación**: en lugar de `aria-activedescendant` se usa *roving tabindex*: la lista es una parada de Tab, ↑/↓/Inicio/Fin mueven el foco y Enter abre. Así el foco sigue siendo un botón real y nativo.
+- **Menús** (`ui-menu.js`, nuevo): ⋯ de la lista («Abrir archivo…») y del detalle («Renombrar…», «Eliminar…»), con ↑/↓/Inicio/Fin/Esc; el foco vuelve al botón.
+- **Contraste**: «Grabando» en la fila no usa `--rec` (4,37:1 sobre `--surface`); va en `--text` con el punto rojo delante. La hora de la fila seleccionada pasa a `--muted`, porque `--faint` sobre `--surface-selected` da 3,8:1. `test_contrast` suma los pares sobre `--surface-selected`.
+- **Detalle más angosto** (600 px a 1100): el reproductor va debajo del título, el título se corta con «…» y las pestañas se desplazan en horizontal en lugar de partirse.
+- **Pruebas**: `test_desktop.test_show_manager_route`, `test_desktop.test_tray_routes`, `test_sessions.test_show_manager_route_validation` y `test_ui_static.ManagerShellTest.test_manager_shell`. En el validador, `validate_routes_browser` (rutas, teclado, menús, 760×500, modo discreto) y los controles de captura de la cabecera; Renombrar ahora abre primero el menú ⋯.
+- **Resultados en este contenedor (Linux, Chromium)**: suite completa 314 OK (1 omitida); `node --check static/*.js` y `git diff --check` limpios; `--editors-only` OK. El validador completo llega a `validate_routes_browser`, Diccionario, Revisión y Ediciones, y se detiene como antes de este cambio en `#log .line`, porque la captura sintética no produce texto aquí. Con esa espera quitada (copia temporal), también pasan los controles de captura de la cabecera; luego se detiene en el análisis «sin texto», por la misma causa. Capturas: shell-meetings, shell-capture, shell-session-menu, shell-760 y shell-private.
+- Falta T7 (QA en Windows/WebView2, incluida la bandeja).
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-09 — Creado en to-do/ (Borrador, nivel L)
@@ -301,3 +314,6 @@ flowchart LR
 - 2026-12-09 — Decisión: Terminar se confirma desde la ventana principal (no desde el widget), porque allí un clic por error corta la reunión.
 - 2026-12-09 — Decisión: en la lista, hora absoluta dentro de cada día en lugar de «Hace 2 h», porque los grupos por día ya dan la referencia.
 - 2026-12-09 — Decisión: se conservan los id de los botones de la cabecera vieja, para no tocar dictionary.js, session-edits.js, session-delete.js ni el validador.
+- 2026-12-09 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-09 — Movido a in-progress/ (En desarrollo)
+- 2026-12-09 — Implementación terminada → En verificación

@@ -42,33 +42,74 @@ function notify(message) { $('notice').textContent = message; $('notice').hidden
 function error(e) { notify(e.message); }
 function stamp(value) { const n = Math.max(0, Math.floor(value || 0)); return [Math.floor(n/3600), Math.floor(n/60)%60,n%60].map(x => String(x).padStart(2,'0')).join(':'); }
 function dateText(value) { if (!value) return ''; const date = new Date(value); return isNaN(date) ? '' : date.toLocaleString('es-CO', {dateStyle:'medium',timeStyle:'short'}); }
+// Durations follow docs/UX-WRITING.md: 0:42, 12:40, 1:12:05.
+function clock(value) { const n = Math.max(0, Math.floor(value || 0)), h = Math.floor(n/3600), m = Math.floor(n/60)%60, s = String(n%60).padStart(2,'0'); return h ? `${h}:${String(m).padStart(2,'0')}:${s}` : `${m}:${s}`; }
+function dayKey(date) { return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`; }
+function dayLabel(value) {
+  const date = new Date(value); if (!value || isNaN(date)) return 'Sin fecha';
+  const today = new Date(), yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
+  if (dayKey(date) === dayKey(today)) return 'Hoy';
+  if (dayKey(date) === dayKey(yesterday)) return 'Ayer';
+  return date.toLocaleDateString('es-CO', {weekday:'short', day:'numeric', month:'short', ...(date.getFullYear() !== today.getFullYear() ? {year:'numeric'} : {})}).replace(/[.,]/g, '');
+}
+function hourText(value) { const date = new Date(value); return !value || isNaN(date) ? '' : date.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit', hourCycle:'h23'}); }
+const isLive = row => row.state && row.state !== 'finished';
 const playbackBlocked = () => privateView || (outputEnabled && !['ready','finished'].includes(captureState));
 
+function listEmpty(title, text) {
+  const box = document.createElement('div'); box.className = 'list-empty';
+  const strong = document.createElement('strong'); strong.textContent = title; box.append(strong, text); return box;
+}
 function renderList() {
-  $('sessionList').replaceChildren();
+  const list = $('sessionList'), hadFocus = list.contains(document.activeElement);
+  list.replaceChildren();
   const query = $('search').value.toLocaleLowerCase();
   const visible = rows.filter(r => (r.title || '').toLocaleLowerCase().includes(query));
-  if (!visible.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No hay sesiones para mostrar.'; $('sessionList').append(p); }
+  visible.sort((a, b) => isLive(b) - isLive(a));  // stable: the live meeting goes first, the rest keep the server order
+  if (!rows.length) list.append(listEmpty('Aún no hay reuniones', 'Prepara una sesión o inicia una desde el widget'));
+  else if (!visible.length) list.append(listEmpty('No hay reuniones que coincidan', 'Prueba con otra búsqueda'));
+  let group = null, label = null;
   visible.forEach(row => {
-    const button = document.createElement('button'); button.className = 'session-row' + (row.session_id === selected ? ' selected' : '');
+    const day = dayLabel(row.date);
+    if (day !== label) {
+      label = day; group = document.createElement('div'); group.className = 'list-group'; group.setAttribute('role', 'group');
+      const heading = document.createElement('div'); heading.className = 'list-group-label'; heading.textContent = day; heading.id = 'day-' + list.children.length;
+      group.setAttribute('aria-labelledby', heading.id); group.append(heading); list.append(group);
+    }
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'session-row'; button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', String(row.session_id === selected)); button.tabIndex = -1;
     button.dataset.sessionId = row.session_id;
-    const title = document.createElement('strong'); title.textContent = row.title;
-    const meta = document.createElement('small'); meta.textContent = `${dateText(row.date)} · ${stamp(row.duration)}`;
-    const status = document.createElement('small'); status.className = 'status-dot';
-    status.textContent = row.state && row.state !== 'finished' ? captureNames[row.state] : `${row.legacy ? 'TXT antiguo · ' : ''}${stateNames[row.analysis_state] || 'Sin análisis'}`;
-    button.append(title,meta,status); button.onclick = () => loadDetail(row.session_id, true).catch(error); $('sessionList').append(button);
+    const line = document.createElement('span'); line.className = 'row-line';
+    const title = document.createElement('span'); title.className = 'row-title'; title.textContent = row.title;
+    const time = document.createElement('span'); time.className = 'row-time tabular'; time.textContent = hourText(row.date); line.append(title, time);
+    const meta = document.createElement('span'); meta.className = 'row-meta tabular' + (isLive(row) ? ' live' : '');
+    meta.textContent = isLive(row) ? captureNames[row.state] : `${clock(row.duration)} · ${row.legacy ? 'TXT antiguo · ' : ''}${stateNames[row.analysis_state] || 'Sin análisis'}`;
+    button.append(line, meta); button.onclick = () => selectSession(row.session_id); group.append(button);
   });
+  const options = [...list.querySelectorAll('[role=option]')];
+  const current = options.find(o => o.dataset.sessionId === selected) || options[0];
+  if (current) { current.tabIndex = 0; if (hadFocus) current.focus(); }
 }
-async function refreshList() {
+// The list is one tab stop; arrows, Inicio and Fin move inside it and Enter opens (docs/UX-DESIGN.md §7).
+$('sessionList').addEventListener('keydown', event => {
+  const options = [...$('sessionList').querySelectorAll('[role=option]')], index = options.indexOf(document.activeElement);
+  const target = {ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: options.length - 1}[event.key];
+  if (target === undefined || !options.length) return;
+  event.preventDefault();
+  const next = options[Math.max(0, Math.min(options.length - 1, target))];
+  options.forEach(o => o.tabIndex = o === next ? 0 : -1); next.focus(); next.scrollIntoView({block:'nearest'});
+});
+function selectSession(sid) { loadDetail(sid, true).catch(error); }
+async function refreshList({autoSelect = true} = {}) {
   const data = await api('/sessions'); rows = data.sessions; renderList();
   $('listWarnings').textContent = data.warnings.join('\n');
-  if (!selected && rows.length) await loadDetail(rows[0].session_id, true);
+  if (autoSelect && !selected && rows.length) await loadDetail(rows[0].session_id, true);
 }
 function forgetSession(sid) {
   rows = rows.filter(r => r.session_id !== sid);
   if (selected === sid) {
     selected = null; detail = null; clearPlayer();
-    $('sessionDetail').hidden = true; $('empty').hidden = false;
+    $('sessionDetail').hidden = true; $('empty').hidden = false; syncRoute();
   }
   renderList();
   refreshList().catch(error);
@@ -78,14 +119,14 @@ async function loadDetail(sid, changing = false) {
     selected = sid; detail = null; updateDocumentEditors(); clearPlayer(); renderList(); window.resetSuspects?.();
     analysisJob = null; clearInterval(analysisWaitTimer);
     $('analyze').disabled = true; $('continueAnalysis').hidden = true;
+    syncRoute();
   }
   const data = await api('/sessions/' + encodeURIComponent(sid));
   if (selected !== sid) return;
   detail = data; $('empty').hidden = true; $('sessionDetail').hidden = false;
   updateDocumentEditors();
   $('sessionTitle').textContent = data.title;
-  $('sessionMeta').textContent = `${dateText(data.date)} · ${stamp(data.duration)}${data.legacy ? ' · TXT antiguo, sin audio ni contexto' : ''}`;
-  $('sessionBadge').textContent = captureNames[data.state] || 'Guardada';
+  $('sessionMeta').textContent = [dayLabel(data.date), hourText(data.date), clock(data.duration), captureNames[data.state] || 'Guardada', data.legacy ? 'TXT antiguo, sin audio ni contexto' : ''].filter(Boolean).join(' · ');
   $('sessionWarning').textContent = data.failure_text || data.archive_error || ''; $('sessionWarning').hidden = !$('sessionWarning').textContent;
   $('sessionContext').textContent = data.context || ''; $('sessionContextBox').hidden = !data.context;
   if (changing) $('analysisTemplate').value = data.template || 'meeting';
@@ -143,8 +184,9 @@ function renderInsights(items) {
     $('insightList').append(row);
   });
 }
+const tabSlugs = {transcript:'transcripcion', markers:'marcadores', analysis:'analisis', insights:'insights', suspects:'palabras'};
 function showTab(name) {
-  documentTab = name; updateDocumentEditors();
+  documentTab = name; updateDocumentEditors(); syncRoute();
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.hidden = p.id !== 'tab-' + name);
 }
@@ -302,7 +344,8 @@ function setPrivate(enabled) {
   if (enabled && !privateView) window.ui?.cancel();
   privateView = enabled; document.dispatchEvent(new Event('privacy-changed')); document.body.classList.toggle('private', enabled); $('privacyCover').hidden = !enabled;
   updateDocumentEditors();
-  $('privacy').textContent = enabled ? 'Mostrar contenido' : 'Ocultar contenido'; $('privacy').setAttribute('aria-pressed', String(enabled));
+  $('privacy').setAttribute('aria-pressed', String(enabled)); $('privacy').title = enabled ? 'Modo discreto activo: el contenido está oculto' : 'Ocultar el contenido';
+  ['showDictations','showDictionary','configure'].forEach(id => $(id).disabled = enabled);
   if (enabled) { player.pause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getSelection()?.removeAllRanges(); document.activeElement?.blur(); }
 }
 $('privacy').onclick = () => { setPrivate(!privateView); api('/discretion','POST',{enabled:privateView}).catch(error); };
@@ -355,10 +398,11 @@ $('preparationDialog').addEventListener('close', () => api('/probe/stop','POST')
 document.querySelectorAll('.close-dialog').forEach(button => button.onclick = () => button.closest('dialog').close());
 
 const configFields = {baseUrl:'base_url',apiModel:'model',outputParam:'output_token_field',chunkChars:'chunk_chars',outputTokens:'max_output_tokens',contextTokens:'context_window_tokens',partialTokens:'partial_output_tokens',consolidationTokens:'consolidation_output_tokens',finalTokens:'final_output_tokens',requestsMinute:'requests_per_minute',tokensMinute:'tokens_per_minute',tokenizerEncoding:'tokenizer_encoding',maxCalls:'max_calls',timeout:'timeout_seconds',inputPrice:'input_price',outputPrice:'output_price'};
-$('configure').onclick = async () => {
-  try { const config = await api('/analysis-settings'); Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = ''; $('settingsDialog').showModal(); }
+async function openSettings() {
+  if (privateView) return;
+  try { const config = await api('/analysis-settings'); Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = ''; if (!$('settingsDialog').open) $('settingsDialog').showModal(); }
   catch (e) { error(e); }
-};
+}
 $('baseUrl').oninput = () => { $('keyState').textContent = 'La clave se asocia a la URL exacta que guardes.'; };
 $('settingsForm').onsubmit = async event => {
   event.preventDefault(); const config = {automatic:$('automatic').checked,clear_key:$('clearKey').checked};
@@ -429,7 +473,8 @@ function message(data) {
     if (data.revision !== undefined) captureRevision = data.revision;
     captureState = data.state; captureId = data.session_id;
     if ('discreet' in data) setPrivate(data.discreet);
-    $('captureState').textContent = captureNames[captureState] || 'Listo';
+    if ('discreet' in data && !privacyKnown) { privacyKnown = true; if (pendingSection) { pendingSection = false; applyRoute().catch(error); } }
+    renderCapture(data);
     $('prepare').disabled = !['ready','finished'].includes(captureState); validateContext(); updatePlayback();
     if (!['ready','finished'].includes(captureState) && $('preparationDialog').open) $('preparationDialog').close();
     scheduleRefresh(); return;
@@ -448,4 +493,86 @@ function connect() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) player.pause(); });
 window.addEventListener('beforeunload', () => { if ($('preparationDialog').open) navigator.sendBeacon('/probe/stop', new Blob(['{}'],{type:'application/json'})); });
 Promise.all([api('/info'),api('/sources')]).then(([info,sources]) => { native = info.window; outputEnabled = sources.Otros.enabled; }).catch(error);
-refreshList().catch(error); connect();
+
+// ── Capture header: the meeting in progress stays visible and controllable from every section.
+let captureBase = 0, captureSince = 0, captureTimer = null, captureBusy = false;
+const CAPTURING = ['starting','recording','pausing','paused','finishing'];
+function tickCapture() { $('captureTime').textContent = clock(captureBase + (captureState === 'recording' ? (performance.now() - captureSince) / 1000 : 0)); }
+function renderCapture(data) {
+  const live = CAPTURING.includes(captureState);
+  $('capture').hidden = !live; $('prepare').hidden = live; $('capture').dataset.state = captureState;
+  $('captureState').textContent = captureNames[captureState] || 'Listo';
+  if (typeof data.duration === 'number') { captureBase = data.duration; captureSince = performance.now(); }
+  if ('title' in data) $('captureTitle').textContent = data.title || '';
+  clearInterval(captureTimer); captureTimer = null;
+  if (live) { tickCapture(); if (captureState === 'recording') captureTimer = setInterval(tickCapture, 1000); }
+  const paused = captureState === 'paused';
+  $('capturePause').textContent = paused ? 'Reanudar' : 'Pausar';
+  $('capturePause').disabled = captureBusy || !['recording','paused'].includes(captureState);
+  $('captureStop').disabled = captureBusy || !['recording','paused'].includes(captureState);
+}
+async function captureAction(url) {
+  captureBusy = true; renderCapture({});
+  try { await api(url, 'POST'); } catch (e) { error(e); } finally { captureBusy = false; renderCapture({}); }
+}
+$('capturePause').onclick = () => captureAction(captureState === 'paused' ? '/resume' : '/pause');
+$('captureStop').onclick = async () => {
+  if (await ui.confirm({title:'¿Terminar la reunión?', message:'Se guardará y dejará de grabar', confirmLabel:'Terminar'})) captureAction('/stop');
+};
+$('captureTitle').onclick = () => { if (!privateView && captureId) route.go(route.format('reuniones', captureId)); };
+
+// ── Sections and routes (docs/UX-DESIGN.md §2). Dictados, Diccionario and Ajustes still open as dialogs (CHG-011..013).
+let section = 'reuniones';
+const sectionDialogs = {dictados:'dictationsDialog', diccionario:'dictionaryDialog', ajustes:'settingsDialog'};
+const dictionaryViews = {sistema:'system', mappings:'mappings', terminos:'personal', reglas:'insights'};
+const dictionarySlugs = Object.fromEntries(Object.entries(dictionaryViews).map(([slug, view]) => [view, slug]));
+function meetingsPath() { return route.format('reuniones', selected, selected && documentTab !== 'transcript' ? tabSlugs[documentTab] : null); }
+function syncRoute() { if (section === 'reuniones') route.go(meetingsPath(), {replace:true}); }
+function markSection(name) {
+  section = name; $('sectionTitle').textContent = 'Reuniones';
+  document.querySelectorAll('.sections [data-section]').forEach(b => b.dataset.section === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+}
+// Opening a section dialog from anywhere (sidebar, address, review cards) marks it; closing it returns to Reuniones.
+// The window starts hidden-by-default until the server says whether discreet mode is on; a section asked for
+// before that waits for the first status (pendingSection) instead of bouncing back to Reuniones.
+let privacyKnown = false, pendingSection = false;
+function openSection(name, path, open) {
+  if (!privacyKnown) { pendingSection = true; return; }
+  if (privateView) { route.go(meetingsPath(), {replace:true}); return; }
+  markSection(name); route.go(path, {replace:true}); return open();
+}
+Object.entries(sectionDialogs).forEach(([name, id]) => $(id).addEventListener('close', () => {
+  if (section !== name || Object.values(sectionDialogs).some(other => $(other).open)) return;
+  markSection('reuniones'); route.go(meetingsPath(), {replace:true});
+}));
+async function applyRoute(target = route.current()) {
+  if (!target.known) { route.go(meetingsPath(), {replace:true}); target = route.current(); }
+  if (target.section === 'dictados') return window.openDictations();
+  if (target.section === 'diccionario') return window.openDictionary({view:dictionaryViews[target.view] || 'system'});
+  if (target.section === 'ajustes') return openSection('ajustes', route.format('ajustes'), openSettings);
+  Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
+  markSection('reuniones');
+  if (target.id && target.id !== selected) {
+    if (rows.some(r => r.session_id === target.id)) await loadDetail(target.id, true);
+    else { notify('Esa reunión ya no existe'); if (rows.length && !selected) await loadDetail(rows[0].session_id, true); }
+  } else if (!selected && rows.length) await loadDetail(rows[0].session_id, true);
+  const tab = Object.keys(tabSlugs).find(name => tabSlugs[name] === target.view);
+  if (selected) showTab(tab || documentTab);
+  syncRoute();
+}
+document.addEventListener('route-changed', event => applyRoute(event.detail).catch(error));
+$('navMeetings').onclick = () => { Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close()); markSection('reuniones'); route.go(meetingsPath()); };
+$('configure').onclick = () => route.go(route.format('ajustes'));
+ui.menu($('listMenuButton'), $('listMenu'));
+ui.menu($('sessionMenuButton'), $('sessionMenu'));
+// The section scripts (dictations.js, dictionary.js…) load after this file; wrap their openers once they exist.
+document.addEventListener('DOMContentLoaded', () => {
+  const openDictations = window.openDictations, openDictionary = window.openDictionary;
+  window.openDictations = () => openSection('dictados', route.format('dictados'), openDictations);
+  window.openDictionary = (options = {}) => openSection('diccionario', route.format('diccionario', dictionarySlugs[options.view]), () => openDictionary(options));
+  document.querySelectorAll('[data-dictionary-view]').forEach(button => button.addEventListener('click', () => {
+    if (section === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[button.dataset.dictionaryView]), {replace:true});
+  }));
+  ['showDictations','showDictionary'].forEach(id => $(id).onclick = () => route.go(route.format($(id).dataset.section)));
+  refreshList({autoSelect:false}).then(() => applyRoute()).catch(error); connect();
+});

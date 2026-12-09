@@ -1,4 +1,5 @@
 """Two native windows, one tray icon and explicit application shutdown."""
+import json
 import threading
 
 INDICATOR = (380, 78)
@@ -29,7 +30,7 @@ class Desktop:
         self.widget = webview.create_window('Transcriptor', url, width=360, height=540,
                                            min_size=(300,360), resizable=True, frameless=True,
                                            easy_drag=False, background_color='#1c1f24', js_api=WidgetBridge(self))
-        self.manager = webview.create_window('Transcriptor · Sesiones', url + '/manager', width=1100,
+        self.manager = webview.create_window('Transcriptor', url + '/manager', width=1100,
                                             height=760, min_size=(760,500), hidden=True,
                                             background_color='#171b22', text_select=True)
         # Event handlers must return a hashable value (bool/None), never the
@@ -83,9 +84,18 @@ class Desktop:
         self.widget.show()
         self.widget.restore()
 
-    def show_manager(self, *_):
+    def show_manager(self, route=None):
+        # route is a hash already validated by the API (#/reuniones, #/dictados…); json.dumps keeps it a JS string.
+        if isinstance(route, str) and route.startswith('#/'):
+            self.manager.evaluate_js('location.hash = ' + json.dumps(route))
         self.manager.show()
         self.manager.restore()
+
+    def open_meetings(self, *_):
+        self.show_manager('#/reuniones')
+
+    def open_dictations(self, *_):
+        self.show_manager('#/dictados')
 
     def close_widget(self):
         if self.exiting:
@@ -110,7 +120,8 @@ class Desktop:
         draw.ellipse((17,17,47,47), fill='#2bb3ff')
         self.tray = pystray.Icon('transcriptor', image, 'Transcriptor · Listo', pystray.Menu(
             pystray.MenuItem('Mostrar widget', self.show_widget, default=True),
-            pystray.MenuItem('Abrir sesiones', self.show_manager),
+            pystray.MenuItem('Abrir reuniones', self.open_meetings),
+            pystray.MenuItem('Abrir dictados', self.open_dictations),
             pystray.MenuItem(lambda item: f'Dictar ({self.dictation_label()})', self.dictate,
                              visible=self.toggle_dictation is not None),
             pystray.MenuItem('Salir', self.exit)))
