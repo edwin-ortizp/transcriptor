@@ -249,6 +249,14 @@ class ReliabilityTest(unittest.TestCase):
         session.worker = SimpleNamespace(is_alive=lambda: True)
         self.assertFalse(session.unload_if_idle(1000))
 
+    def test_active_dictation_prevents_unload(self):
+        session = self.session
+        session.state, session.running, session.active = 'finished', False, False
+        session.last_model_use = 0
+        session.worker = None
+        with patch.object(app.dictation, 'state', 'transcribing'):
+            self.assertFalse(session.unload_if_idle(1000))
+
     def test_concurrent_reload_wins_over_idle_release(self):
         session = self.session
         session.state, session.running, session.active = 'ready', False, False

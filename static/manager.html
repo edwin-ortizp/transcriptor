@@ -7,7 +7,7 @@
 </head>
 <body class="private">
 <header><div class="brand"><span class="brand-icon">◉</span><strong>Transcriptor</strong><span class="muted">/ Sesiones</span></div>
-  <div class="header-actions"><span id="captureState" class="badge">Listo</span><button id="showWidget">Widget</button><button id="showDictionary">Diccionario</button><button id="privacy" aria-pressed="false">Ocultar contenido</button><button id="configure">Configuración</button></div>
+  <div class="header-actions"><span id="captureState" class="badge">Listo</span><button id="showWidget">Widget</button><button id="showDictations">Dictados</button><button id="showDictionary">Diccionario</button><button id="privacy" aria-pressed="false">Ocultar contenido</button><button id="configure">Configuración</button></div>
 </header>
 <div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
 <main>
@@ -166,6 +166,27 @@
   <div id="templateError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button type="button" id="templateDelete" class="danger">Eliminar</button><span></span><button type="button" id="templateSaveNew">Guardar como formato nuevo</button><button id="templateSave" class="primary">Guardar cambios</button></div>
 </form></dialog>
+<dialog id="dictationsDialog">
+ <div class="dialog-heading"><div><div class="eyebrow">Lo que dictaste con el atajo</div><h2>Dictados</h2></div><button class="close-dialog" aria-label="Cerrar dictados">×</button></div>
+ <div class="dialog-body">
+  <input id="dictationSearch" type="search" placeholder="Buscar en dictados…" aria-label="Buscar en dictados">
+  <div id="dictationStatus" class="hint" role="status" aria-live="polite"></div>
+  <div id="dictationList" aria-label="Dictados guardados"></div>
+  <div class="dictionary-pagination"><button type="button" id="dictationMore" hidden>Cargar más</button></div>
+  <details id="dictationSettings"><summary>Ajustes de dictado</summary><form id="dictationSettingsForm">
+   <label for="dictationHotkey">Atajo para dictar</label><input id="dictationHotkey" readonly placeholder="Pulsa la combinación" aria-describedby="dictationHotkeyHint">
+   <p id="dictationHotkeyHint" class="hint">Haz clic en el campo y pulsa la combinación, por ejemplo Ctrl+D. Mientras el Transcriptor esté abierto, ese atajo deja de llegar a las demás aplicaciones. Ctrl+Alt+V vuelve a pegar el último dictado y Esc cancela mientras grabas.</p>
+   <fieldset class="dictation-radios"><legend>Al terminar</legend>
+    <label class="check"><input type="radio" name="dictationPaste" value="cursor"> Pegar en el cursor (también queda copiado)</label>
+    <label class="check"><input type="radio" name="dictationPaste" value="clipboard"> Solo copiar; pego yo con Ctrl+V</label></fieldset>
+   <label class="check"><input id="dictationSounds" type="checkbox"> Sonido al empezar y al terminar</label>
+   <label for="dictationLanguage">Idioma</label><select id="dictationLanguage"><option value="">Igual que las sesiones</option><option value="es">Español</option><option value="en">Inglés</option></select>
+   <label class="check"><input id="dictationEnabled" type="checkbox"> Dictado activado</label>
+   <div id="dictationSettingsError" class="error" role="status"></div>
+   <div class="button-row"><button class="primary" id="saveDictationSettings">Guardar ajustes</button></div>
+  </form></details>
+ </div>
+</dialog>
 <dialog id="deleteDialog"><form id="deleteForm">
  <div class="dialog-heading"><h2>Eliminar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar eliminación">×</button></div>
  <div class="dialog-body"><p>¿Eliminar <strong id="deleteTitle"></strong>?</p><p id="deleteMeta" class="hint"></p>
@@ -191,4 +212,5 @@
 <script src="/static/insight-rules.js"></script>
 <script src="/static/review.js"></script>
 <script src="/static/analysis-templates.js"></script>
+<script src="/static/dictations.js"></script>
 </body></html>

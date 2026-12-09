@@ -9,8 +9,8 @@ _Última actualización: 2026-12-09_
 | CHG-001 | S | Transcripciones Markdown y apertura en Obsidian e Insiders | done | Cerrado | 4/4 |
 | CHG-002 | M | Diagnóstico y claves en equipos corporativos | done | Cerrado | 4/4 |
 | CHG-003 | M | Audio de sesiones en Opus | done | Cerrado | 6/6 |
-| CHG-004 | L | Dictado con atajo global | to-do | Borrador | 0/0 |
-| CHG-005 | M | Audio de dictados en Opus con retención | to-do | Borrador | 0/0 |
+| CHG-004 | L | Dictado con atajo global | in-progress | En desarrollo | 0/8 |
+| CHG-005 | M | Audio de dictados en Opus con retención | to-do | Borrador | 0/6 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dictado</title>
+<style>
+  @font-face { font-family: 'Nunito'; src: url('/static/fonts/Nunito.ttf') format('truetype'); font-weight: 200 1000; }
+  html, body { margin: 0; height: 100%; background: #1c1f24; overflow: hidden; user-select: none; cursor: default; }
+  body { font: 600 14px/1 'Nunito', 'Segoe UI', sans-serif; color: #f3f5f7; display: flex; align-items: center;
+         gap: 10px; padding: 0 16px; box-sizing: border-box; border-radius: 24px; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: #e5534b; flex: none; animation: pulse 1s ease-in-out infinite; }
+  #dot.busy { background: #2bb3ff; }
+  #dot.ok { background: #3fb950; animation: none; }
+  #dot.warn { background: #d29922; animation: none; }
+  #text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint { color: #9aa4af; font-weight: 500; font-size: 12px; white-space: nowrap; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #dot { animation: none; } }
+</style>
+</head>
+<body>
+  <span id="dot" aria-hidden="true"></span>
+  <span id="text" role="status" aria-live="polite">Dictando 0:00</span>
+  <span id="hint">Esc cancela</span>
+<script>
+const dot = document.getElementById('dot'), text = document.getElementById('text'), hint = document.getElementById('hint');
+let started = null, timer = null;
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function tick() { text.textContent = `Dictando ${clock((Date.now() - started) / 1000)}`; }
+function show(data) {
+  clearInterval(timer); timer = null;
+  dot.className = ''; hint.hidden = true;
+  if (data.state === 'recording') {
+    // The server ticks every half second; the local clock keeps the count smooth between ticks.
+    started = Date.now() - (data.seconds || 0) * 1000;
+    hint.hidden = false; tick(); timer = setInterval(tick, 250);
+    return;
+  }
+  if (data.state === 'transcribing' || data.state === 'pasting') {
+    dot.className = 'busy'; text.textContent = data.message || 'Transcribiendo…';
+    return;
+  }
+  dot.className = data.state === 'done' && data.result === 'cursor' ? 'ok' : 'warn';
+  text.textContent = data.message || 'Listo';
+}
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = event => { const data = JSON.parse(event.data); if (data.type === 'dictation') show(data); };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+connect();
+</script>
+</body>
+</html>

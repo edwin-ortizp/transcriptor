@@ -33,6 +33,10 @@ import analysis
 import insights
 import analysis_pipeline
 import trash
+import dictation as dictation_module
+import hotkey
+import paste
+from dictation_store import DictationStore
 from insight_rules import InsightRules
 from session_repository import AUDIO_TYPES, SessionRepository, file_stem
 from session_edits import SessionEdits, text_revision
@@ -121,6 +125,7 @@ async def lifespan(_app):
     shutting_down = False
     maintenance = asyncio.create_task(maintain_models())
     try:
+        await asyncio.to_thread(register_hotkeys)
         repository.list()
         try:
             get_analysis_queue().start()
@@ -129,6 +134,7 @@ async def lifespan(_app):
         yield
     finally:
         shutting_down = True
+        hotkeys.stop()
         maintenance.cancel()
         try:
             await maintenance
@@ -487,7 +493,7 @@ class Session:
 
     def unload_if_idle(self, now=None):
         with self.lock:
-            if (not settings.load()["unload_models_when_idle"] or self.running
+            if (not settings.load()["unload_models_when_idle"] or self.running or dictation.busy()
                     or self.state not in ("ready", "finished")
                     or (self.worker and self.worker.is_alive())
                     or (self.partial_worker and self.partial_worker.is_alive())
@@ -967,6 +973,65 @@ class Session:
 session = Session()
 probe = AudioProbe(broadcast)
 discreet = False
+
+
+def dictation_sound(kind):
+    if not settings.load()["dictation_sounds"] or sys.platform != "win32":
+        return
+    try:
+        import winsound
+        winsound.MessageBeep(winsound.MB_OK if kind == "start" else winsound.MB_ICONASTERISK)
+    except Exception:
+        pass  # sounds are a courtesy
+
+
+def dictation_engine():
+    return session.get_model(settings.load()["model"])
+
+
+hotkeys = hotkey.HotkeyService()
+hotkey_error = None
+
+
+def dictation_recording(active):
+    """Esc cancels only while recording, so it keeps working in other apps the rest of the time."""
+    try:
+        if active:
+            hotkeys.register("cancel", "esc", dictation.cancel, allow_bare=True)
+        else:
+            hotkeys.unregister("cancel")
+    except Exception as exc:
+        print(f"[transcriptor] Esc no disponible para cancelar el dictado: {exc}")
+
+
+dictation_store = DictationStore(output_dir)
+dictation = dictation_module.DictationController(
+    open_mic=lambda mic_id: audio.mic(mic_id)[0], get_engine=dictation_engine, gpu_lock=session.gpu,
+    corrections=current_corrections, store=dictation_store, deliver=paste.deliver, emit=broadcast,
+    settings_load=settings.load, foreground_app=paste.foreground_app, on_recording=dictation_recording,
+    sound=dictation_sound)
+
+
+def register_hotkeys():
+    """Bind the dictation shortcuts; a busy one is reported, not fatal."""
+    global hotkey_error
+    hotkey_error = None
+    config = settings.load()
+    if not config["dictation_enabled"]:
+        hotkeys.unregister("dictate")
+        hotkeys.unregister("repaste")
+        return None
+    errors = []
+    for name, spec, action in (("dictate", config["dictation_hotkey"], dictation.toggle),
+                               ("repaste", "ctrl+alt+v", dictation.repaste_last)):
+        try:
+            hotkeys.register(name, spec, action)
+        except (hotkey.HotkeyBusy, ValueError, OSError, TimeoutError) as exc:
+            errors.append(str(exc))
+    if errors:
+        hotkey_error = " ".join(errors)
+        broadcast({"type": "dictation", "state": "error", "message": hotkey_error})
+    return hotkey_error
 
 
 class StartReq(BaseModel):
@@ -2388,6 +2453,72 @@ def info():
     return {"window": window is not None, **dict_state()}
 
 
+class DictationSettingsReq(BaseModel):
+    enabled: bool | None = None
+    hotkey: str | None = Field(default=None, max_length=40)
+    paste: Literal["cursor", "clipboard"] | None = None
+    sounds: bool | None = None
+    language: Literal["", "es", "en"] | None = None
+
+
+def dictation_settings_state():
+    config = settings.load()
+    return {"enabled": config["dictation_enabled"], "hotkey": config["dictation_hotkey"],
+            "hotkey_label": hotkey.format_spec(config["dictation_hotkey"]), "paste": config["dictation_paste"],
+            "sounds": config["dictation_sounds"], "language": config["dictation_language"],
+            "available": hotkeys.available(), "hotkey_error": hotkey_error, "state": dictation.state}
+
+
+@app.get("/dictation-settings")
+def get_dictation_settings():
+    return dictation_settings_state()
+
+
+@app.post("/dictation-settings")
+def save_dictation_settings(req: DictationSettingsReq):
+    previous = settings.load()
+    changes = {}
+    if req.hotkey is not None:
+        try:
+            changes["dictation_hotkey"] = hotkey.normalize(req.hotkey)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        if changes["dictation_hotkey"] == "ctrl+alt+v":
+            raise HTTPException(422, "Ctrl+Alt+V ya se usa para volver a pegar el último dictado")
+    for field, key in (("enabled", "dictation_enabled"), ("paste", "dictation_paste"),
+                       ("sounds", "dictation_sounds"), ("language", "dictation_language")):
+        if getattr(req, field) is not None:
+            changes[key] = getattr(req, field)
+    settings.save(changes)
+    error = register_hotkeys()
+    if error and "dictation_hotkey" in changes and changes["dictation_hotkey"] != previous["dictation_hotkey"]:
+        settings.save({"dictation_hotkey": previous["dictation_hotkey"]})
+        register_hotkeys()
+        raise HTTPException(409, error)
+    return dictation_settings_state()
+
+
+@app.post("/dictation/toggle")
+def toggle_dictation():
+    return {"state": dictation.toggle()}
+
+
+@app.get("/dictations")
+def list_dictations(q: str = Query("", max_length=200), page: int = Query(0, ge=0)):
+    return dictation_store.list(q, page)
+
+
+@app.delete("/dictations/{dictation_id}")
+def delete_dictation(dictation_id: str):
+    try:
+        dictation_store.delete(dictation_id, trash.send_to_trash)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except OSError as exc:
+        raise HTTPException(500, f"No se pudo eliminar el dictado: {exc}")
+    return {"ok": True}
+
+
 @app.get("/devices")
 def devices():
     return audio.list_devices()
@@ -2604,7 +2735,10 @@ def run_window(url, port):
         if session.worker:
             session.worker.join()
     desktop = Desktop(url, lambda: session.stop(), drain,
-                      lambda: analysis_queue.stop() if analysis_queue else None, lambda: probe.stop())
+                      lambda: analysis_queue.stop() if analysis_queue else None, lambda: probe.stop(),
+                      toggle_dictation=dictation.toggle,
+                      dictation_label=lambda: hotkey.format_spec(settings.load()["dictation_hotkey"]),
+                      work_area=paste.foreground_work_area)
     window = desktop.widget
     window.events.shown += lambda: set_opacity(settings.load()["opacity"])
     desktop.start_tray()

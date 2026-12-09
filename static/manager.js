@@ -416,6 +416,7 @@ function scheduleRefresh() {
   clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { refreshList().catch(error); if (selected) loadDetail(selected).catch(error); }, 250);
 }
 function message(data) {
+  if (data.type === 'dictation') { window.onDictation?.(data); return; }
   if (data.type === 'review') { document.dispatchEvent(new CustomEvent('review-updated',{detail:data})); return; }
   if (data.type === 'personal_terms_changed') { document.dispatchEvent(new Event('personal-terms-changed')); return; }
   if (data.type === 'dictionary_changed') { document.dispatchEvent(new Event('dictionary-changed')); return; }

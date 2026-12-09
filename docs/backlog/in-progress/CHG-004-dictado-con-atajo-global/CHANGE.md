@@ -1,9 +1,9 @@
 # CHG-004 · Dictado con atajo global
-**Estado:** Borrador
+**Estado:** En desarrollo
 **Nivel:** L
 **Modelo sugerido:** razonamiento
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
 **Relacionado:** CHG-005 (se implementa después y depende de este)
 
 ## 0. En palabras simples
@@ -108,7 +108,7 @@ Sesiones → Dictados
 │ Revisar el informe de Siigo antes del viernes.           │
 └──────────────────────────────────────────────────────────┘
 
-Configuración → Dictado
+Dictados → Ajustes de dictado
   Atajo para dictar      [ Ctrl+D ] (pulsa la combinación)
   Al terminar            (•) Pegar en el cursor  ( ) Solo copiar
   Sonidos                [x] Al empezar y al terminar
@@ -140,7 +140,7 @@ Configuración → Dictado
   - Errores:
     - «No se pudo abrir el micrófono: {detalle}»
     - «No se pudo transcribir el dictado: {detalle}» (solo si falla el motor; desde CHG-005 añade «el audio quedó guardado en Dictados»)
-    - «El atajo {atajo} está en uso por otra aplicación; elige otro en Configuración → Dictado»
+    - «El atajo {atajo} está en uso por otra aplicación; elige otro en Dictados → Ajustes de dictado»
   - Bandeja: «Dictar ({atajo})».
   - Historial: «Aún no tienes dictados. Pulsa {atajo} en cualquier aplicación para empezar» y «Ningún dictado contiene “{q}”».
   - Confirmación al borrar: «¿Borrar este dictado? Irá a la papelera».
@@ -242,16 +242,27 @@ Prueba manual en Windows:
   - Una mención en «Ventana» de la tercera ventana (el indicador).
 
 ## 7. Tareas
-- [ ] T1 · Grabar y transcribir un dictado con el modelo local, de principio a fin, sin pegar todavía — Resp: developer — Modelo: razonamiento — Archivos: dictation.py, settings.py, test_dictation.py — Hecho cuando: los casos de estados, bloques, vacío y fallos de §5 pasan con dobles
-- [ ] T2 · Guardar y buscar el historial de dictados — Resp: developer — Modelo: estandar — Archivos: dictation_store.py, test_dictation.py — Hecho cuando: guardar, buscar, paginar y borrar pasan
-- [ ] T3 · Atajo global alterno, Esc y Ctrl+Alt+V — Resp: developer — Modelo: razonamiento — Archivos: hotkey.py, test_hotkey.py — Hecho cuando: el parser y el manejo de atajo ocupado pasan; en Linux se desactiva sin error
-- [ ] T4 · Pegar en el cursor con el portapapeles como respaldo — Resp: developer — Modelo: razonamiento — Archivos: paste.py, test_dictation.py — Hecho cuando: la lógica de decisión (`cursor`, `copied`, `clipboard`) pasa con dobles de Win32
-- [ ] T5 · Conectar el dictado a la app: rutas, eventos, liberación de modelos, bandeja e indicador flotante — Resp: developer — Modelo: razonamiento — Archivos: app.py, desktop.py, static/indicator.html, test_dictation.py, test_reliability.py, test_desktop.py — Hecho cuando: la suite completa pasa y `/dictation/toggle` completa un ciclo con dobles
-- [ ] T6 · Sección Dictados y ajustes en la ventana de sesiones — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.js, static/manager.css — Hecho cuando: la lista, la búsqueda, copiar, borrar y los ajustes funcionan en el navegador (`python app.py --browser`)
+- [x] T1 · Grabar y transcribir un dictado con el modelo local, de principio a fin, sin pegar todavía — Resp: developer — Modelo: razonamiento — Archivos: dictation.py, settings.py, test_dictation.py — Hecho cuando: los casos de estados, bloques, vacío y fallos de §5 pasan con dobles
+- [x] T2 · Guardar y buscar el historial de dictados — Resp: developer — Modelo: estandar — Archivos: dictation_store.py, test_dictation.py — Hecho cuando: guardar, buscar, paginar y borrar pasan
+- [x] T3 · Atajo global alterno, Esc y Ctrl+Alt+V — Resp: developer — Modelo: razonamiento — Archivos: hotkey.py, test_hotkey.py — Hecho cuando: el parser y el manejo de atajo ocupado pasan; en Linux se desactiva sin error
+- [x] T4 · Pegar en el cursor con el portapapeles como respaldo — Resp: developer — Modelo: razonamiento — Archivos: paste.py, test_dictation.py — Hecho cuando: la lógica de decisión (`cursor`, `copied`, `clipboard`) pasa con dobles de Win32
+- [x] T5 · Conectar el dictado a la app: rutas, eventos, liberación de modelos, bandeja e indicador flotante — Resp: developer — Modelo: razonamiento — Archivos: app.py, desktop.py, static/indicator.html, test_dictation.py, test_reliability.py, test_desktop.py — Hecho cuando: la suite completa pasa y `/dictation/toggle` completa un ciclo con dobles
+- [x] T6 · Sección Dictados y ajustes en la ventana de sesiones — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.js, static/manager.css — Hecho cuando: la lista, la búsqueda, copiar, borrar y los ajustes funcionan en el navegador (`python app.py --browser`)
 - [ ] T7 · Verificar en Windows con los 7 pasos de §5 y medir cuánto tarda un dictado de 30 s en CPU y en GPU — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y los tiempos quedan en §8
-- [ ] T8 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
+- [x] T8 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-09 — Inicio. Base: 224 tests en verde (1 omitido, previo). Entorno Linux con venv, PulseAudio local para importar `soundcard` y `websockets` solo para la prueba visual; nada de esto entra al repo.
+- 2026-12-09 — T1: `dictation.py` (`DictationController`, `split`). Usa el motor compartido (`Session.get_model`) dentro de `session.gpu`; fuerza `vad_filter=True` y los hotwords del diccionario solo durante cada bloque y restaura los valores de la reunión. Ajustes nuevos en `settings.py`. Tests con micrófono, motor y reloj falsos.
+- 2026-12-09 — T2: `dictation_store.py`: un `.json` por dictado en `dictados/`, búsqueda sin tildes ni mayúsculas, paginación de 50, borrado a la Papelera con validación de id.
+- 2026-12-09 — T3: `hotkey.py`: `RegisterHotKey` con `MOD_NOREPEAT` en un hilo propio; registros pedidos por `PostThreadMessageW`. Un atajo ocupado conserva el anterior. Fuera de Windows es inerte. Probado con un `user32` falso; el bucle real de mensajes no se pudo ejecutar aquí.
+- 2026-12-09 — T4: `paste.py`: portapapeles `CF_UNICODETEXT` + Ctrl+V con `SendInput`, espera a que se suelten los modificadores (máx. 1 s), detecta ventana propia y `SendInput` bloqueado (UIPI). Lógica probada con dobles; las llamadas Win32 reales no se ejecutaron (Linux).
+- 2026-12-09 — T5: integración en `app.py` (rutas, `register_hotkeys`, Esc solo mientras se graba, `unload_if_idle` respeta el dictado, sonidos con `winsound`), `desktop.py` (indicador `focus=False`, entrada «Dictar (Ctrl+D)» en la bandeja) y `static/indicator.html`. Suite 262 OK.
+- 2026-12-09 — T6: diálogo «Dictados» (`static/dictations.js`, `manager.html`, `manager.css`) con buscador, tarjetas, «Ver más», Copiar, Borrar y ajustes (captura del atajo pulsando la combinación). Probado en Chromium con `python app.py --no-browser`: lista, búsqueda, vacío de búsqueda, guardado de ajustes y captura de atajo OK. Borrar devolvió el error esperado en Linux (sin Papelera); en Windows queda para T7. Corregido el estilo de los radios.
+- 2026-12-09 — T8: README con la sección «Dictado», la bandeja y el indicador.
+- 2026-12-09 — Suite final: 268 tests OK (1 omitido, previo). `node --check` OK en `manager.js` y `dictations.js`.
+- Pendiente de comprobar en Windows (T7): que el indicador con `focus=False` no robe el foco al mostrarse; pegado real en Outlook/Teams; Esc y Ctrl+Alt+V reales; atajo ocupado; app elevada; tiempos de un dictado de 30 s en CPU y GPU.
+- Desvíos de la especificación: los ajustes viven en Dictados → Ajustes de dictado (el diálogo Configuración es el formulario del análisis); el estado «Cargando modelo…» no se muestra en el indicador (la carga ocurre en paralelo mientras grabas y el widget ya anuncia «Cargando …»); el sonido usa `MessageBeep`.
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-09 — Creado en to-do/ (Borrador, nivel L)
@@ -262,7 +273,10 @@ Prueba manual en Windows:
   - Se sigue en Python, sin migrar a Rust.
   - El audio se guarda en Opus con retención (va en CHG-005).
 - 2026-12-09 — Decisión de diseño: el destino del pegado es la ventana activa **al terminar**, no la del inicio, para permitir navegar mientras se dicta.
-- 2026-12-09 — Decisión del usuario: atajo por defecto **Ctrl+D**, el mismo que usa en otra de sus apps. Consecuencia aceptada: mientras el Transcriptor esté abierto, Ctrl+D deja de llegar a las demás apps (marcador en navegadores, borrar en Outlook, rellenar hacia abajo en Excel). Se puede cambiar en Configuración → Dictado.
+- 2026-12-09 — Decisión del usuario: atajo por defecto **Ctrl+D**, el mismo que usa en otra de sus apps. Consecuencia aceptada: mientras el Transcriptor esté abierto, Ctrl+D deja de llegar a las demás apps (marcador en navegadores, borrar en Outlook, rellenar hacia abajo en Excel). Se puede cambiar en Dictados → Ajustes de dictado.
 - 2026-12-09 — Decisión del usuario: CHG-004 se mantiene en un solo cambio de nivel L.
 - Nota: los lineamientos `docs/PRODUCT.md`, `docs/UX-WRITING.md` y los demás aún no existen. Los roles los cubre la misma sesión, como en CHG-003.
 - 2026-12-09 — Se mantiene en nivel L (aviso de `validate`): el audio ya se separó en CHG-005. Si al aprobar se prefiere dividir más, el corte natural es T1–T5 (motor, atajo y pegado) y T6 (interfaz del historial).
+- 2026-12-09 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-09 — Movido a in-progress/ (En desarrollo)
+- 2026-12-09 — Decisión de implementación: los ajustes de dictado se ubican en Dictados → Ajustes de dictado y no en Configuración, porque Configuración es el formulario del análisis con campos obligatorios.

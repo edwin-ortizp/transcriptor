@@ -67,11 +67,35 @@ Las transcripciones se guardan en `transcripciones/AAAA-MM-DD_HHMMSS-<título>.m
 [00:12:41] [Yo] mi respuesta
 ```
 
-**Ventana:** widget sin marco que se arrastra desde la cabecera o el título (doble clic en el título para renombrarlo). 📌 la deja siempre encima, ⚙ abre los ajustes, — minimiza y ✕ termina la captura y oculta el widget; la aplicación permanece en la bandeja. Desde allí puedes volver a abrirla o elegir Salir. Los círculos YO/OT se iluminan cuando cada fuente habla. Tipografía Nunito incluida en `static/fonts` (licencia OFL). Sin consola: doble clic en `transcriptor.bat`.
+**Ventana:** widget sin marco que se arrastra desde la cabecera o el título (doble clic en el título para renombrarlo). 📌 la deja siempre encima, ⚙ abre los ajustes, — minimiza y ✕ termina la captura y oculta el widget; la aplicación permanece en la bandeja. Desde allí puedes volver a abrirla, dictar o elegir Salir. Una tercera ventana, el aviso de dictado, solo aparece mientras dictas. Los círculos YO/OT se iluminan cuando cada fuente habla. Tipografía Nunito incluida en `static/fonts` (licencia OFL). Sin consola: doble clic en `transcriptor.bat`.
 
 **Fuentes en el pie, siempre a la mano y cambiables en caliente:** 🎙 enciende/apaga el micrófono (tachado = apagado) y su ▾ elige cuál; 🔊 hace lo mismo con la salida de audio capturada (Otros). Se pueden cambiar en plena grabación sin reiniciar: las horas siguen continuas y el .md anota el cambio (`[00:12:03] — micrófono: Logitech BRIO —`).
 
 **Ajustes (⚙):** modelo, idioma, transparencia (30–100 %, con opción "opaca al pasar el mouse") y diccionario. Todo se recuerda en `settings.json`. Una selección explícita nunca cambia al dispositivo predeterminado si desaparece; la opción «Predeterminado de Windows» sí resuelve el predeterminado actual.
+
+## Dictado
+
+Además de grabar reuniones, puedes dictar en cualquier aplicación sin abrir el Transcriptor (debe estar abierto, aunque sea en la bandeja):
+
+1. Pulsa **Ctrl+D**: empieza a grabar el micrófono elegido y aparece abajo un aviso pequeño, «Dictando 0:12 · Esc cancela», que no le quita el foco a la aplicación donde escribes.
+2. Habla. Puedes cambiar de ventana con Alt+Tab o el mouse: la grabación sigue.
+3. Pulsa **Ctrl+D** otra vez: se transcribe con el mismo modelo local, el diccionario y los mappings de las sesiones, y el texto se pega en la ventana que tengas activa **en ese momento**. También queda en el portapapeles.
+
+- **Esc** cancela mientras grabas (solo entonces; el resto del tiempo Esc funciona normal en las demás apps).
+- **Ctrl+Alt+V** vuelve a pegar el último dictado.
+- **Sesiones → Dictados** guarda el historial: buscar (sin importar mayúsculas ni tildes), copiar y borrar (va a la Papelera). Cada dictado es un `.json` en `<carpeta de guardado>/dictados/`.
+- **Dictados → Ajustes de dictado:** atajo (haz clic en el campo y pulsa la combinación), «Pegar en el cursor» o «Solo copiar», sonidos, idioma y activar/desactivar.
+
+Límites:
+- **Ctrl+D se reserva para el Transcriptor** mientras esté abierto: deja de llegar a otras aplicaciones (marcador en el navegador, borrar en Outlook, rellenar hacia abajo en Excel). Si te estorba, cámbialo en los ajustes. Si otra aplicación ya registró el atajo, aparece «El atajo … está en uso por otra aplicación».
+- Si la ventana activa es una aplicación abierta como administrador, o el propio Transcriptor, Windows no permite pegar: el texto queda copiado y el aviso dice «Copiado; pega con Ctrl+V».
+- El dictado reemplaza lo que hubiera en el portapapeles.
+- Un dictado dura como máximo 10 minutos; al llegar al límite se termina y transcribe solo.
+- Puedes dictar con una reunión grabando: no la interrumpe ni aparece en su transcripción (comparten el modelo, así que el dictado espera su turno).
+- El texto aparece al terminar, no mientras hablas. En CPU, Parakeet responde más rápido que Whisper.
+- Solo en Windows; los atajos y el pegado usan funciones del sistema, sin instalar nada más.
+
+`GET /dictations?q=`, `DELETE /dictations/{id}`, `GET/POST /dictation-settings` y `POST /dictation/toggle`; los eventos `{"type":"dictation"}` llegan por `/ws`.
 
 ## Recuperación y ahorro de recursos
 
@@ -308,7 +332,7 @@ Las APIs nuevas son `GET /analysis-jobs/{id}/stages` y `POST /analysis-jobs/{id}
 
 ## Bandeja y cierre
 
-En Windows la bandeja ofrece **Mostrar widget**, **Abrir sesiones**, estado del trabajo y **Salir**. Cada ventana tiene una sola instancia. Cerrar el gestor lo oculta. Cerrar el widget termina la captura y procesa todo lo pendiente, pero deja la aplicación funcionando para completar el análisis. Las notificaciones no incluyen contenido de la conversación.
+En Windows la bandeja ofrece **Mostrar widget**, **Abrir sesiones**, **Dictar (Ctrl+D)**, estado del trabajo y **Salir**. Cada ventana tiene una sola instancia. Cerrar el gestor lo oculta. Cerrar el widget termina la captura y procesa todo lo pendiente, pero deja la aplicación funcionando para completar el análisis. Las notificaciones no incluyen contenido de la conversación.
 
 **Salir** detiene la captura, guarda la transcripción pendiente y cierra el proceso. Conserva pendientes para la próxima ejecución y marca como interrumpida una solicitud sin resultado guardado. En navegador no hay bandeja: el backend trabaja mientras su proceso permanezca abierto.
 

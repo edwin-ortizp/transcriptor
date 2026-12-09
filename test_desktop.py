@@ -34,9 +34,34 @@ class DesktopEventsTest(unittest.TestCase):
     def test_only_manager_allows_text_selection(self):
         with patch('webview.create_window', side_effect=fake_window) as create:
             Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe)
-        widget, manager = create.call_args_list
+        widget, manager, indicator = create.call_args_list
         self.assertTrue(manager.kwargs.get('text_select'))
         self.assertFalse(widget.kwargs.get('text_select', False))
+        self.assertFalse(indicator.kwargs.get('text_select', False))
+
+    def test_dictation_indicator_never_takes_focus(self):
+        with patch('webview.create_window', side_effect=fake_window) as create:
+            Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe)
+        indicator = create.call_args_list[2]
+        self.assertTrue(indicator.args[1].endswith('/static/indicator.html'))
+        self.assertIs(indicator.kwargs['focus'], False)
+        self.assertTrue(indicator.kwargs['on_top'])
+        self.assertTrue(indicator.kwargs['hidden'])
+
+    def test_dictation_events_show_move_and_hide_indicator(self):
+        with patch('webview.create_window', side_effect=fake_window):
+            desktop = Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe,
+                              toggle_dictation=Mock(), work_area=lambda: (0, 0, 1920, 1040))
+        desktop.activity({'type':'dictation', 'state':'recording', 'seconds':0})
+        desktop.indicator.move.assert_called_once_with(830, 944)
+        desktop.indicator.show.assert_called_once()
+        desktop.activity({'type':'dictation', 'state':'recording', 'seconds':3})
+        desktop.indicator.show.assert_called_once()  # timer ticks do not touch the window
+        with patch('desktop.HIDE_AFTER', {'done': 0}):
+            desktop.activity({'type':'dictation', 'state':'done', 'message':'Listo'})
+            desktop._indicator_timer.join(1)
+        desktop.indicator.hide.assert_called_once()
+        self.stop.assert_not_called()
 
     def test_manager_close_does_not_stop_capture(self):
         with patch('webview.event.logger.exception') as errors:

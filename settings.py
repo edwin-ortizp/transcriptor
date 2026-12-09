@@ -26,6 +26,11 @@ DEFAULTS = {
     "unload_models_when_idle": True,
     "cpu_mode": "ligero",
     "download_source": "auto",
+    "dictation_enabled": True,
+    "dictation_hotkey": "ctrl+d",
+    "dictation_paste": "cursor",
+    "dictation_sounds": True,
+    "dictation_language": "",
 }
 
 

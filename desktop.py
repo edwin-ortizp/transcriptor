@@ -1,6 +1,9 @@
 """Two native windows, one tray icon and explicit application shutdown."""
 import threading
 
+INDICATOR = (260, 48)
+HIDE_AFTER = {'done': 1.5, 'empty': 4, 'cancelled': 1.5, 'error': 5}
+
 
 class WidgetBridge:
     """Only geometry is exposed to the recording page."""
@@ -12,8 +15,11 @@ class WidgetBridge:
 
 
 class Desktop:
-    def __init__(self, url, stop_capture, drain_capture, stop_analysis, stop_probe):
+    def __init__(self, url, stop_capture, drain_capture, stop_analysis, stop_probe,
+                 toggle_dictation=None, dictation_label=lambda: 'Ctrl+D', work_area=lambda: None):
         import webview
+        self.toggle_dictation, self.dictation_label, self.work_area = toggle_dictation, dictation_label, work_area
+        self._indicator_timer = None
         self.stop_capture, self.drain_capture = stop_capture, drain_capture
         self.stop_analysis, self.stop_probe = stop_analysis, stop_probe
         self.exiting = False
@@ -28,6 +34,11 @@ class Desktop:
                                             background_color='#171b22', text_select=True)
         # Event handlers must return a hashable value (bool/None), never the
         # dict returned by the capture API. pywebview collects results in a set.
+        # Floating dictation indicator: never takes focus, so the text lands where the user is typing.
+        self.indicator = webview.create_window('Dictado', url + '/static/indicator.html', width=INDICATOR[0],
+                                              height=INDICATOR[1], frameless=True, on_top=True, focus=False,
+                                              hidden=True, resizable=False, easy_drag=False,
+                                              background_color='#1c1f24')
         self.widget.events.closing += self.close_widget
         self.manager.events.closing += self.close_manager
         self.tray = None
@@ -100,10 +111,41 @@ class Desktop:
         self.tray = pystray.Icon('transcriptor', image, 'Transcriptor · Listo', pystray.Menu(
             pystray.MenuItem('Mostrar widget', self.show_widget, default=True),
             pystray.MenuItem('Abrir sesiones', self.show_manager),
+            pystray.MenuItem(lambda item: f'Dictar ({self.dictation_label()})', self.dictate,
+                             visible=self.toggle_dictation is not None),
             pystray.MenuItem('Salir', self.exit)))
         threading.Thread(target=self.tray.run, daemon=True).start()
 
+    def dictate(self, *_):
+        if self.toggle_dictation:
+            threading.Thread(target=self.toggle_dictation, daemon=True).start()
+
+    def dictation_activity(self, message):
+        state = message.get('state')
+        if self._indicator_timer:
+            self._indicator_timer.cancel()
+            self._indicator_timer = None
+        if state == 'recording' and message.get('seconds'):
+            return  # already shown; the page updates the timer itself
+        if state == 'recording':
+            area = self.work_area()
+            if area:
+                left, top, right, bottom = area
+                self.indicator.move(left + (right - left - INDICATOR[0]) // 2, bottom - INDICATOR[1] - 48)
+        self.indicator.show()
+        if state in HIDE_AFTER:
+            self._indicator_timer = threading.Timer(HIDE_AFTER[state], self.indicator.hide)
+            self._indicator_timer.daemon = True
+            self._indicator_timer.start()
+        if self.tray:
+            labels = {'recording':'Dictando', 'transcribing':'Transcribiendo dictado', 'pasting':'Pegando dictado'}
+            self.tray.title = 'Transcriptor · ' + labels.get(state, 'Listo')
+
     def activity(self, message):
+        if message.get('type') == 'dictation':
+            if not self.exiting:
+                self.dictation_activity(message)
+            return
         if not self.tray:
             return
         if message.get('type') == 'analysis':
@@ -135,5 +177,6 @@ class Desktop:
             if self.tray:
                 self.tray.stop()
             self.manager.destroy()
+            self.indicator.destroy()
             self.widget.destroy()
         threading.Thread(target=shutdown, daemon=True).start()
