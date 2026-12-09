@@ -8,7 +8,7 @@
 
 ## 0. En palabras simples
 - Qué vas a ver distinto:
-  - Cada dictado guarda también su audio, comprimido: un minuto pesa unos 180 KB.
+  - Cada dictado guarda también su audio, comprimido: un minuto pesa unos 120 KB.
   - En Sesiones → Dictados cada dictado tiene un botón ▶ para escucharlo y otro, «Volver a transcribir», por si el texto salió mal o cambiaste de modelo.
   - El audio se borra solo pasados 30 días; el texto se queda. Los días se cambian en Configuración.
   - Si la transcripción falla, el audio no se pierde: puedes reintentar desde el historial.
@@ -35,7 +35,7 @@ CHG-004 guarda solo el texto de cada dictado. Este cambio también guarda el aud
 ## 2. Producto (product-manager)
 - Problema / usuario: quien dicta quiere revisar lo que dijo cuando el texto sale mal, o volver a transcribir con otro modelo, sin llenar el disco ni OneDrive.
 - Incluye:
-  - El audio de cada dictado en Opus mono.
+  - El audio de cada dictado en Opus mono de 16 kbps.
   - Reproducción desde el historial.
   - Volver a transcribir con el modelo actual.
   - Retención configurable en días: 0 significa «no guardar audio» y 30 es el valor por defecto.
@@ -63,7 +63,7 @@ CHG-004 guarda solo el texto de cada dictado. Este cambio también guarda el aud
   - Transcribiendo de nuevo: el botón queda deshabilitado con «Transcribiendo…».
   - Error: «No se pudo transcribir: {detalle}».
   - Sin transcribir: la etiqueta «Sin transcribir» y el botón destacado.
-- Información necesaria y momento de presentación: la retención aparece en Ajustes con el espacio aproximado: «≈ 180 KB por minuto».
+- Información necesaria y momento de presentación: la retención aparece en Ajustes con el espacio aproximado: «≈ 120 KB por minuto».
 - Accesibilidad de uso: los botones con `aria-label` («Escuchar dictado de las 10:42», «Volver a transcribir»); el progreso con `aria-live`.
 
 ### 3.2 Visual (ui-designer)
@@ -79,7 +79,7 @@ CHG-004 guarda solo el texto de cada dictado. Este cambio también guarda el aud
 └──────────────────────────────────────────────────────────┘
 
 Configuración → Dictado
-  Conservar el audio     [ 30 ] días  (0 = no guardar) · ≈ 180 KB por minuto
+  Conservar el audio     [ 30 ] días  (0 = no guardar) · ≈ 120 KB por minuto
 ```
 
 - Componentes existentes a reutilizar (ruta): el reproductor de sesiones y `audioStatus` en `static/manager.js`, y la tarjeta de dictado de CHG-004.
@@ -93,7 +93,7 @@ Configuración → Dictado
   - «Transcribiendo…»
   - «Sin transcribir»
   - «Audio borrado tras {N} días»
-  - «Conservar el audio {N} días (0 = no guardar) · ≈ 180 KB por minuto»
+  - «Conservar el audio {N} días (0 = no guardar) · ≈ 120 KB por minuto»
   - «No se pudo transcribir: {detalle}»
 - Reglas de docs/UX-WRITING.md aplicadas: el archivo no existe aún. Se usan las mismas convenciones que en CHG-004.
 - Criterios de aceptación de los textos: siempre se dice qué pasa con el texto cuando se borra el audio: se conserva.
@@ -104,7 +104,7 @@ Configuración → Dictado
   - Modificar: `dictation.py`, `dictation_store.py`, `audio_compress.py`, `test_audio_compress.py`, `settings.py`, `app.py`, `static/manager.html`, `static/manager.js`, `README.md`.
 - Enfoque y patrones a seguir:
   - **Escritura.** Al terminar el dictado, `dictation_store.save_audio(id, samples)` escribe `<id>.wav` (16 kHz, mono, PCM de 16 bits) con `recording.atomic_bytes`, **antes** de transcribir. Así un fallo del motor o un cierre no pierden el audio.
-  - **Conversión.** `audio_compress.encode` y `verify` reciben `channels=2` por defecto, para no cambiar el comportamiento de CHG-003, y aceptan `channels=1`: `layout='mono'` y verificación de 1 canal. Se reutiliza `compress_file` con `functools.partial`. La conversión va a la cola de compresión existente (`enqueue_compression`, `app.py:1515`) o a un trabajador equivalente, fuera del hilo del dictado.
+  - **Conversión.** `audio_compress.encode` y `verify` reciben `channels=2` y `bitrate=BITRATE` (24 kbps) por defecto, para no cambiar el comportamiento de CHG-003. Los dictados usan `channels=1` y `bitrate=16000`: `layout='mono'` y verificación de 1 canal. Se reutiliza `compress_file` con `functools.partial`. La conversión va a la cola de compresión existente (`enqueue_compression`, `app.py:1515`) o a un trabajador equivalente, fuera del hilo del dictado.
   - **Orden seguro**, como en CHG-003:
     1. Se escribe y se verifica `.ogg`.
     2. Se actualiza el `.json` (`audio: "<id>.ogg"`) con `atomic_json`.
@@ -153,4 +153,4 @@ Configuración → Dictado
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-09 — Creado en to-do/ (Borrador, nivel M)
 - 2026-12-09 — Decisión del usuario: guardar el audio de los dictados en Opus con retención; 30 días por defecto y configurable.
-- Nota: ≈ 180 KB por minuto es un cálculo (Opus 24 kbps, igual que CHG-003), no una medición; T5 lo confirma. Pregunta abierta: ¿bajar a 16 kbps en mono (≈ 120 KB/min), suficiente para voz? Por defecto se mantiene 24 kbps.
+- 2026-12-09 — Decisión del usuario: los dictados usan Opus mono de **16 kbps** (≈ 120 KB por minuto), suficiente para voz. Las sesiones siguen en 24 kbps estéreo. La cifra es un cálculo; T5 la mide.

@@ -8,22 +8,22 @@
 
 ## 0. En palabras simples
 - Qué vas a ver distinto:
-  - Desde cualquier aplicación pulsas **Ctrl+Alt+Espacio**, hablas y vuelves a pulsar la misma combinación. El texto aparece donde está el cursor: Outlook, Teams, el navegador o el Bloc de notas.
+  - Desde cualquier aplicación pulsas **Ctrl+D**, hablas y vuelves a pulsar la misma combinación. El texto aparece donde está el cursor: Outlook, Teams, el navegador o el Bloc de notas.
   - Mientras hablas puedes cambiar de ventana con Alt+Tab y el dictado sigue grabando. El texto se pega en la ventana que tengas activa cuando terminas.
   - Un aviso pequeño, siempre encima de todo, muestra «Dictando 0:12». No le quita el foco a la app donde escribes.
   - **Esc** cancela el dictado y **Ctrl+Alt+V** vuelve a pegar el último.
   - En la ventana de sesiones hay una sección nueva, **Dictados**, con todo lo que has dictado. Puedes buscar, copiar y borrar.
 - Cómo comprobarlo tú:
-  1. Abre el Bloc de notas y pulsa Ctrl+Alt+Espacio.
-  2. Di una frase, cambia a Outlook con Alt+Tab y pulsa Ctrl+Alt+Espacio otra vez: la frase aparece en Outlook.
+  1. Abre el Bloc de notas y pulsa Ctrl+D.
+  2. Di una frase, cambia a Outlook con Alt+Tab y pulsa Ctrl+D otra vez: la frase aparece en Outlook.
   3. Abre Sesiones → Dictados: la frase está ahí.
 
 ```mermaid
 flowchart LR
-  A[Ctrl+Alt+Espacio] --> B[Grabando · aviso flotante]:::nuevo
+  A[Ctrl+D] --> B[Grabando · aviso flotante]:::nuevo
   B -- Alt+Tab libre --> B
   B -- Esc --> X[Cancelado, no se guarda]:::nuevo
-  B -- Ctrl+Alt+Espacio --> C[Transcribiendo con el modelo local]:::nuevo
+  B -- Ctrl+D --> C[Transcribiendo con el modelo local]:::nuevo
   C --> D[Copiar al portapapeles y guardar en Dictados]:::nuevo
   D --> E{¿Se puede pegar en la ventana activa?}:::nuevo
   E -- Sí --> F[Texto en el cursor]:::nuevo
@@ -37,7 +37,7 @@ Hoy Transcriptor solo graba reuniones. Para dictar textos cortos el usuario depe
 ## 2. Producto (product-manager)
 - Problema / usuario: quien escribe correos, chats y notas a diario y quiere hacerlo con la voz, sin instalar nada fuera del Transcriptor y sin que la voz salga del equipo.
 - Incluye:
-  - Atajo global alterno, configurable. Por defecto es Ctrl+Alt+Espacio.
+  - Atajo global alterno, configurable. Por defecto es Ctrl+D.
   - Esc para cancelar, solo mientras se graba.
   - Ctrl+Alt+V para volver a pegar el último dictado.
   - Pegado en la ventana activa al terminar, con el portapapeles como alternativa.
@@ -81,7 +81,7 @@ Hoy Transcriptor solo graba reuniones. Para dictar textos cortos el usuario depe
     - Copiado sin pegar: aviso durante 4 s.
     - Error: mensaje durante 5 s.
     - Cargando modelo: «Cargando modelo…». Si el modelo estaba liberado, el audio se graba igual mientras carga.
-  - Historial vacío: «Aún no tienes dictados. Pulsa Ctrl+Alt+Espacio en cualquier aplicación para empezar».
+  - Historial vacío: «Aún no tienes dictados. Pulsa Ctrl+D en cualquier aplicación para empezar».
   - Búsqueda sin resultados: «Ningún dictado contiene “{q}”».
   - Borrar: pide confirmación y el dictado va a la papelera como las sesiones (`trash.py`).
 - Información necesaria y momento de presentación: el atajo vigente se muestra en el estado vacío del historial, en el menú de la bandeja y en Ajustes.
@@ -109,7 +109,7 @@ Sesiones → Dictados
 └──────────────────────────────────────────────────────────┘
 
 Configuración → Dictado
-  Atajo para dictar      [ Ctrl+Alt+Espacio ] (pulsa la combinación)
+  Atajo para dictar      [ Ctrl+D ] (pulsa la combinación)
   Al terminar            (•) Pegar en el cursor  ( ) Solo copiar
   Sonidos                [x] Al empezar y al terminar
   Idioma                 [ Igual que las sesiones ▾ ]
@@ -163,7 +163,7 @@ Configuración → Dictado
   - **`hotkey.py` · `HotkeyService`.** Usa `ctypes.windll.user32`: `RegisterHotKey` con `MOD_NOREPEAT`, en un hilo propio con bucle `GetMessageW`.
     - Registrar y anular se piden al hilo con `PostThreadMessageW`, porque Win32 exige hacerlo desde el hilo que registró.
     - Atajos: el de dictar (configurable), Ctrl+Alt+V para volver a pegar y Esc. Esc se registra al empezar a grabar y se anula al terminar.
-    - Incluye un parser de texto: `"ctrl+alt+space"` se convierte en `(MOD_CONTROL|MOD_ALT, VK_SPACE)`. Rechaza combinaciones sin modificador, salvo Esc interno.
+    - Incluye un parser de texto: `"ctrl+d"` se convierte en `(MOD_CONTROL, ord("D"))`. Rechaza combinaciones sin modificador, salvo Esc interno.
     - Fuera de Windows, `available()` devuelve False.
   - **`paste.py`.**
     1. Escribe el texto como `CF_UNICODETEXT` con `OpenClipboard`, `EmptyClipboard` y `SetClipboardData`, con 5 reintentos de 50 ms si el portapapeles está ocupado. El texto queda en el portapapeles.
@@ -190,10 +190,12 @@ Configuración → Dictado
     - Se muestra o se oculta según el estado del dictado y se ubica en el monitor de la ventana activa.
     - Se añade el elemento «Dictar ({atajo})» al menú de pystray.
     - Los sonidos usan `winsound.MessageBeep`, sin archivos de audio nuevos.
-  - **`settings.py` (`DEFAULTS`).** Se añaden `dictation_enabled: True`, `dictation_hotkey: "ctrl+alt+space"`, `dictation_paste: "cursor"`, `dictation_sounds: True` y `dictation_language: ""`. El idioma vacío usa el de `language`.
+  - **`settings.py` (`DEFAULTS`).** Se añaden `dictation_enabled: True`, `dictation_hotkey: "ctrl+d"`, `dictation_paste: "cursor"`, `dictation_sounds: True` y `dictation_language: ""`. El idioma vacío usa el de `language`.
   - No se añaden dependencias a `requirements.txt`.
 - Riesgos y mitigación:
   - **Atajo ocupado por otra app.** Se muestra un aviso y se puede cambiar en Ajustes; la app sigue funcionando.
+  - **Ctrl+D es un atajo común** (navegadores, Outlook, Excel). Un atajo global lo captura en todo Windows mientras la app esté abierta. Es aceptado por el usuario y documentado en el README, y basta con cambiarlo en Ajustes.
+  - **Si otra app ya registró Ctrl+D como atajo global**, por ejemplo la otra app del usuario, falla el registro y se muestra el aviso. No se pueden usar las dos a la vez con el mismo atajo.
   - **Pegar en el lugar equivocado.** El destino es la ventana activa al terminar, como se decidió con el usuario. El texto siempre queda también en el portapapeles y en el historial, así que no se pierde.
   - **Modificadores aún presionados** que convertirían Ctrl+V en Ctrl+Alt+V. Se espera a que se suelten antes de enviar.
   - **Pisar el portapapeles del usuario.** Es aceptado y documentado: el dictado queda en el portapapeles.
@@ -236,7 +238,7 @@ Prueba manual en Windows:
 
 ## 6. Documentación (tech-writer)
 - Docs a actualizar:
-  - `README.md`: una sección nueva «Dictado» con el atajo, Esc, Ctrl+Alt+V, los modos de pegado, el historial y sus límites (apps elevadas, el portapapeles, 10 minutos).
+  - `README.md`: una sección nueva «Dictado» con el atajo, Esc, Ctrl+Alt+V, los modos de pegado, el historial y sus límites (apps elevadas, el portapapeles, 10 minutos). Debe avisar que Ctrl+D deja de llegar a las demás apps mientras el Transcriptor está abierto, y cómo cambiarlo.
   - Una mención en «Ventana» de la tercera ventana (el indicador).
 
 ## 7. Tareas
@@ -260,6 +262,7 @@ Prueba manual en Windows:
   - Se sigue en Python, sin migrar a Rust.
   - El audio se guarda en Opus con retención (va en CHG-005).
 - 2026-12-09 — Decisión de diseño: el destino del pegado es la ventana activa **al terminar**, no la del inicio, para permitir navegar mientras se dicta.
-- Pregunta abierta: ¿Ctrl+Alt+Espacio está libre en el equipo corporativo? Si no, se elige otro atajo por defecto antes de aprobar.
+- 2026-12-09 — Decisión del usuario: atajo por defecto **Ctrl+D**, el mismo que usa en otra de sus apps. Consecuencia aceptada: mientras el Transcriptor esté abierto, Ctrl+D deja de llegar a las demás apps (marcador en navegadores, borrar en Outlook, rellenar hacia abajo en Excel). Se puede cambiar en Configuración → Dictado.
+- 2026-12-09 — Decisión del usuario: CHG-004 se mantiene en un solo cambio de nivel L.
 - Nota: los lineamientos `docs/PRODUCT.md`, `docs/UX-WRITING.md` y los demás aún no existen. Los roles los cubre la misma sesión, como en CHG-003.
 - 2026-12-09 — Se mantiene en nivel L (aviso de `validate`): el audio ya se separó en CHG-005. Si al aprobar se prefiere dividir más, el corte natural es T1–T5 (motor, atajo y pegado) y T6 (interfaz del historial).
