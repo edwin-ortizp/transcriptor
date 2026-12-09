@@ -88,6 +88,8 @@
   #finish { padding: 6px 8px; font-size: 12px; }
   @media (max-width: 330px) { footer { gap: 4px; padding-inline: 8px; } .src .tg { width: 26px; } .src .dd { width: 16px; } }
   /* Pie */
+  #context { font-size: 10px; line-height: 1.2; color: var(--muted); opacity: .75; padding: 1px 16px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #context:empty { display: none; }
   #status { font-size: 11px; color: var(--muted); padding: 4px 16px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   footer { display: flex; align-items: center; gap: 8px; padding: 8px 14px 14px; position: relative; }
   .src { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
@@ -121,6 +123,7 @@
     #toggle { padding: 6px 8px; font-size: 12px; }
   }
   .playing { background:#2b4050; border-radius:4px; }
+  @media (max-height:420px) { #context { display:none; } }
   @media (max-height:420px) { header { padding-top:8px; padding-bottom:6px; } footer { padding-bottom:8px; } }
   #insightCard { margin:6px 10px 4px; padding:8px 10px; border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; background:var(--panel); font-size:13px; }
   #insightCard[data-type="decision"], #insightCard[data-type="commitment"] { border-left-color:#66bb6a; }
@@ -142,7 +145,7 @@
   body.discreet #title, body.discreet .avatars { visibility:hidden; }
   body.discreet #log, body.discreet #settings, body.discreet #preparation,
   body.discreet #insightCard, body.discreet #markerList, body.discreet #backupInfo, body.discreet #playback,
-  body.discreet #sessionTools, body.discreet #status, body.discreet .src,
+  body.discreet #sessionTools, body.discreet #status, body.discreet #context, body.discreet .src,
   body.discreet #mark, body.discreet #wave, body.discreet #menu, body.discreet .tools button:not(#discretion) { display:none !important; }
   body.discreet #title { pointer-events:none; }
   body.discreet { width:320px; max-width:100vw; height:64px; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:62px; position:relative; }
@@ -286,6 +289,7 @@
 </main>
 
 <div id="status"></div>
+<div id="context"></div>
 <footer>
   <div class="wave" id="wave"></div>
   <div class="src" id="src-Yo">
@@ -380,12 +384,32 @@ function showSources(st) {
     const list = k === 'Yo' ? devices.mics : devices.speakers;
     const dev = list.find(d => d.id === sources[k].id);
     const name = st[k] && st[k].name || (dev && dev.name) || (sources[k].id ? 'Dispositivo seleccionado no disponible' : 'Predeterminado de Windows');
+    if (k === 'Yo') micLabel = name + (sources[k].enabled ? '' : ' (apagado)');
     $('src-' + k).title = (k === 'Yo' ? 'Micrófono: ' : 'Audio de la reunión: ') + name
       + (sources[k].enabled ? '' : ' (apagado)')
       + (sources[k].health === 'reconnecting' ? ' · Reconectando: ' + sources[k].error : '');
     const warning = $('health-' + k);
     if (warning) { warning.hidden = sources[k].health !== 'reconnecting'; warning.textContent = k + ': Reconectando'; warning.title = sources[k].error || ''; }
   }
+  showContext();
+}
+// Línea mínima: micrófono y modelo en uso (el dictado usa los mismos).
+let micLabel = '', savedModel;
+function showContext() {
+  const m = modelInfo[$('model').value];
+  const model = m && shortModel(m.label) + (m.download ? ' (sin descargar)' : '');
+  const parts = [micLabel && '🎙 ' + micLabel, model].filter(Boolean);
+  $('context').textContent = parts.join(' · ');
+  $('context').title = parts.length ? 'Micrófono y modelo en uso, también para el dictado: ' + parts.join(' · ') : '';
+}
+// «Whisper large-v3-turbo (descargar ~1.550 MB) — más preciso…» → «Whisper large-v3-turbo»
+const shortModel = label => String(label || '').replace(/\s+[(—].*$/, '');
+// Guarda el modelo elegido para que el dictado use el que se ve aquí.
+function rememberModel() {
+  const id = $('model').value, m = modelInfo[id];
+  if (savedModel === undefined || !m || m.download || lockedSession() || id === savedModel) return;
+  savedModel = id;
+  post('/settings', { model: id }).catch(() => { savedModel = null; });
 }
 const setSource = async (source, body) => showSources(await post('/source', { source, ...body }));
 for (const k of ['Yo', 'Otros']) {
@@ -562,6 +586,8 @@ function syncModel() {
   $('modelHint').textContent = hint;
   $('modelSource').textContent = m.source ? (m.download ? 'Fuente: ' : '') + m.source : '';
   syncLang();
+  showContext();
+  rememberModel();
 }
 $('importBtn').onclick = async () => {
   const r = await post('/import-model');
@@ -666,6 +692,7 @@ Promise.all([
 ]).then(([info, s, dev, mres, src]) => {
   const list = mres.models;
   // modelo inicial: el guardado si existe y no es lento; si no, Turbo local, luego Parakeet local
+  savedModel = s.model || null;
   const saved = list.find(m => m.id === s.model && !m.download);
   const pick = (saved && !(saved.slow && !mres.gpu)) ? saved
     : list.find(m => m.turbo && !m.download) || list.find(m => m.engine === 'parakeet' && !m.download) || list[0];

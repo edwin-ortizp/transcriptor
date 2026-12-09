@@ -1014,7 +1014,8 @@ dictation = dictation_module.DictationController(
     open_mic=lambda mic_id: audio.mic(mic_id)[0], get_engine=dictation_engine, gpu_lock=session.gpu,
     corrections=current_corrections, store=dictation_store, deliver=paste.deliver, emit=broadcast,
     settings_load=settings.load, foreground_app=paste.foreground_app, on_recording=dictation_recording,
-    sound=dictation_sound, compress=lambda dictation_id: enqueue_dictation_compression(dictation_id))
+    sound=dictation_sound, compress=lambda dictation_id: enqueue_dictation_compression(dictation_id),
+    model_label=models.short_label)
 
 dictation_compress_jobs = queue.Queue()
 dictation_compress_worker = None
@@ -1096,6 +1097,7 @@ class SettingsReq(BaseModel):
     live_partials: bool | None = None
     cpu_mode: str | None = None
     download_source: str | None = None
+    model: str | None = None
 
 
 class SourceReq(BaseModel):
@@ -2631,6 +2633,12 @@ def post_settings(req: SettingsReq):
     if req.live_partials is not None:
         settings.save({"live_partials": req.live_partials})
         session.live = req.live_partials
+    if req.model is not None:
+        # Saved when chosen, so dictation uses the model the widget shows.
+        info = models.resolve(req.model)
+        if not info or info.get("download"):
+            raise HTTPException(422, "Ese modelo no está disponible; descárgalo primero")
+        settings.save({"model": req.model})
     return get_settings()
 
 

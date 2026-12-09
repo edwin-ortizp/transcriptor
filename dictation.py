@@ -78,12 +78,12 @@ class DictationController:
     def __init__(self, *, open_mic, get_engine, gpu_lock, corrections, store, deliver, emit,
                  settings_load, foreground_app=lambda: None, on_recording=lambda active: None,
                  sound=lambda kind: None, clock=time.monotonic, max_seconds=MAX_SECONDS,
-                 compress=lambda dictation_id: None):
+                 compress=lambda dictation_id: None, model_label=lambda model_id: model_id or ''):
         self.open_mic, self.get_engine, self.gpu_lock = open_mic, get_engine, gpu_lock
         self.corrections, self.store, self.deliver, self.emit = corrections, store, deliver, emit
         self.settings_load, self.foreground_app = settings_load, foreground_app
         self.on_recording, self.sound, self.clock, self.max_seconds = on_recording, sound, clock, max_seconds
-        self.compress = compress
+        self.compress, self.model_label = compress, model_label
         self.lock = threading.Lock()
         self.state = 'idle'
         self.blocks = []
@@ -134,7 +134,11 @@ class DictationController:
             return self.state
         self.on_recording(True)
         self.sound('start')
-        self._emit('recording', seconds=0, level=0, mic=self.mic_name, start=True)
+        try:
+            model = self.model_label(config.get('model'))
+        except Exception:
+            model = config.get('model') or ''
+        self._emit('recording', seconds=0, level=0, mic=self.mic_name, model=model, start=True)
         self.partials = threading.Thread(target=self._partials_loop, args=(self.stop_event, config),
                                          name='dictation-partials', daemon=True)
         self.partials.start()

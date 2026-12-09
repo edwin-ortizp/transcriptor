@@ -3,6 +3,7 @@
 Busca en transcriptor/modelos/ (descargados o copiados a mano) y en las carpetas de SpeechPulse.
 """
 import os
+import re
 from pathlib import Path
 
 import download
@@ -80,6 +81,12 @@ def resolve(model_id):
         if m["id"] == model_id:
             return m
     return None
+
+
+def short_label(model_id):
+    """Name without notes, for tiny displays: «Parakeet TDT v3 (rápido)» → «Parakeet TDT v3»."""
+    info = resolve(model_id) if model_id else None
+    return re.sub(r"\s+[(—].*$", "", info["label"]) if info else (model_id or "")
 
 
 def is_english_only(model_id):

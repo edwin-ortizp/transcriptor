@@ -80,7 +80,7 @@ class Clock:
 
 class Harness:
     def __init__(self, engine=None, mic=None, settings=None, deliver_result='cursor', deliver_error=None,
-                 max_seconds=dictation.MAX_SECONDS, clock=None):
+                 max_seconds=dictation.MAX_SECONDS, clock=None, model_label=None):
         self.folder = tempfile.TemporaryDirectory()
         self.store = DictationStore(lambda: self.folder.name)
         self.engine = engine or FakeEngine()
@@ -95,7 +95,8 @@ class Harness:
             corrections=FakeFixes, store=self.store, deliver=self.deliver, emit=self.events.append,
             settings_load=lambda: dict(self.config), foreground_app=lambda: 'OUTLOOK.EXE',
             on_recording=self.recording_flags.append, sound=self.sounds.append,
-            clock=clock or time.monotonic, max_seconds=max_seconds)
+            clock=clock or time.monotonic, max_seconds=max_seconds,
+            **({'model_label': model_label} if model_label else {}))
 
     def close(self):
         self.folder.cleanup()
@@ -381,9 +382,18 @@ class LiveFeedbackTest(unittest.TestCase):
         recording = self.run_dictation(h, reads=20)
         self.assertTrue(recording[0]['start'])
         self.assertEqual(recording[0]['mic'], 'Logitech BRIO')
+        self.assertEqual(recording[0]['model'], 'multi_turbo')  # without a label lookup, the id
         levels = [e['level'] for e in recording if 'level' in e]
         self.assertGreater(max(levels), 0.5)
         self.assertTrue(all(0 <= v <= 1 for v in levels))
+
+    def test_first_event_names_the_model_in_use(self):
+        """CHG-007: the indicator shows the saved model, the one this dictation transcribes with."""
+        labels = {'multi_turbo': 'Whisper large-v3-turbo'}
+        h = Harness(model_label=labels.get); self.addCleanup(h.close)
+        self.assertEqual(self.run_dictation(h)[0]['model'], 'Whisper large-v3-turbo')
+        broken = Harness(model_label=Mock(side_effect=OSError('disco'))); self.addCleanup(broken.close)
+        self.assertEqual(self.run_dictation(broken)[0]['model'], 'multi_turbo')
 
     def test_silence_warning_appears_and_clears(self):
         clock = Clock()
@@ -500,3 +510,44 @@ class RoutesTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ShortLabelTest(unittest.TestCase):
+    def test_notes_are_dropped_for_the_tiny_line(self):
+        import models
+        catalog = {'a': {'label': 'Parakeet TDT v3 (rápido)'}, 'b': {'label': 'SpeechPulse · large-v3-turbo'},
+                   'c': {'label': 'Whisper large-v3-turbo (descargar ~1.550 MB) — más preciso'}}
+        with patch('models.resolve', catalog.get):
+            self.assertEqual([models.short_label(k) for k in ('a', 'b', 'c', 'zz', None)],
+                             ['Parakeet TDT v3', 'SpeechPulse · large-v3-turbo', 'Whisper large-v3-turbo', 'zz', ''])
+
+
+class ModelSettingTest(unittest.TestCase):
+    """CHG-007: choosing a model in ⚙ saves it, so dictation uses the one the widget shows."""
+    def setUp(self):
+        import app
+        from fastapi.testclient import TestClient
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        catalog = {'multi_turbo': {'id': 'multi_turbo', 'label': 'Whisper turbo'},
+                   'dl:parakeet': {'id': 'dl:parakeet', 'label': 'Parakeet (descargar)', 'download': 'parakeet'}}
+        for target, value in (('settings.PATH', Path(self.tmp.name) / 'settings.json'),
+                              ('app.models.resolve', catalog.get)):
+            patcher = patch(target, value)
+            patcher.start(); self.addCleanup(patcher.stop)
+        self.client = TestClient(app.app)
+
+    def test_available_model_is_saved(self):
+        import settings
+        response = self.client.post('/settings', json={'model': 'multi_turbo'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(settings.load()['model'], 'multi_turbo')
+
+    def test_missing_or_pending_download_is_rejected(self):
+        import settings
+        before = settings.load()['model']
+        for model in ('no_existe', 'dl:parakeet'):
+            response = self.client.post('/settings', json={'model': model})
+            self.assertEqual(response.status_code, 422, model)
+            self.assertIn('descárgalo', response.json()['detail'])
+        self.assertEqual(settings.load()['model'], before)

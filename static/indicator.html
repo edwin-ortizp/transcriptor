@@ -42,7 +42,7 @@
 const $ = id => document.getElementById(id);
 const dot = $('dot'), text = $('text'), hint = $('hint'), meter = $('meter'), mic = $('mic'), partial = $('partial');
 const bars = [...meter.children], weights = [.55, .8, 1, .8, .55];
-let started = null, timer = null, micName = '', recording = false;
+let started = null, timer = null, micName = '', modelName = '', recording = false;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function tick() { text.textContent = `Dictando ${clock((Date.now() - started) / 1000)}`; }
 function level(value) {
@@ -55,7 +55,7 @@ function setPartial(value, note = false) {
 }
 function setMic(warning) {
   mic.classList.toggle('warn', !!warning);
-  mic.textContent = warning || (micName ? `🎙 ${micName}` : '');
+  mic.textContent = warning || [micName && `🎙 ${micName}`, modelName].filter(Boolean).join(' · ');
 }
 function reset() {
   clearInterval(timer); timer = null; recording = false;
@@ -65,7 +65,7 @@ function show(data) {
   if (data.state === 'recording') {
     if (data.start || !recording) {
       reset(); recording = true; hint.hidden = false; meter.hidden = false;
-      micName = data.mic || micName; setMic(null);
+      micName = data.mic || micName; modelName = data.model || modelName; setMic(null);
       timer = setInterval(tick, 250);
     }
     // The server sends whole seconds; the local clock keeps the count smooth between updates.
