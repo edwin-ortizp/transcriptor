@@ -78,12 +78,15 @@ class DictationController:
     def __init__(self, *, open_mic, get_engine, gpu_lock, corrections, store, deliver, emit,
                  settings_load, foreground_app=lambda: None, on_recording=lambda active: None,
                  sound=lambda kind: None, clock=time.monotonic, max_seconds=MAX_SECONDS,
-                 compress=lambda dictation_id: None, model_label=lambda model_id: model_id or ''):
+                 compress=lambda dictation_id: None, model_label=lambda model_id: model_id or '',
+                 speech=lambda samples: None):
         self.open_mic, self.get_engine, self.gpu_lock = open_mic, get_engine, gpu_lock
         self.corrections, self.store, self.deliver, self.emit = corrections, store, deliver, emit
         self.settings_load, self.foreground_app = settings_load, foreground_app
         self.on_recording, self.sound, self.clock, self.max_seconds = on_recording, sound, clock, max_seconds
         self.compress, self.model_label = compress, model_label
+        # speech(samples) -> voice-only samples (empty when there is none) or None when it cannot tell.
+        self.speech = speech
         self.lock = threading.Lock()
         self.state = 'idle'
         self.blocks = []
@@ -191,6 +194,11 @@ class DictationController:
         """Text for samples (16 kHz mono float32) with the shared engine; mappings applied."""
         engine = self.get_engine()
         fixes = self.corrections()
+        if getattr(engine, 'vad_filter', None) is None:
+            # Engines without their own silence trimming (Parakeet) get only the stretches with voice.
+            voice = self._speech(samples)
+            if voice is not None:
+                samples = voice
         texts = []
         for block in split(samples, engine.chunk[1]):
             with self.gpu_lock:
@@ -210,6 +218,22 @@ class DictationController:
             if text and text.strip():
                 texts.append(text.strip())
         return fixes.apply(' '.join(texts)).strip()
+
+    def _speech(self, samples):
+        try:
+            return self.speech(samples)
+        except Exception:
+            return None
+
+    def _has_voice(self, samples):
+        """Whether new audio may hold speech. Unsure means yes: only clear silence is skipped."""
+        voice = self._speech(samples)
+        if voice is not None:
+            return len(voice) > 0
+        frame = audio.TARGET_RATE // 10
+        loudest = max((float(np.sqrt(np.mean(samples[i:i + frame] ** 2))) for i in range(0, len(samples), frame)),
+                      default=0.0)
+        return loudest >= audio.SILENCE_RMS
 
     # --- workers -------------------------------------------------------------------------
     def _record(self, device, stop_event, ready):
@@ -277,9 +301,12 @@ class DictationController:
             size = sum(len(b) for b in blocks)
             if size < audio.TARGET_RATE or size == last_size:
                 continue  # under a second, or nothing new since the last preview
-            last_size = size
+            joined = np.concatenate(blocks)
+            fresh, last_size = joined[last_size:], size
+            if not self._has_voice(fresh):
+                continue  # a pause: the preview would repeat the same words
             window = int(min(engine.chunk[1], PARTIAL_WINDOW) * audio.TARGET_RATE)
-            samples = np.concatenate(blocks)[-window:]
+            samples = joined[-window:]
             if not self.gpu_lock.acquire(blocking=False):
                 continue
             started = self.clock()

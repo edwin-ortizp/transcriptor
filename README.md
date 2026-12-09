@@ -95,6 +95,7 @@ Límites:
 - Un dictado dura como máximo 10 minutos; al llegar al límite se termina y transcribe solo.
 - Puedes dictar con una reunión grabando: no la interrumpe ni aparece en su transcripción (comparten el modelo, así que el dictado espera su turno).
 - El texto aparece al terminar, no mientras hablas. En CPU, Parakeet responde más rápido que Whisper.
+- Las pausas no gastan GPU ni CPU: la vista previa solo se recalcula cuando dijiste algo nuevo, y con Parakeet los silencios largos se recortan antes de transcribir (Whisper ya lo hacía). Usa el mismo detector de voz que las reuniones; si apagas «Detección de voz» en ⚙, solo se omite el silencio absoluto en la vista previa.
 - Solo en Windows; los atajos y el pegado usan funciones del sistema, sin instalar nada más.
 
 `GET /dictations?q=`, `DELETE /dictations/{id}`, `GET /dictations/{id}/audio`, `POST /dictations/{id}/retranscribe`, `GET/POST /dictation-settings` y `POST /dictation/toggle`; los eventos `{"type":"dictation"}` llegan por `/ws`.

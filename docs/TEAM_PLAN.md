@@ -13,6 +13,7 @@ _Última actualización: 2026-12-09_
 | CHG-005 | M | Audio de dictados en Opus con retención | in-progress | En verificación | 5/6 |
 | CHG-006 | M | Actividad del micrófono y texto parcial en el aviso de dictado | in-progress | En verificación | 4/5 |
 | CHG-007 | S | Micrófono y modelo visibles en el widget y el aviso | in-progress | En verificación | 3/4 |
+| CHG-008 | S | Dictado sin gastar recursos en silencios | in-progress | En verificación | 3/4 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

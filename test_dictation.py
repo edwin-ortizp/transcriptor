@@ -80,7 +80,7 @@ class Clock:
 
 class Harness:
     def __init__(self, engine=None, mic=None, settings=None, deliver_result='cursor', deliver_error=None,
-                 max_seconds=dictation.MAX_SECONDS, clock=None, model_label=None):
+                 max_seconds=dictation.MAX_SECONDS, clock=None, model_label=None, speech=None):
         self.folder = tempfile.TemporaryDirectory()
         self.store = DictationStore(lambda: self.folder.name)
         self.engine = engine or FakeEngine()
@@ -96,7 +96,7 @@ class Harness:
             settings_load=lambda: dict(self.config), foreground_app=lambda: 'OUTLOOK.EXE',
             on_recording=self.recording_flags.append, sound=self.sounds.append,
             clock=clock or time.monotonic, max_seconds=max_seconds,
-            **({'model_label': model_label} if model_label else {}))
+            **({'model_label': model_label} if model_label else {}), **({'speech': speech} if speech else {}))
 
     def close(self):
         self.folder.cleanup()
@@ -551,3 +551,77 @@ class ModelSettingTest(unittest.TestCase):
             self.assertEqual(response.status_code, 422, model)
             self.assertIn('descárgalo', response.json()['detail'])
         self.assertEqual(settings.load()['model'], before)
+
+
+class SilenceSavingTest(unittest.TestCase):
+    """CHG-008: pauses do not cost transcriptions."""
+    def run_dictation(self, h, wait=0.3):
+        with patch('dictation.PARTIAL_EVERY', 0.02):
+            h.controller.toggle(); h.wait_reads(20)
+            time.sleep(wait)
+            h.controller.toggle(); h.wait_idle()
+
+    def test_preview_skipped_when_new_audio_has_no_voice(self):
+        h = Harness(mic=FakeMic(limit=30), speech=lambda samples: samples[:0]); self.addCleanup(h.close)
+        self.run_dictation(h)
+        self.assertEqual(h.engine.fast_calls, [])
+        h.deliver.assert_called_once_with('hola mundo', 'cursor')  # Whisper trims on its own: not gated
+
+    def test_preview_runs_when_detector_hears_voice(self):
+        h = Harness(mic=FakeMic(limit=30), speech=lambda samples: samples); self.addCleanup(h.close)
+        self.run_dictation(h)
+        self.assertTrue(h.engine.fast_calls)
+
+    def test_without_detector_only_absolute_silence_is_skipped(self):
+        silent = Harness(mic=FakeMic(amplitude=0.0, limit=30), speech=lambda samples: None)
+        self.addCleanup(silent.close)
+        self.run_dictation(silent)
+        self.assertEqual(silent.engine.fast_calls, [])
+        failing = Harness(mic=FakeMic(limit=30), speech=Mock(side_effect=RuntimeError('onnx')))
+        self.addCleanup(failing.close)
+        self.run_dictation(failing)
+        self.assertTrue(failing.engine.fast_calls)
+
+    def test_engine_without_own_trimming_gets_only_voice(self):
+        engine = FakeEngine(); engine.vad_filter = None  # like Parakeet
+        h = Harness(engine=engine, speech=lambda samples: samples[:audio.TARGET_RATE]); self.addCleanup(h.close)
+        text = h.controller.transcribe(np.ones(5 * audio.TARGET_RATE, dtype=np.float32), 'es')
+        self.assertEqual(text, 'hola mundo')
+        self.assertEqual([call[0] for call in engine.calls], [audio.TARGET_RATE])
+
+    def test_engine_without_trimming_and_no_voice_is_not_called(self):
+        engine = FakeEngine(); engine.vad_filter = None
+        h = Harness(engine=engine, speech=lambda samples: samples[:0]); self.addCleanup(h.close)
+        self.assertEqual(h.controller.transcribe(np.ones(audio.TARGET_RATE, dtype=np.float32), 'es'), '')
+        self.assertEqual(engine.calls, [])
+
+    def test_whisper_final_text_is_not_pretrimmed(self):
+        speech = Mock(return_value=np.zeros(0, dtype=np.float32))
+        h = Harness(speech=speech); self.addCleanup(h.close)
+        h.controller.transcribe(np.ones(audio.TARGET_RATE, dtype=np.float32), 'es')
+        speech.assert_not_called()
+        self.assertEqual(len(h.engine.calls), 1)
+
+
+class SpeechOnlyTest(unittest.TestCase):
+    def test_joins_voice_stretches_and_reports_unavailable(self):
+        from speech_detection import SpeechDetector
+        samples = np.arange(10, dtype=np.float32)
+        detector = SpeechDetector()
+        with patch('faster_whisper.vad.get_speech_timestamps',
+                   return_value=[{'start': 1, 'end': 3}, {'start': 6, 'end': 8}]):
+            self.assertEqual(detector.speech_only(samples).tolist(), [1, 2, 6, 7])
+            self.assertTrue(detector.contains_speech(samples))
+        with patch('faster_whisper.vad.get_speech_timestamps', return_value=[]):
+            self.assertEqual(len(detector.speech_only(samples)), 0)
+            self.assertFalse(detector.contains_speech(samples))
+        detector.error = 'sin onnx'
+        self.assertIsNone(detector.speech_only(samples))
+        self.assertIsNone(detector.contains_speech(samples))
+
+    def test_real_silero_finds_no_voice_in_silence(self):
+        from speech_detection import SpeechDetector
+        result = SpeechDetector().speech_only(np.zeros(2 * audio.TARGET_RATE, dtype=np.float32))
+        if result is None:
+            self.skipTest('Silero no disponible')
+        self.assertEqual(len(result), 0)

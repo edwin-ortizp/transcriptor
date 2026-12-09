@@ -1015,7 +1015,9 @@ dictation = dictation_module.DictationController(
     corrections=current_corrections, store=dictation_store, deliver=paste.deliver, emit=broadcast,
     settings_load=settings.load, foreground_app=paste.foreground_app, on_recording=dictation_recording,
     sound=dictation_sound, compress=lambda dictation_id: enqueue_dictation_compression(dictation_id),
-    model_label=models.short_label)
+    model_label=models.short_label,
+    speech=lambda samples: session.detector.speech_only(samples)
+    if settings.load().get("speech_detection", True) else None)
 
 dictation_compress_jobs = queue.Queue()
 dictation_compress_worker = None
