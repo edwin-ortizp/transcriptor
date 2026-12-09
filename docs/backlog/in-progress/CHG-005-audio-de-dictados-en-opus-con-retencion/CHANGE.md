@@ -1,5 +1,5 @@
 # CHG-005 · Audio de dictados en Opus con retención
-**Estado:** En desarrollo
+**Estado:** En verificación
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
@@ -164,3 +164,4 @@ Configuración → Dictado
 - 2026-12-09 — Decisión del usuario: los dictados usan Opus mono de **16 kbps** (≈ 120 KB por minuto), suficiente para voz. Las sesiones siguen en 24 kbps estéreo. La cifra es un cálculo; T5 la mide.
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
+- 2026-12-09 — Implementación terminada → En verificación
