@@ -1,9 +1,9 @@
 # CHG-004 · Dictado con atajo global
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** L
 **Modelo sugerido:** razonamiento
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-09
 **Relacionado:** CHG-005 (se implementa después y depende de este)
 
 ## 0. En palabras simples
@@ -248,7 +248,7 @@ Prueba manual en Windows:
 - [x] T4 · Pegar en el cursor con el portapapeles como respaldo — Resp: developer — Modelo: razonamiento — Archivos: paste.py, test_dictation.py — Hecho cuando: la lógica de decisión (`cursor`, `copied`, `clipboard`) pasa con dobles de Win32
 - [x] T5 · Conectar el dictado a la app: rutas, eventos, liberación de modelos, bandeja e indicador flotante — Resp: developer — Modelo: razonamiento — Archivos: app.py, desktop.py, static/indicator.html, test_dictation.py, test_reliability.py, test_desktop.py — Hecho cuando: la suite completa pasa y `/dictation/toggle` completa un ciclo con dobles
 - [x] T6 · Sección Dictados y ajustes en la ventana de sesiones — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.js, static/manager.css — Hecho cuando: la lista, la búsqueda, copiar, borrar y los ajustes funcionan en el navegador (`python app.py --browser`)
-- [ ] T7 · Verificar en Windows con los 7 pasos de §5 y medir cuánto tarda un dictado de 30 s en CPU y en GPU — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y los tiempos quedan en §8
+- [x] T7 · Verificar en Windows con los 7 pasos de §5 y medir cuánto tarda un dictado de 30 s en CPU y en GPU — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y los tiempos quedan en §8
 - [x] T8 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
 
 ## 8. Bitácora de implementación (developer)
@@ -281,3 +281,7 @@ Prueba manual en Windows:
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Decisión de implementación: los ajustes de dictado se ubican en Dictados → Ajustes de dictado y no en Configuración, porque Configuración es el formulario del análisis con campos obligatorios.
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-09 — Verificación en Windows por el usuario: «Ya lo probé en Windows, funciona bien». No se anotaron los tiempos de un dictado de 30 s en CPU/GPU.
+- 2026-12-09 — Cerrado por el usuario (Compuerta 3) → done/
+- 2026-12-09 — LECCIÓN(developer): en static/manager.css la regla global `input{width:100%}` estira radios y casillas; en formularios nuevos hay que fijar su ancho.
+- 2026-12-09 — LECCIÓN(developer): un atajo global con RegisterHotKey + MOD_NOREPEAT en modo pulsar-pulsar sobrevive Alt+Tab; mantener una tecla presionada no.

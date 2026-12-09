@@ -1,9 +1,9 @@
 # CHG-006 · Actividad del micrófono y texto parcial en el aviso de dictado
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-09
 **Relacionado:** CHG-004 (amplía su aviso flotante), CHG-005 (se implementa después)
 
 ## 0. En palabras simples
@@ -127,7 +127,7 @@ El texto final no cambia: se sigue transcribiendo completo al terminar.
 - [x] T1 · Medir el nivel, nombrar el micrófono y avisar si no llega sonido — Resp: developer — Modelo: estandar — Archivos: dictation.py, test_dictation.py — Hecho cuando: los casos de nivel y silencio pasan
 - [x] T2 · Texto parcial mientras se dicta — Resp: developer — Modelo: estandar — Archivos: dictation.py, test_dictation.py — Hecho cuando: los casos de parciales pasan
 - [x] T3 · Mostrarlo en el aviso — Resp: developer — Modelo: estandar — Archivos: static/indicator.html, desktop.py, test_desktop.py — Hecho cuando: la captura del aviso con datos simulados se ve como en §3.2
-- [ ] T4 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los criterios de §2 pasan
+- [x] T4 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los criterios de §2 pasan
 - [x] T5 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
 
 ## 8. Bitácora de implementación (developer)
@@ -145,3 +145,7 @@ El texto final no cambia: se sigue transcribiendo completo al terminar.
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-09 — Verificación en Windows por el usuario: «Ya lo probé en Windows, funciona bien».
+- 2026-12-09 — Cerrado por el usuario (Compuerta 3) → done/
+- 2026-12-09 — LECCIÓN(developer): un `display:flex` en CSS gana al atributo `hidden`; en páginas nuevas incluir `[hidden]{display:none!important}`.
+- 2026-12-09 — LECCIÓN(qa-tester): un micrófono simulado sin límite produce más de 12 s de audio y parte el texto en varios bloques; acotarlo en las pruebas.

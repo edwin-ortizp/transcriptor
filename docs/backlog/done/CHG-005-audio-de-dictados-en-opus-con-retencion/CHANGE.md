@@ -1,9 +1,9 @@
 # CHG-005 · Audio de dictados en Opus con retención
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-09
 **Relacionado:** CHG-004 (lo necesita implementado), CHG-003 (reutiliza su compresión)
 
 ## 0. En palabras simples
@@ -145,7 +145,7 @@ Configuración → Dictado
 - [x] T2 · Guardar el audio de cada dictado de forma segura y escucharlo en el historial — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: se reproduce en Edge y Chrome y los casos de fallo y cierre pasan
 - [x] T3 · Volver a transcribir y guardar los dictados que fallaron — Resp: developer — Modelo: estandar — Archivos: dictation.py, dictation_store.py, app.py, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de re-transcripción y fallo del motor pasan
 - [x] T4 · Retención configurable del audio — Resp: developer — Modelo: estandar — Archivos: settings.py, dictation_store.py, app.py, static/manager.html, static/manager.js, test_dictation_store.py — Hecho cuando: los casos de purga pasan y el ajuste se guarda
-- [ ] T5 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y se anota el KB por minuto medido en §8
+- [x] T5 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: todos los criterios de §2 pasan y se anota el KB por minuto medido en §8
 - [x] T6 · Actualizar documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: §6 está al día
 
 ## 8. Bitácora de implementación (developer)
@@ -165,3 +165,6 @@ Configuración → Dictado
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-09 — Verificación en Windows por el usuario: «Ya lo probé en Windows, funciona bien». No se anotó el tamaño en KB por minuto.
+- 2026-12-09 — Cerrado por el usuario (Compuerta 3) → done/
+- 2026-12-09 — LECCIÓN(developer): guardar el audio antes de transcribir hace que un fallo del motor no pierda el dictado; seguir ese orden en flujos nuevos.

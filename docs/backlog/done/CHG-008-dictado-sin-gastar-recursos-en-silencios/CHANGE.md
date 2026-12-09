@@ -1,9 +1,9 @@
 # CHG-008 · Dictado sin gastar recursos en silencios
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-09
 **Relacionado:** CHG-004 (dictado), CHG-006 (vista previa)
 
 ## 0. En palabras simples
@@ -18,7 +18,7 @@ Hoy la vista previa del dictado vuelve a transcribir los últimos 12 s cada 1,2 
 ## 7. Tareas
 - [x] T1 · Saltar la vista previa cuando el audio nuevo no tiene voz — Resp: developer — Modelo: estandar — Archivos: dictation.py, speech_detection.py, app.py, test_dictation.py — Hecho cuando: una prueba con silencio tras la voz muestra que no hay transcripciones de vista previa extra
 - [x] T2 · Recortar silencios del texto final con motores sin recorte propio (Parakeet) — Resp: developer — Modelo: estandar — Archivos: dictation.py, speech_detection.py, test_dictation.py — Hecho cuando: el motor recibe solo los tramos con voz, y si no hay voz responde «No se detectó voz» sin transcribir
-- [ ] T3 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos se cumplen
+- [x] T3 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos se cumplen
 - [x] T4 · Documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: «Dictado» lo menciona
 
 ## 8. Bitácora de implementación (developer)
@@ -38,3 +38,6 @@ Hoy la vista previa del dictado vuelve a transcribir los últimos 12 s cada 1,2 
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-09 — Verificación en Windows por el usuario: «Ya lo probé en Windows, funciona bien».
+- 2026-12-09 — Cerrado por el usuario (Compuerta 3) → done/
+- 2026-12-09 — LECCIÓN: ninguna

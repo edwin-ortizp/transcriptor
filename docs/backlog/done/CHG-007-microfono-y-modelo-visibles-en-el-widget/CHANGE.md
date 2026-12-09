@@ -1,9 +1,9 @@
 # CHG-007 · Micrófono y modelo visibles en el widget y el aviso
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-09
 **Relacionado:** CHG-004, CHG-006 (aviso de dictado)
 
 ## 0. En palabras simples
@@ -38,7 +38,7 @@ Aviso de dictado:
 ## 7. Tareas
 - [x] T1 · Línea mínima con micrófono y modelo en el widget, y guardar el modelo al elegirlo — Resp: developer — Modelo: estandar — Archivos: static/index.html, app.py, test_dictation.py — Hecho cuando: la captura del widget muestra la línea y `POST /settings {model}` guarda o rechaza
 - [x] T2 · Modelo en el aviso de dictado — Resp: developer — Modelo: estandar — Archivos: dictation.py, static/indicator.html, test_dictation.py — Hecho cuando: el evento `start` trae `model` y la captura lo muestra
-- [ ] T3 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen
+- [x] T3 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen
 - [x] T4 · Documentación — Resp: tech-writer — Archivos: README.md — Hecho cuando: se menciona la línea y el guardado del modelo
 
 ## 8. Bitácora de implementación (developer)
@@ -62,3 +62,6 @@ Aviso de dictado:
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-09 — Verificación en Windows por el usuario: «Ya lo probé en Windows, funciona bien».
+- 2026-12-09 — Cerrado por el usuario (Compuerta 3) → done/
+- 2026-12-09 — LECCIÓN(product): si la interfaz muestra una elección (modelo, micrófono), debe guardarse al elegirla; si no, otra función puede usar un valor distinto del que se ve.
