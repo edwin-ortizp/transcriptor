@@ -14,8 +14,15 @@ _Última actualización: 2026-12-09_
 | CHG-006 | M | Actividad del micrófono y texto parcial en el aviso de dictado | done | Cerrado | 5/5 |
 | CHG-007 | S | Micrófono y modelo visibles en el widget y el aviso | done | Cerrado | 4/4 |
 | CHG-008 | S | Dictado sin gastar recursos en silencios | done | Cerrado | 4/4 |
+| CHG-009 | M | Sistema de diseño unificado: colores, iconos y diálogos propios | to-do | Borrador | 0/0 |
+| CHG-010 | L | Ventana principal con barra lateral y estado de captura | to-do | Borrador | 0/0 |
+| CHG-011 | M | Dictados como sección propia | to-do | Borrador | 0/0 |
+| CHG-012 | M | Diccionario como sección propia | to-do | Borrador | 0/0 |
+| CHG-013 | M | Ajustes unificados en una sola sección | to-do | Borrador | 0/0 |
+| CHG-014 | M | Widget de grabación más claro | to-do | Borrador | 0/0 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias
+- Rediseño de UI (2026-12-09, referente Hex): orden CHG-009 → CHG-010 → (CHG-011, CHG-012, CHG-013 en cualquier orden) ; CHG-014 solo depende de CHG-009. Lineamientos: docs/UI-DESIGN.md, UX-DESIGN.md, UX-WRITING.md. Hallazgos: docs/backlog/ui-designer.md, ux-designer.md.
 
 ## Decisiones y lecciones
