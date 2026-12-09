@@ -1,5 +1,5 @@
 // Hash routes of the main window (docs/UX-DESIGN.md §2).
-//   #/reuniones[/<id>[/<pestaña>]] · #/dictados · #/diccionario[/<vista>] · #/ajustes
+//   #/reuniones[/<id>[/<pestaña>]] · #/dictados[/<id>] · #/diccionario[/<vista>] · #/ajustes
 // route.go(path) adds a history entry and fires "route-changed"; route.go(path, {replace:true})
 // only rewrites the address (the caller already shows that state), so it never loops.
 (function () {
@@ -11,7 +11,7 @@
     });
     const known = !parts.length || SECTIONS.includes(parts[0]);
     const section = known && parts.length ? parts[0] : 'reuniones';
-    if (section === 'reuniones') return { section, id: known ? parts[1] || null : null, view: known ? parts[2] || null : null, known };
+    if (section === 'reuniones' || section === 'dictados') return { section, id: known ? parts[1] || null : null, view: known ? parts[2] || null : null, known };
     return { section, id: null, view: parts[1] || null, known };
   }
 

@@ -91,14 +91,17 @@ function renderList() {
   if (current) { current.tabIndex = 0; if (hadFocus) current.focus(); }
 }
 // The list is one tab stop; arrows, Inicio and Fin move inside it and Enter opens (docs/UX-DESIGN.md §7).
-$('sessionList').addEventListener('keydown', event => {
-  const options = [...$('sessionList').querySelectorAll('[role=option]')], index = options.indexOf(document.activeElement);
-  const target = {ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: options.length - 1}[event.key];
-  if (target === undefined || !options.length) return;
-  event.preventDefault();
-  const next = options[Math.max(0, Math.min(options.length - 1, target))];
-  options.forEach(o => o.tabIndex = o === next ? 0 : -1); next.focus(); next.scrollIntoView({block:'nearest'});
-});
+function listKeys(list) {
+  list.addEventListener('keydown', event => {
+    const options = [...list.querySelectorAll('[role=option]')], index = options.indexOf(document.activeElement);
+    const target = {ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: options.length - 1}[event.key];
+    if (target === undefined || !options.length) return;
+    event.preventDefault();
+    const next = options[Math.max(0, Math.min(options.length - 1, target))];
+    options.forEach(o => o.tabIndex = o === next ? 0 : -1); next.focus(); next.scrollIntoView({block:'nearest'});
+  });
+}
+listKeys($('sessionList'));
 function selectSession(sid) { loadDetail(sid, true).catch(error); }
 async function refreshList({autoSelect = true} = {}) {
   const data = await api('/sessions'); rows = data.sessions; renderList();
@@ -345,7 +348,7 @@ function setPrivate(enabled) {
   privateView = enabled; document.dispatchEvent(new Event('privacy-changed')); document.body.classList.toggle('private', enabled); $('privacyCover').hidden = !enabled;
   updateDocumentEditors();
   $('privacy').setAttribute('aria-pressed', String(enabled)); $('privacy').title = enabled ? 'Modo discreto activo: el contenido está oculto' : 'Ocultar el contenido';
-  ['showDictations','showDictionary','configure'].forEach(id => $(id).disabled = enabled);
+  ['showDictionary','configure'].forEach(id => $(id).disabled = enabled);  // Dictados stays: its content is covered
   if (enabled) { player.pause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getSelection()?.removeAllRanges(); document.activeElement?.blur(); }
 }
 $('privacy').onclick = () => { setPrivate(!privateView); api('/discretion','POST',{enabled:privateView}).catch(error); };
@@ -500,7 +503,7 @@ const CAPTURING = ['starting','recording','pausing','paused','finishing'];
 function tickCapture() { $('captureTime').textContent = clock(captureBase + (captureState === 'recording' ? (performance.now() - captureSince) / 1000 : 0)); }
 function renderCapture(data) {
   const live = CAPTURING.includes(captureState);
-  $('capture').hidden = !live; $('prepare').hidden = live; $('capture').dataset.state = captureState;
+  $('capture').hidden = !live; $('prepare').hidden = live || panel !== 'reuniones'; $('capture').dataset.state = captureState;
   $('captureState').textContent = captureNames[captureState] || 'Listo';
   if (typeof data.duration === 'number') { captureBase = data.duration; captureSince = performance.now(); }
   if ('title' in data) $('captureTitle').textContent = data.title || '';
@@ -521,15 +524,26 @@ $('captureStop').onclick = async () => {
 };
 $('captureTitle').onclick = () => { if (!privateView && captureId) route.go(route.format('reuniones', captureId)); };
 
-// ── Sections and routes (docs/UX-DESIGN.md §2). Dictados, Diccionario and Ajustes still open as dialogs (CHG-011..013).
-let section = 'reuniones';
-const sectionDialogs = {dictados:'dictationsDialog', diccionario:'dictionaryDialog', ajustes:'settingsDialog'};
+// ── Sections and routes (docs/UX-DESIGN.md §2). Reuniones and Dictados are panels (CHG-011); Diccionario and
+// Ajustes still open as dialogs over the current panel (CHG-012, CHG-013).
+let section = 'reuniones', panel = 'reuniones';
+const sectionDialogs = {diccionario:'dictionaryDialog', ajustes:'settingsDialog'};
+const panelTitles = {reuniones:'Reuniones', dictados:'Dictados'};
+function showPanel(name) {
+  if (panel !== name) document.dispatchEvent(new CustomEvent('section-hidden', {detail:panel}));
+  panel = name;
+  document.querySelectorAll('.workspace[data-panel]').forEach(w => w.hidden = w.dataset.panel !== name);
+  document.querySelectorAll('.section-tools').forEach(t => t.hidden = t.dataset.for !== name);
+  $('sectionTitle').textContent = panelTitles[name];
+  $('prepare').hidden = name !== 'reuniones' || CAPTURING.includes(captureState);
+  if (name !== 'reuniones') player.pause();
+}
 const dictionaryViews = {sistema:'system', mappings:'mappings', terminos:'personal', reglas:'insights'};
 const dictionarySlugs = Object.fromEntries(Object.entries(dictionaryViews).map(([slug, view]) => [view, slug]));
 function meetingsPath() { return route.format('reuniones', selected, selected && documentTab !== 'transcript' ? tabSlugs[documentTab] : null); }
 function syncRoute() { if (section === 'reuniones') route.go(meetingsPath(), {replace:true}); }
 function markSection(name) {
-  section = name; $('sectionTitle').textContent = 'Reuniones';
+  section = name;
   document.querySelectorAll('.sections [data-section]').forEach(b => b.dataset.section === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
 // Opening a section dialog from anywhere (sidebar, address, review cards) marks it; closing it returns to Reuniones.
@@ -543,15 +557,19 @@ function openSection(name, path, open) {
 }
 Object.entries(sectionDialogs).forEach(([name, id]) => $(id).addEventListener('close', () => {
   if (section !== name || Object.values(sectionDialogs).some(other => $(other).open)) return;
-  markSection('reuniones'); route.go(meetingsPath(), {replace:true});
+  markSection(panel);
+  if (panel === 'dictados') window.showDictations(); else route.go(meetingsPath(), {replace:true});
 }));
 async function applyRoute(target = route.current()) {
   if (!target.known) { route.go(meetingsPath(), {replace:true}); target = route.current(); }
-  if (target.section === 'dictados') return window.openDictations();
+  if (target.section === 'dictados') {
+    Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
+    markSection('dictados'); showPanel('dictados'); return window.showDictations(target.id);
+  }
   if (target.section === 'diccionario') return window.openDictionary({view:dictionaryViews[target.view] || 'system'});
   if (target.section === 'ajustes') return openSection('ajustes', route.format('ajustes'), openSettings);
   Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close());
-  markSection('reuniones');
+  markSection('reuniones'); showPanel('reuniones');
   if (target.id && target.id !== selected) {
     if (rows.some(r => r.session_id === target.id)) await loadDetail(target.id, true);
     else { notify('Esa reunión ya no existe'); if (rows.length && !selected) await loadDetail(rows[0].session_id, true); }
@@ -561,14 +579,13 @@ async function applyRoute(target = route.current()) {
   syncRoute();
 }
 document.addEventListener('route-changed', event => applyRoute(event.detail).catch(error));
-$('navMeetings').onclick = () => { Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close()); markSection('reuniones'); route.go(meetingsPath()); };
+$('navMeetings').onclick = () => { Object.values(sectionDialogs).forEach(id => $(id).open && $(id).close()); markSection('reuniones'); showPanel('reuniones'); route.go(meetingsPath()); };
 $('configure').onclick = () => route.go(route.format('ajustes'));
 ui.menu($('listMenuButton'), $('listMenu'));
 ui.menu($('sessionMenuButton'), $('sessionMenu'));
 // The section scripts (dictations.js, dictionary.js…) load after this file; wrap their openers once they exist.
 document.addEventListener('DOMContentLoaded', () => {
-  const openDictations = window.openDictations, openDictionary = window.openDictionary;
-  window.openDictations = () => openSection('dictados', route.format('dictados'), openDictations);
+  const openDictionary = window.openDictionary;
   window.openDictionary = (options = {}) => openSection('diccionario', route.format('diccionario', dictionarySlugs[options.view]), () => openDictionary(options));
   document.querySelectorAll('[data-dictionary-view]').forEach(button => button.addEventListener('click', () => {
     if (section === 'diccionario') route.go(route.format('diccionario', dictionarySlugs[button.dataset.dictionaryView]), {replace:true});

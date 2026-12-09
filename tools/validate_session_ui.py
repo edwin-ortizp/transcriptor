@@ -211,10 +211,12 @@ def validate_routes_browser(manager,widget,evidence):
     manager.screenshot(path=str(evidence/'shell-meetings.png'))
     # Address routes open sections; closing the dialog returns to the meeting.
     manager.evaluate("location.hash='#/dictados'")
-    expect(manager.locator('#dictationsDialog')).to_be_visible()
+    expect(manager.locator('[data-panel=dictados]')).to_be_visible()
     expect(manager.locator('#showDictations')).to_have_attribute('aria-current','page')
-    manager.keyboard.press('Escape')
-    expect(manager.locator('#dictationsDialog')).not_to_be_visible()
+    expect(manager.locator('#sectionTitle')).to_have_text('Dictados')
+    expect(manager.locator('#prepare')).to_be_hidden()
+    manager.go_back()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     expect(manager.locator('#navMeetings')).to_have_attribute('aria-current','page')
     assert manager.evaluate('location.hash')==f'#/reuniones/{sid}'
     manager.evaluate("location.hash='#/diccionario/terminos'")
@@ -244,13 +246,79 @@ def validate_routes_browser(manager,widget,evidence):
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'shell-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
-    # Discreet mode disables the content sections.
+    # Discreet mode covers the content; the dialog sections are disabled, Dictados stays reachable.
     widget.locator('#discretion').click()
-    expect(manager.locator('#showDictations')).to_be_disabled()
+    expect(manager.locator('#showDictionary')).to_be_disabled()
+    expect(manager.locator('#showDictations')).to_be_enabled()
     expect(manager.locator('#sessionList')).to_be_hidden()
     manager.screenshot(path=str(evidence/'shell-private.png'))
     widget.locator('#discretion').click()
-    expect(manager.locator('#showDictations')).to_be_enabled()
+    expect(manager.locator('#showDictionary')).to_be_enabled()
+
+
+def validate_dictations_browser(manager,widget,evidence):
+    # CHG-011: Dictados as a list → detail section, fed by the real store and /ws.
+    from datetime import datetime,timedelta
+    import numpy as np
+    store=app.dictation_store
+    old=store.save('Dictado viejo sin micrófono\nsegunda línea',12.4,model=None,language='es')
+    path=store.folder()/f"{old['id']}.json";data=json.loads(path.read_text(encoding='utf-8'));data.pop('mic',None)
+    data['created_at']=(datetime.now()-timedelta(days=1)).isoformat(timespec='seconds');path.write_text(json.dumps(data),encoding='utf-8')
+    new=store.save('Hola, te escribo para confirmar la reunión del jueves',42,model='fake',language='es',mic='BRIO 4K',target_app='Code.exe')
+    store.save_audio(new['id'],np.zeros(16000,dtype=np.float32))
+    manager.locator('#showDictations').click()
+    expect(manager.locator('[data-panel=dictados]')).to_be_visible()
+    expect(manager.locator('#dictationList .list-group-label')).to_have_text(['Hoy','Ayer'])
+    expect(manager.locator(f'[data-dictation-id="{new["id"]}"]')).to_have_attribute('aria-selected','true')
+    assert manager.evaluate('location.hash')==f'#/dictados/{new["id"]}'
+    expect(manager.locator('#dictationText')).to_have_text('Hola, te escribo para confirmar la reunión del jueves')
+    expect(manager.locator('#dictationData')).to_contain_text('BRIO 4K')
+    expect(manager.locator('#dictationData')).to_contain_text('Code.exe')
+    expect(manager.locator('#dictationAudio')).to_be_visible()
+    manager.screenshot(path=str(evidence/'dictations.png'))
+    # Keyboard: one tab stop, arrows move, Enter opens.
+    manager.locator(f'[data-dictation-id="{new["id"]}"]').focus();manager.keyboard.press('ArrowDown');manager.keyboard.press('Enter')
+    expect(manager.locator('#dictationText')).to_contain_text('Dictado viejo sin micrófono')
+    expect(manager.locator('#dictationData dd').nth(1)).to_have_text('—')
+    expect(manager.locator('#dictationAudioNote')).to_have_text('Sin audio')
+    manager.context.grant_permissions(['clipboard-read','clipboard-write'])
+    manager.locator('#copyDictation').click();expect(manager.locator('#notice')).to_have_text('Dictado copiado')
+    # Retention menu and the settings dialog.
+    manager.locator('#dictationRetentionButton').click()
+    manager.locator('#dictationRetentionMenu [data-days="90"]').click()
+    expect(manager.locator('#dictationRetentionLabel')).to_have_text('Audio: 90 días')
+    assert app.settings.load()['dictation_retention_days']==90
+    manager.locator('#dictationMenuButton').click();manager.locator('#openDictationSettings').click()
+    expect(manager.locator('#dictationSettingsDialog')).to_be_visible()
+    expect(manager.locator('#dictationRetention')).to_have_value('90')
+    manager.get_by_label('Cerrar ajustes de dictado').click()
+    expect(manager.locator('#showDictations')).to_have_attribute('aria-current','page')
+    # A finished dictation appears on top without reloading.
+    fresh=store.save('Dictado recién terminado',3,model='fake',mic='BRIO 4K')
+    app.broadcast({'type':'dictation','state':'done','message':'Listo'})
+    expect(manager.locator('#dictationList [role=option]').first).to_contain_text('Dictado recién terminado')
+    # Borrar… confirms and removes it.
+    manager.locator(f'[data-dictation-id="{fresh["id"]}"]').click()
+    manager.locator('#dictationItemMenuButton').click();manager.locator('#deleteDictation').click()
+    with patch('app.trash.send_to_trash',side_effect=lambda paths:[os.remove(p) for p in paths]):
+        confirm_app_dialog(manager,'Borrar')
+        expect(manager.locator(f'[data-dictation-id="{fresh["id"]}"]')).to_have_count(0)
+    # Discreet mode covers the section and stops the audio.
+    manager.locator(f'[data-dictation-id="{new["id"]}"]').click()
+    manager.evaluate("document.getElementById('dictationAudio').play().catch(()=>{})")
+    widget.locator('#discretion').click()
+    expect(manager.locator('#privacyCover')).to_be_visible()
+    expect(manager.locator('#dictationList')).to_be_hidden()
+    assert manager.evaluate("document.getElementById('dictationAudio').paused")
+    widget.locator('#discretion').click()
+    manager.set_viewport_size({'width':760,'height':500})
+    assert manager.evaluate('document.body.scrollWidth <= innerWidth')
+    manager.screenshot(path=str(evidence/'dictations-760.png'))
+    manager.set_viewport_size({'width':1100,'height':760})
+    manager.evaluate("location.hash='#/dictados/'+'0'.repeat(8)")
+    expect(manager.locator('#notice')).to_have_text('Ese dictado ya no existe')
+    manager.locator('#navMeetings').click()
+    expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
 
 
 def validate_dictionary_browser(manager,widget,evidence):
@@ -430,6 +498,7 @@ def validate_browser(url, evidence, provider_url):
         # The named target must reuse the existing manager tab.
         count=len(context.pages); widget.locator('#sessions').click(); manager.wait_for_timeout(150); assert len(context.pages)==count
         validate_routes_browser(manager,widget,evidence)
+        validate_dictations_browser(manager,widget,evidence)
         validate_dictionary_browser(manager,widget,evidence)
         validate_review_browser(manager,widget,evidence)
         validate_session_edits_browser(manager,widget,evidence)

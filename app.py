@@ -2562,7 +2562,11 @@ def toggle_dictation():
 
 @app.get("/dictations")
 def list_dictations(q: str = Query("", max_length=200), page: int = Query(0, ge=0)):
-    return dictation_store.list(q, page)
+    data = dictation_store.list(q, page)
+    # A readable model name for the detail; the record keeps the id it was made with.
+    data["items"] = [{**item, "model_label": models.short_label(item.get("model")) if item.get("model") else None}
+                     for item in data["items"]]
+    return data
 
 
 @app.get("/dictations/{dictation_id}/audio")

@@ -1,92 +1,86 @@
-/* Dictation history and settings. Dictating itself happens with the global shortcut, not here. */
+/* Dictados section (CHG-011): list by day → detail with text, audio and data. Dictating happens with the global
+   shortcut, not here. The section is shown by manager.js (showSection) through window.showDictations(id). */
 (() => {
-  const dialog = $('dictationsDialog');
-  let page = 0, items = [], total = 0, query = '', searchTimer, request = 0, hotkeyLabel = 'Ctrl+D', pendingHotkey = null, retentionDays = 30;
+  const panel = document.querySelector('[data-panel="dictados"]'), audioEl = $('dictationAudio');
+  let page = 0, items = [], total = 0, query = '', searchTimer, request = 0, hotkeyLabel = 'Ctrl+D', pendingHotkey = null;
+  let retentionDays = 30, current = null, wanted = null, loaded = false, busy = false;
+  const visible = () => !panel.hidden;
+  const LANGUAGES = {es:'Español', en:'Inglés'};
 
-  function friendlyDate(value) {
-    const date = new Date(value); if (isNaN(date)) return '';
-    const today = new Date(), yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-    const time = date.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
-    if (date.toDateString() === today.toDateString()) return `Hoy ${time}`;
-    if (date.toDateString() === yesterday.toDateString()) return `Ayer ${time}`;
-    return dateText(value);
-  }
-  const duration = seconds => { const n = Math.round(seconds || 0); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+  function firstLine(item) { return (item.text || '').split('\n').find(line => line.trim())?.trim() || 'Dictado sin texto'; }
+  function retentionText(days) { return days === 0 ? 'Audio: no se guarda' : days === 365 ? 'Audio: 1 año' : `Audio: ${days} ${days === 1 ? 'día' : 'días'}`; }
 
-  function card(item) {
-    const article = document.createElement('article'); article.className = 'dictation-card';
-    const meta = document.createElement('div'); meta.className = 'dictation-meta';
-    const when = document.createElement('span'); when.textContent = `${friendlyDate(item.created_at)} · ${duration(item.duration)}`;
-    const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Copiar';
-    copy.setAttribute('aria-label', `Copiar dictado de ${friendlyDate(item.created_at)}`);
-    copy.onclick = () => navigator.clipboard.writeText(item.text).then(() => notify('Dictado copiado')).catch(error);
-    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'danger'; remove.textContent = 'Borrar';
-    remove.setAttribute('aria-label', `Borrar dictado de ${friendlyDate(item.created_at)}`);
-    remove.onclick = async () => {
-      if (!await ui.confirm({title:'¿Borrar este dictado?', message:'Irá a la papelera', confirmLabel:'Borrar', danger:true})) return;
-      try { await api(`/dictations/${encodeURIComponent(item.id)}`, 'DELETE'); notify('Dictado enviado a la papelera'); await load(true); } catch (e) { error(e); }
-    };
-    const actions = [];
-    if (item.status === 'untranscribed') {
-      const badge = document.createElement('b'); badge.className = 'dictation-badge'; badge.textContent = 'Sin transcribir';
-      actions.push(badge);
-    }
-    let player = null;
-    if (item.audio) {
-      const play = document.createElement('button'); play.type = 'button'; play.className = 'icon-button'; play.innerHTML = Icons.svg('play');
-      play.setAttribute('aria-label', `Escuchar dictado de ${friendlyDate(item.created_at)}`);
-      play.onclick = () => {
-        if (!player) {
-          player = document.createElement('audio'); player.controls = true; player.preload = 'metadata';
-          player.src = `/dictations/${encodeURIComponent(item.id)}/audio`; article.append(player);
-          player.play().catch(() => {});
-        } else { player.hidden = !player.hidden; if (player.hidden) player.pause(); }
-      };
-      const again = document.createElement('button'); again.type = 'button'; again.textContent = 'Volver a transcribir';
-      if (item.status === 'untranscribed') again.className = 'primary';
-      again.onclick = async () => {
-        again.disabled = true; again.textContent = 'Transcribiendo…';
-        try { const updated = await api(`/dictations/${encodeURIComponent(item.id)}/retranscribe`, 'POST');
-              Object.assign(item, updated); article.replaceWith(card(item)); notify(updated.text ? 'Texto actualizado' : 'No se detectó voz'); }
-        catch (e) { again.disabled = false; again.textContent = 'Volver a transcribir'; notify(e.message); }
-      };
-      actions.push(play, again);
-    }
-    if (!item.text) copy.disabled = true;
-    meta.append(when, ...actions, copy, remove);
-    const text = document.createElement('p'); text.className = 'dictation-text';
-    text.textContent = item.text || 'El audio está guardado; pulsa «Volver a transcribir».';
-    if (!item.text) text.classList.add('muted');
-    article.append(meta, text);
-    if (!item.audio && item.audio_purged_at) {
-      const gone = document.createElement('p'); gone.className = 'hint'; gone.textContent = `Audio borrado tras ${retentionDays} días`;
-      article.append(gone);
-    }
-    if ((item.text || '').length > 220 || (item.text || '').split('\n').length > 3) {
-      const more = document.createElement('button'); more.type = 'button'; more.className = 'dictation-more'; more.textContent = 'Ver más';
-      more.onclick = () => { const open = article.classList.toggle('expanded'); more.textContent = open ? 'Ver menos' : 'Ver más'; };
-      article.append(more);
-    }
-    return article;
-  }
-
-  function render() {
-    const list = $('dictationList'); list.replaceChildren(...items.map(card));
+  function renderList() {
+    const list = $('dictationList'), hadFocus = list.contains(document.activeElement);
+    list.replaceChildren();
     if (!items.length) {
-      $('dictationStatus').textContent = query ? `Ningún dictado contiene “${query}”` : `Aún no tienes dictados. Pulsa ${hotkeyLabel} en cualquier aplicación para empezar`;
-    } else {
-      $('dictationStatus').textContent = total === 1 ? '1 dictado' : `${total} dictados`;
+      list.append(query ? listEmpty('Ningún dictado coincide', 'Prueba con otra búsqueda')
+                        : listEmpty('Aún no hay dictados', `Pulsa ${hotkeyLabel} en cualquier aplicación para dictar`));
     }
+    let group = null, label = null;
+    items.forEach(item => {
+      const day = dayLabel(item.created_at);
+      if (day !== label) {
+        label = day; group = document.createElement('div'); group.className = 'list-group'; group.setAttribute('role', 'group');
+        const heading = document.createElement('div'); heading.className = 'list-group-label'; heading.textContent = day; heading.id = 'dday-' + list.children.length;
+        group.setAttribute('aria-labelledby', heading.id); group.append(heading); list.append(group);
+      }
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'session-row dictation-row'; row.setAttribute('role', 'option');
+      row.dataset.dictationId = item.id; row.tabIndex = -1; row.setAttribute('aria-selected', String(item.id === current?.id));
+      const line = document.createElement('span'); line.className = 'row-line';
+      const title = document.createElement('span'); title.className = 'row-title'; title.textContent = firstLine(item);
+      const time = document.createElement('span'); time.className = 'row-time tabular'; time.textContent = hourText(item.created_at); line.append(title, time);
+      const meta = document.createElement('span'); meta.className = 'row-meta tabular';
+      meta.textContent = [clock(item.duration), item.status === 'untranscribed' ? 'Sin transcribir' : ''].filter(Boolean).join(' · ');
+      row.append(line, meta); row.onclick = () => select(item.id, true); group.append(row);
+    });
+    const options = [...list.querySelectorAll('[role=option]')];
+    const focusable = options.find(o => o.dataset.dictationId === current?.id) || options[0];
+    if (focusable) { focusable.tabIndex = 0; if (hadFocus) focusable.focus(); }
     $('dictationMore').hidden = items.length >= total;
+    $('dictationStatus').textContent = total === 1 ? '1 dictado' : `${total} dictados`;
+  }
+
+  function row(term, value) {
+    const dt = document.createElement('dt'); dt.textContent = term;
+    const dd = document.createElement('dd'); dd.textContent = value || '—'; return [dt, dd];
+  }
+  function renderDetail() {
+    $('dictationEmpty').hidden = !!current; $('dictationView').hidden = !current;
+    if (!current) { audioEl.pause(); audioEl.removeAttribute('src'); return; }
+    const item = current;
+    $('dictationMeta').textContent = [dayLabel(item.created_at), hourText(item.created_at), clock(item.duration)].join(' · ');
+    $('dictationBadge').hidden = item.status !== 'untranscribed';
+    $('dictationText').textContent = item.text || 'El audio está guardado; usa Volver a transcribir.';
+    $('dictationText').classList.toggle('muted', !item.text);
+    $('copyDictation').disabled = !item.text || privateView;
+    const src = item.audio ? `/dictations/${encodeURIComponent(item.id)}/audio` : '';
+    if (audioEl.dataset.id !== item.id) { audioEl.pause(); if (src) audioEl.src = src; else audioEl.removeAttribute('src'); audioEl.dataset.id = item.id; }
+    audioEl.hidden = !src;
+    $('dictationAudioNote').hidden = !!src;
+    $('dictationAudioNote').textContent = item.audio_purged_at ? `Audio borrado tras ${retentionDays} ${retentionDays === 1 ? 'día' : 'días'}` : 'Sin audio';
+    $('retranscribeDictation').disabled = !item.audio || busy || privateView;
+    $('retranscribeDictation').textContent = busy ? 'Transcribiendo…' : 'Volver a transcribir';
+    $('deleteDictation').disabled = privateView;
+    const language = item.language === undefined ? null : item.language === null || item.language === '' ? 'Automático' : LANGUAGES[item.language] || item.language;
+    $('dictationData').replaceChildren(...row('Duración', clock(item.duration)), ...row('Micrófono', item.mic), ...row('Modelo', item.model_label || item.model),
+      ...row('Idioma', language), ...row('Se pegó en', item.target_app));
+  }
+
+  function select(id, user = false) {
+    current = items.find(item => item.id === id) || null; renderList(); renderDetail();
+    if (user || visible()) route.go(route.format('dictados', current?.id), {replace:true});
   }
 
   async function load(reset = false) {
-    if (reset) { page = 0; items = []; }
+    if (reset) page = 0;
     const mine = ++request;
     const data = await api(`/dictations?q=${encodeURIComponent(query)}&page=${page}`);
     if (mine !== request) return;
-    items = reset || page === 0 ? data.items : items.concat(data.items);
-    total = data.total; render();
+    items = page === 0 ? data.items : items.concat(data.items);
+    total = data.total; loaded = true;
+    if (current) current = items.find(item => item.id === current.id) || null;
+    renderList(); renderDetail();
   }
 
   async function loadSettings() {
@@ -97,16 +91,59 @@
     $('dictationSounds').checked = config.sounds; $('dictationLanguage').value = config.language;
     $('dictationEnabled').checked = config.enabled;
     retentionDays = config.retention_days; $('dictationRetention').value = config.retention_days;
+    $('dictationRetentionLabel').textContent = retentionText(retentionDays);
+    document.querySelectorAll('#dictationRetentionMenu [data-days]').forEach(option => option.setAttribute('aria-checked', String(+option.dataset.days === retentionDays)));
     $('dictationSettingsError').textContent = config.hotkey_error || (config.available ? '' : 'Los atajos globales solo funcionan en Windows.');
   }
 
-  window.openDictations = async () => {
-    if (privateView) return;
-    player.pause(); if (!dialog.open) dialog.showModal();
-    try { await Promise.all([loadSettings(), load(true)]); } catch (e) { $('dictationStatus').textContent = e.message; }
+  // Called by manager.js when the route is #/dictados[/<id>].
+  window.showDictations = async (id = null) => {
+    wanted = id;
+    try {
+      await Promise.all([loadSettings(), load(true)]);  // fresh each time the section is shown
+      const target = wanted && items.find(item => item.id === wanted);
+      if (wanted && !target) notify('Ese dictado ya no existe');
+      select(target ? target.id : current?.id || items[0]?.id || null);
+    } catch (e) { error(e); }
   };
+  document.addEventListener('section-hidden', event => { if (event.detail === 'dictados') audioEl.pause(); });
+  document.addEventListener('privacy-changed', () => { if (privateView) audioEl.pause(); renderDetail(); });
+  audioEl.onplay = () => { if (privateView) audioEl.pause(); };
+
+  listKeys($('dictationList'));
   $('dictationSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { query = $('dictationSearch').value.trim(); load(true).catch(error); }, 250); };
   $('dictationMore').onclick = () => { page += 1; load().catch(error); };
+  $('copyDictation').onclick = () => { if (!privateView && current?.text) navigator.clipboard.writeText(current.text).then(() => notify('Dictado copiado')).catch(error); };
+  $('retranscribeDictation').onclick = async () => {
+    if (!current || busy || privateView) return;
+    const item = current; busy = true; renderDetail();
+    try { const updated = await api(`/dictations/${encodeURIComponent(item.id)}/retranscribe`, 'POST');
+          Object.assign(item, updated); notify(updated.text ? 'Texto actualizado' : 'No se detectó voz'); }
+    catch (e) { notify(e.message); }
+    finally { busy = false; renderList(); renderDetail(); }
+  };
+  $('deleteDictation').onclick = async () => {
+    if (!current || privateView) return;
+    const item = current;
+    if (!await ui.confirm({title:'¿Borrar este dictado?', message:'Irá a la papelera junto con su audio', confirmLabel:'Borrar', danger:true})) return;
+    try {
+      await api(`/dictations/${encodeURIComponent(item.id)}`, 'DELETE'); notify('Dictado enviado a la papelera');
+      const index = items.findIndex(other => other.id === item.id);
+      current = items[index + 1] || items[index - 1] || null;
+      await load(true); select(current?.id || null);
+    } catch (e) { error(e); }
+  };
+  document.querySelectorAll('#dictationRetentionMenu [data-days]').forEach(option => option.onclick = async () => {
+    try { await api('/dictation-settings', 'POST', {retention_days:+option.dataset.days}); await loadSettings(); renderDetail();
+          notify(retentionDays ? `El audio se guardará ${retentionText(retentionDays).slice(7)}` : 'El audio de los dictados nuevos no se guardará'); }
+    catch (e) { error(e); }
+  });
+  $('openDictationSettings').onclick = async () => {
+    try { await loadSettings(); $('dictationSettingsDialog').showModal(); } catch (e) { error(e); }
+  };
+  ui.menu($('dictationRetentionButton'), $('dictationRetentionMenu'));
+  ui.menu($('dictationMenuButton'), $('dictationMenu'));
+  ui.menu($('dictationItemMenuButton'), $('dictationItemMenu'));
 
   const KEY_NAMES = {' ':'space', Enter:'enter', Tab:'tab'};
   $('dictationHotkey').onkeydown = event => {
@@ -134,11 +171,12 @@
       $('dictationSettingsError').textContent = 'Escribe un número de días entre 0 y 3650'; return;
     }
     if (pendingHotkey) body.hotkey = pendingHotkey;
-    try { await api('/dictation-settings', 'POST', body); await loadSettings(); render(); notify('Ajustes de dictado guardados'); }
+    try { await api('/dictation-settings', 'POST', body); await loadSettings(); renderList(); renderDetail(); notify('Ajustes de dictado guardados'); }
     catch (e) { $('dictationSettingsError').textContent = e.message; }
   };
 
+
   window.onDictation = data => {
-    if (data.state === 'done' && dialog.open) load(true).catch(error);
+    if (['done', 'retranscribed'].includes(data.state) && loaded) load(true).catch(error);
   };
 })();

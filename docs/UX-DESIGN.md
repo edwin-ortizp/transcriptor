@@ -19,8 +19,9 @@ _Última actualización: 2026-12-09_
 - Al volver a una sección se recupera la última selección.
 - Una ruta desconocida lleva a Reuniones. Si la reunión de la ruta ya no existe, se avisa «Esa reunión ya no existe» y se abre la primera.
 - Seleccionar una reunión o una pestaña reescribe la ruta sin crear una entrada de historial; los clics en la barra lateral sí la crean.
-- Hasta CHG-011, CHG-012 y CHG-013, Dictados, Diccionario y Ajustes se abren como diálogos sobre Reuniones: la barra lateral los marca y al cerrarlos vuelve a la reunión.
-- En modo discreto, Dictados, Diccionario y Ajustes quedan deshabilitados; la lista y el detalle se ocultan.
+- Reuniones y Dictados son secciones con su propia lista y detalle (`#/dictados/<id>`, CHG-011). Hasta CHG-012 y CHG-013, Diccionario y Ajustes se abren como diálogos sobre la sección actual: la barra lateral los marca y al cerrarlos vuelve a ella.
+- En modo discreto, la tapa «Contenido oculto» cubre la sección visible (Reuniones o Dictados) y se puede seguir navegando entre ellas; Diccionario y Ajustes quedan deshabilitados.
+- Las herramientas propias de una sección van en su cabecera junto al título (en Dictados, «Audio: 30 días ▾» y ⋯ «Ajustes de dictado…»). «Preparar sesión» solo aparece en Reuniones.
 - El **estado de captura** (punto, tiempo, título, Pausar/Reanudar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso. Terminar pide confirmación: «¿Terminar la reunión? / Se guardará y dejará de grabar». El título lleva a esa reunión.
 
 ## Anatomía

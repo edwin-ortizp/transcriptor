@@ -35,7 +35,7 @@ _Última actualización: 2026-12-09_
 Se dice en el momento de decidir, en una sola línea:
 - Al preparar una sesión: «El audio se guarda solo en este equipo».
 - En Análisis: «El texto se envía a tu proveedor de IA solo cuando pulsas Analizar».
-- En Dictado: «Los dictados se guardan N días y luego se borran».
+- En Dictado: «El audio se guarda N días; el texto se conserva». Lo que se borra es el audio, nunca el texto.
 
 ## 7. Mensajes de error
 Se dice qué pasó y qué hacer, sin culpar ni mostrar códigos al usuario: «No se encontró el micrófono. Elige otro en Ajustes › Captura y audio». Los detalles técnicos van en Ajustes › Diagnóstico.

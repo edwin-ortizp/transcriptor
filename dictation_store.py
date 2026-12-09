@@ -56,21 +56,21 @@ class DictationStore:
             candidate = base[:-3] + f'{ms:03d}'
         return candidate, stamp
 
-    def save(self, text, duration, model=None, language=None, target_app=None, pasted=None, status='done'):
+    def save(self, text, duration, model=None, language=None, target_app=None, pasted=None, status='done', mic=None):
         with self.lock:
             dictation_id, stamp = self._new_id()
             record = {'id': dictation_id, 'created_at': stamp.isoformat(timespec='seconds'),
                       'duration': round(float(duration), 2), 'text': text, 'model': model,
-                      'language': language, 'target_app': target_app, 'pasted': pasted,
+                      'language': language, 'mic': mic, 'target_app': target_app, 'pasted': pasted,
                       'status': status, 'audio': None}
             recording.atomic_json(self.folder() / f'{dictation_id}.json', record)
             if status == 'done':
                 self.last = record
             return record
 
-    def create(self, duration, model=None, language=None):
+    def create(self, duration, model=None, language=None, mic=None):
         """A placeholder written before transcribing, so the audio is never orphaned."""
-        return self.save('', duration, model=model, language=language, status='pending')
+        return self.save('', duration, model=model, language=language, status='pending', mic=mic)
 
     # --- audio -----------------------------------------------------------------------------
     def save_audio(self, dictation_id, samples):

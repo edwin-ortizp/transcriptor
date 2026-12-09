@@ -31,10 +31,15 @@
     <span class="capture-dot" aria-hidden="true"></span><span id="captureState">Listo</span><span id="captureTime" class="tabular" aria-hidden="true"></span><button id="captureTitle" type="button" class="link" title="Abrir la reunión en curso"></button>
     <button id="capturePause" type="button">Pausar</button><button id="captureStop" type="button">Terminar</button>
   </div>
+  <div class="section-tools" data-for="dictados" hidden>
+    <span class="menu-anchor"><button id="dictationRetentionButton" type="button" class="menu-button"><span id="dictationRetentionLabel">Audio: 30 días</span><span data-icon="chevron-down"></span></button><div id="dictationRetentionMenu" class="ui-menu" role="menu" aria-label="Cuánto se guarda el audio" hidden>
+      <button type="button" role="menuitemradio" data-days="0" aria-checked="false">No guardar audio</button><button type="button" role="menuitemradio" data-days="7" aria-checked="false">7 días</button><button type="button" role="menuitemradio" data-days="30" aria-checked="false">30 días</button><button type="button" role="menuitemradio" data-days="90" aria-checked="false">90 días</button><button type="button" role="menuitemradio" data-days="365" aria-checked="false">1 año</button></div></span>
+    <span class="menu-anchor"><button id="dictationMenuButton" type="button" class="icon-only" aria-label="Más acciones de dictados" title="Más acciones" data-icon="more"></button><div id="dictationMenu" class="ui-menu" role="menu" hidden><button id="openDictationSettings" type="button" role="menuitem">Ajustes de dictado…</button></div></span>
+  </div>
   <button id="prepare" type="button" class="primary">Preparar sesión</button>
 </header>
-<main class="workspace">
-  <div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
+<div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
+<main class="workspace" data-panel="reuniones">
   <aside class="list-pane">
     <div class="list-tools">
       <input id="search" type="search" placeholder="Buscar reuniones" aria-label="Buscar reuniones">
@@ -75,6 +80,26 @@
         <div id="reviewRows"></div><div class="dictionary-pagination"><button id="reviewPrev">Anterior</button><span id="reviewPage"></span><button id="reviewNext">Siguiente</button></div>
       </section>
     </div>
+  </section>
+</main>
+<main class="workspace" data-panel="dictados" hidden>
+  <aside class="list-pane">
+    <div class="list-tools"><input id="dictationSearch" type="search" placeholder="Buscar dictados" aria-label="Buscar dictados"></div>
+    <div id="dictationList" role="listbox" aria-label="Dictados guardados"></div>
+    <div class="list-more"><button type="button" id="dictationMore" hidden>Cargar más</button></div>
+    <div id="dictationStatus" class="visually-hidden" role="status" aria-live="polite"></div>
+  </aside>
+  <section id="dictationDetail" class="dictation-detail">
+    <div id="dictationEmpty" class="detail-empty"><span class="empty-icon" data-icon="dictation"></span><h2>Elige un dictado</h2><p>Su texto y sus datos aparecen aquí</p></div>
+    <article id="dictationView" hidden>
+      <div class="dictation-head"><div id="dictationMeta" class="session-meta tabular"></div><span id="dictationBadge" class="dictation-badge" hidden>Sin transcribir</span>
+        <button id="copyDictation" type="button">Copiar</button>
+        <span class="menu-anchor"><button id="dictationItemMenuButton" type="button" class="icon-only" aria-label="Más acciones del dictado" title="Más acciones" data-icon="more"></button><div id="dictationItemMenu" class="ui-menu" role="menu" hidden><button id="retranscribeDictation" type="button" role="menuitem">Volver a transcribir</button><hr><button id="deleteDictation" type="button" role="menuitem" class="danger">Borrar…</button></div></span></div>
+      <p id="dictationText" class="dictation-text"></p>
+      <audio id="dictationAudio" controls preload="metadata" hidden></audio>
+      <p id="dictationAudioNote" class="hint" hidden></p>
+      <dl id="dictationData" class="dictation-data tabular"></dl>
+    </article>
   </section>
 </main>
 </div>
@@ -193,14 +218,9 @@
   <div id="templateError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button type="button" id="templateDelete" class="danger">Eliminar</button><span></span><button type="button" id="templateSaveNew">Guardar como formato nuevo</button><button id="templateSave" class="primary">Guardar cambios</button></div>
 </form></dialog>
-<dialog id="dictationsDialog">
- <div class="dialog-heading"><div><div class="eyebrow">Lo que dictaste con el atajo</div><h2>Dictados</h2></div><button class="close-dialog" aria-label="Cerrar dictados" data-icon="close"></button></div>
- <div class="dialog-body">
-  <input id="dictationSearch" type="search" placeholder="Buscar en dictados…" aria-label="Buscar en dictados">
-  <div id="dictationStatus" class="hint" role="status" aria-live="polite"></div>
-  <div id="dictationList" aria-label="Dictados guardados"></div>
-  <div class="dictionary-pagination"><button type="button" id="dictationMore" hidden>Cargar más</button></div>
-  <details id="dictationSettings"><summary>Ajustes de dictado</summary><form id="dictationSettingsForm">
+<dialog id="dictationSettingsDialog">
+ <div class="dialog-heading"><div><div class="eyebrow">Atajo, pegado y audio</div><h2>Ajustes de dictado</h2></div><button class="close-dialog" aria-label="Cerrar ajustes de dictado" data-icon="close"></button></div>
+ <div class="dialog-body"><form id="dictationSettingsForm">
    <label for="dictationHotkey">Atajo para dictar</label><input id="dictationHotkey" readonly placeholder="Pulsa la combinación" aria-describedby="dictationHotkeyHint">
    <p id="dictationHotkeyHint" class="hint">Haz clic en el campo y pulsa la combinación, por ejemplo Ctrl+D. Mientras el Transcriptor esté abierto, ese atajo deja de llegar a las demás aplicaciones. Ctrl+Alt+V vuelve a pegar el último dictado y Esc cancela mientras grabas.</p>
    <fieldset class="dictation-radios"><legend>Al terminar</legend>
@@ -213,8 +233,7 @@
    <label class="check"><input id="dictationEnabled" type="checkbox"> Dictado activado</label>
    <div id="dictationSettingsError" class="error" role="status"></div>
    <div class="button-row"><button class="primary" id="saveDictationSettings">Guardar ajustes</button></div>
-  </form></details>
- </div>
+  </form></div>
 </dialog>
 <dialog id="deleteDialog"><form id="deleteForm">
  <div class="dialog-heading"><h2>Eliminar reunión</h2><button type="button" class="close-dialog" aria-label="Cerrar eliminación" data-icon="close"></button></div>

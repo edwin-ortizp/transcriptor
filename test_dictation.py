@@ -1,4 +1,5 @@
 """Dictation cycle, history and paste decisions, with doubles for microphone, engine and Win32."""
+import json
 import os
 import tempfile
 import threading
@@ -152,6 +153,7 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(saved[0]['pasted'], 'cursor')
         self.assertEqual(saved[0]['target_app'], 'OUTLOOK.EXE')
         self.assertEqual(saved[0]['language'], 'es')
+        self.assertEqual(saved[0]['mic'], 'Logitech BRIO')  # shown in Dictados (CHG-011)
         self.assertEqual(self.h.recording_flags[0], True)
         self.assertFalse(self.h.recording_flags[-1])
         self.assertEqual(self.h.sounds, ['start', 'stop'])
@@ -266,6 +268,16 @@ class StoreTest(unittest.TestCase):
     def add(self, text, minutes):
         self.now = datetime(2026, 12, 9, 10, 0, 0) + timedelta(minutes=minutes)
         return self.store.save(text, 1.5)
+
+    def test_mic_is_saved_and_old_records_still_list(self):
+        record = self.store.save('Con micrófono', 2, model='multi_turbo', mic='BRIO 4K')
+        self.assertEqual(self.store.get(record['id'])['mic'], 'BRIO 4K')
+        old = self.add('Dictado viejo', 3)
+        path = Path(self.folder.name) / 'dictados' / f"{old['id']}.json"
+        data = json.loads(path.read_text(encoding='utf-8')); data.pop('mic'); path.write_text(json.dumps(data), encoding='utf-8')
+        items = {r['text']: r for r in self.store.list()['items']}
+        self.assertNotIn('mic', items['Dictado viejo'])
+        self.assertEqual(items['Con micrófono']['mic'], 'BRIO 4K')
 
     def test_save_list_search_and_page(self):
         self.add('Reunión del jueves', 0)
@@ -492,8 +504,12 @@ class RoutesTest(unittest.TestCase):
     def test_list_search_and_delete(self):
         store = self.app.dictation_store
         first = store.save('Hola Juan', 1)
-        store.save('Informe de ventas', 2)
-        self.assertEqual(self.client.get('/dictations').json()['total'], 2)
+        store.save('Informe de ventas', 2, model='multi_turbo')
+        listing = self.client.get('/dictations').json()
+        self.assertEqual(listing['total'], 2)
+        labels = {i['text']: i['model_label'] for i in listing['items']}
+        self.assertEqual(labels['Hola Juan'], None)  # old dictations without a model show «—»
+        self.assertTrue(labels['Informe de ventas'])
         found = self.client.get('/dictations', params={'q': 'juan'}).json()
         self.assertEqual([i['text'] for i in found['items']], ['Hola Juan'])
         with patch('app.trash.send_to_trash', side_effect=lambda paths: [os.remove(p) for p in paths]):

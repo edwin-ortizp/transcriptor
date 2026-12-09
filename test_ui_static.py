@@ -157,5 +157,27 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn('grid-template-columns: 56px minmax(0, 1fr)', css)
 
 
+    def test_dictations_section(self):
+        """CHG-011: Dictados is a panel of the main window, not a dialog."""
+        html = read('manager.html')
+        self.assertNotIn('id="dictationsDialog"', html)
+        self.assertIn('<main class="workspace" data-panel="reuniones">', html)
+        self.assertIn('<main class="workspace" data-panel="dictados" hidden>', html)
+        self.assertIn('<dialog id="dictationSettingsDialog">', html)
+        self.assertIn('id="dictationList" role="listbox"', html)
+        self.assertIn('placeholder="Buscar dictados"', html)
+        self.assertIn('>Ajustes de dictado…</button>', html)
+        self.assertIn('>Borrar…</button>', html)
+        days = re.findall(r'role="menuitemradio" data-days="(\d+)"', html)
+        self.assertEqual(days, ['0', '7', '30', '90', '365'])
+        # The privacy cover sits outside every panel, so it covers whichever is shown.
+        self.assertLess(html.index('id="privacyCover"'), html.index('data-panel="reuniones"'))
+        script = read('dictations.js')
+        for text in ('Aún no hay dictados', 'Ningún dictado coincide', 'Ese dictado ya no existe', 'Dictado copiado',
+                     "title:'¿Borrar este dictado?'", 'Se pegó en', 'Micrófono'):
+            self.assertIn(text, script)
+        self.assertIn("section === 'reuniones' || section === 'dictados'", read('router.js'))
+
+
 if __name__ == '__main__':
     unittest.main()

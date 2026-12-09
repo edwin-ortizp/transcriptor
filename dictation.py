@@ -330,7 +330,7 @@ class DictationController:
         if len(samples):
             # The audio goes to disk before transcribing: an engine failure or a crash keeps it.
             try:
-                record = self.store.create(duration, model=model_id, language=language)
+                record = self.store.create(duration, model=model_id, language=language, mic=self.mic_name)
                 self.store.save_audio(record['id'], samples)
             except Exception as exc:
                 self._emit('error', f'No se pudo guardar el audio del dictado: {exc}')
@@ -366,7 +366,8 @@ class DictationController:
             if record:
                 record = self.store.update(record['id'], text=text, status='done', target_app=target)
             else:
-                record = self.store.save(text, duration, model=model_id, language=language, target_app=target)
+                record = self.store.save(text, duration, model=model_id, language=language, target_app=target,
+                                         mic=self.mic_name)
         except Exception as exc:
             record = None
             self._emit('error', f'No se pudo guardar el dictado en el historial: {exc}')
