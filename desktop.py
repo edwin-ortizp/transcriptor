@@ -1,7 +1,7 @@
 """Two native windows, one tray icon and explicit application shutdown."""
 import threading
 
-INDICATOR = (260, 48)
+INDICATOR = (380, 78)
 HIDE_AFTER = {'done': 1.5, 'empty': 4, 'cancelled': 1.5, 'error': 5}
 
 
@@ -125,8 +125,8 @@ class Desktop:
         if self._indicator_timer:
             self._indicator_timer.cancel()
             self._indicator_timer = None
-        if state == 'recording' and message.get('seconds'):
-            return  # already shown; the page updates the timer itself
+        if state == 'recording' and not message.get('start'):
+            return  # level, timer and preview updates belong to the page, not the window
         if state == 'recording':
             area = self.work_area()
             if area:

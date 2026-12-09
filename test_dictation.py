@@ -34,12 +34,12 @@ class FakeRecorder:
             time.sleep(0.005)
             return np.zeros((0, 1), dtype=np.float32)
         time.sleep(0.001)
-        return np.full((numframes, 1), 0.1, dtype=np.float32)
+        return np.full((numframes, 1), self.mic.amplitude, dtype=np.float32)
 
 
 class FakeMic:
-    def __init__(self, fail=False, limit=None):
-        self.fail, self.limit, self.reads = fail, limit, 0
+    def __init__(self, fail=False, limit=None, name='Logitech BRIO', amplitude=0.1):
+        self.fail, self.limit, self.reads, self.name, self.amplitude = fail, limit, 0, name, amplitude
 
     def recorder(self, samplerate):
         return FakeRecorder(self)
@@ -49,9 +49,13 @@ class FakeEngine:
     def __init__(self, text='hola mundo', chunk=(3.0, 12.0), fail=None):
         self.chunk, self.text, self.fail = chunk, text, fail
         self.vad_filter, self.hotwords = False, 'previo'
-        self.calls = []
+        self.live_ok = True
+        self.calls, self.fast_calls = [], []
 
     def transcribe(self, block, language=None, prompt=None, fast=False):
+        if fast:
+            self.fast_calls.append(len(block))
+            return 'vista previa'
         self.calls.append((len(block), language, self.vad_filter, self.hotwords))
         if self.fail:
             raise self.fail
@@ -82,7 +86,7 @@ class Harness:
         self.engine = engine or FakeEngine()
         self.mic = mic or FakeMic()
         self.events, self.recording_flags, self.sounds = [], [], []
-        self.config = {'dictation_enabled': True, 'dictation_paste': 'cursor', 'language': 'es',
+        self.config = {'dictation_enabled': True, 'dictation_paste': 'cursor', 'language': 'es', 'live_partials': True,
                        'dictation_language': '', 'model': 'multi_turbo', 'mic_id': ''}
         self.config.update(settings or {})
         self.deliver = Mock(return_value=deliver_result, side_effect=deliver_error)
@@ -362,6 +366,69 @@ class PasteTest(unittest.TestCase):
     def test_clipboard_error_propagates(self):
         with self.assertRaises(OSError):
             paste.deliver('hola', 'cursor', api=FakeWin(clipboard_error=OSError('ocupado')))
+
+
+class LiveFeedbackTest(unittest.TestCase):
+    """CHG-006: level, microphone name, silence warning and preview text in the indicator."""
+    def run_dictation(self, h, wait=0.0, reads=5):
+        h.controller.toggle(); h.wait_reads(reads)
+        time.sleep(wait)
+        h.controller.toggle(); h.wait_idle()
+        return [e for e in h.events if e['state'] == 'recording']
+
+    def test_first_event_names_microphone_and_updates_carry_level(self):
+        h = Harness(); self.addCleanup(h.close)
+        recording = self.run_dictation(h, reads=20)
+        self.assertTrue(recording[0]['start'])
+        self.assertEqual(recording[0]['mic'], 'Logitech BRIO')
+        levels = [e['level'] for e in recording if 'level' in e]
+        self.assertGreater(max(levels), 0.5)
+        self.assertTrue(all(0 <= v <= 1 for v in levels))
+
+    def test_silence_warning_appears_and_clears(self):
+        clock = Clock()
+        h = Harness(mic=FakeMic(amplitude=0.0), clock=clock); self.addCleanup(h.close)
+        h.controller.toggle(); h.wait_reads(3)
+        clock.now = 4; h.wait_reads(h.mic.reads + 3)
+        h.mic.amplitude = 0.2; clock.now = 5; h.wait_reads(h.mic.reads + 3)
+        h.controller.toggle(); h.wait_idle()
+        warnings = [e['warning'] for e in h.events if 'warning' in e]
+        self.assertEqual(warnings[0], 'No llega sonido de Logitech BRIO. ¿Es el correcto?')
+        self.assertIsNone(warnings[-1])
+
+    def test_preview_text_with_live_engine_does_not_change_final(self):
+        h = Harness(mic=FakeMic(limit=30)); self.addCleanup(h.close)  # 3 s of audio: one final block
+        with patch('dictation.PARTIAL_EVERY', 0.02):
+            recording = self.run_dictation(h, wait=0.3, reads=20)
+        self.assertIn('vista previa', [e.get('partial') for e in recording])
+        self.assertTrue(all(n <= 12 * audio.TARGET_RATE for n in h.engine.fast_calls))
+        h.deliver.assert_called_once_with('hola mundo', 'cursor')
+
+    def test_no_preview_on_cpu_whisper_or_when_disabled(self):
+        for engine_live, setting, note in ((False, True, True), (True, False, False)):
+            with self.subTest(engine_live=engine_live, setting=setting):
+                engine = FakeEngine(); engine.live_ok = engine_live
+                h = Harness(engine=engine, settings={'live_partials': setting}); self.addCleanup(h.close)
+                with patch('dictation.PARTIAL_EVERY', 0.02):
+                    recording = self.run_dictation(h, wait=0.2, reads=20)
+                self.assertEqual(engine.fast_calls, [])
+                notes = [e.get('partial_note') for e in recording if e.get('partial_note')]
+                self.assertEqual(bool(notes), note)
+
+    def test_preview_skips_when_engine_is_busy(self):
+        h = Harness(); self.addCleanup(h.close)
+        lock = h.controller.gpu_lock
+        with patch('dictation.PARTIAL_EVERY', 0.02):
+            h.controller.toggle(); h.wait_reads(20)
+            lock.acquire()  # a meeting is using the engine
+            try:
+                before = len(h.engine.fast_calls)
+                time.sleep(0.2)
+                self.assertEqual(len(h.engine.fast_calls), before)
+            finally:
+                lock.release()
+            h.controller.toggle(); h.wait_idle()
+        h.deliver.assert_called_once()
 
 
 class RoutesTest(unittest.TestCase):

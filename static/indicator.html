@@ -6,36 +6,79 @@
 <style>
   @font-face { font-family: 'Nunito'; src: url('/static/fonts/Nunito.ttf') format('truetype'); font-weight: 200 1000; }
   html, body { margin: 0; height: 100%; background: #1c1f24; overflow: hidden; user-select: none; cursor: default; }
-  body { font: 600 14px/1 'Nunito', 'Segoe UI', sans-serif; color: #f3f5f7; display: flex; align-items: center;
-         gap: 10px; padding: 0 16px; box-sizing: border-box; border-radius: 24px; }
+  body { font: 600 14px/1.25 'Nunito', 'Segoe UI', sans-serif; color: #f3f5f7; padding: 9px 16px; box-sizing: border-box;
+         display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
   #dot { width: 10px; height: 10px; border-radius: 50%; background: #e5534b; flex: none; animation: pulse 1s ease-in-out infinite; }
   #dot.busy { background: #2bb3ff; }
   #dot.ok { background: #3fb950; animation: none; }
   #dot.warn { background: #d29922; animation: none; }
-  #text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #hint { color: #9aa4af; font-weight: 500; font-size: 12px; white-space: nowrap; }
+  #text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #meter { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
+  #meter i { width: 3px; height: 14px; background: #3fb950; border-radius: 1px; transform-origin: bottom; transform: scaleY(.12); transition: transform 90ms linear; }
+  #hint { margin-left: auto; color: #9aa4af; font-weight: 500; font-size: 12px; white-space: nowrap; }
+  #mic, #partial { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+  #mic { color: #9aa4af; text-overflow: ellipsis; }
+  #mic.warn { color: #d29922; font-weight: 700; }
+  /* Keep the newest words visible: the text is right-aligned and clipped on the left. */
+  #partial { color: #c9d1d9; direction: rtl; text-align: left; }
+  #partial span { direction: ltr; unicode-bidi: bidi-override; }
+  #partial.note { color: #6e7781; font-style: italic; }
+  [hidden] { display: none !important; }
   @keyframes pulse { 50% { opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { #dot { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #dot { animation: none; } #meter i { transition: none; } }
 </style>
 </head>
 <body>
-  <span id="dot" aria-hidden="true"></span>
-  <span id="text" role="status" aria-live="polite">Dictando 0:00</span>
-  <span id="hint">Esc cancela</span>
+  <div class="row">
+    <span id="dot" aria-hidden="true"></span>
+    <span id="text" role="status" aria-live="polite">Dictando 0:00</span>
+    <span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span id="hint">Esc cancela</span>
+  </div>
+  <div id="mic"></div>
+  <div id="partial"><span></span></div>
 <script>
-const dot = document.getElementById('dot'), text = document.getElementById('text'), hint = document.getElementById('hint');
-let started = null, timer = null;
+const $ = id => document.getElementById(id);
+const dot = $('dot'), text = $('text'), hint = $('hint'), meter = $('meter'), mic = $('mic'), partial = $('partial');
+const bars = [...meter.children], weights = [.55, .8, 1, .8, .55];
+let started = null, timer = null, micName = '', recording = false;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function tick() { text.textContent = `Dictando ${clock((Date.now() - started) / 1000)}`; }
+function level(value) {
+  bars.forEach((bar, i) => { const jitter = .75 + Math.random() * .5; bar.style.transform = `scaleY(${Math.max(.12, Math.min(1, value * weights[i] * jitter))})`; });
+}
+function setPartial(value, note = false) {
+  partial.classList.toggle('note', note);
+  // Show the tail of long previews; a leading ellipsis tells that earlier words were cut.
+  partial.firstElementChild.textContent = value.length > 90 ? '…' + value.slice(-90) : value;
+}
+function setMic(warning) {
+  mic.classList.toggle('warn', !!warning);
+  mic.textContent = warning || (micName ? `🎙 ${micName}` : '');
+}
+function reset() {
+  clearInterval(timer); timer = null; recording = false;
+  dot.className = ''; hint.hidden = true; meter.hidden = true; setPartial(''); level(0);
+}
 function show(data) {
-  clearInterval(timer); timer = null;
-  dot.className = ''; hint.hidden = true;
   if (data.state === 'recording') {
-    // The server ticks every half second; the local clock keeps the count smooth between ticks.
-    started = Date.now() - (data.seconds || 0) * 1000;
-    hint.hidden = false; tick(); timer = setInterval(tick, 250);
+    if (data.start || !recording) {
+      reset(); recording = true; hint.hidden = false; meter.hidden = false;
+      micName = data.mic || micName; setMic(null);
+      timer = setInterval(tick, 250);
+    }
+    // The server sends whole seconds; the local clock keeps the count smooth between updates.
+    if (data.seconds !== undefined) { started = Date.now() - data.seconds * 1000; if (data.start) tick(); }
+    if (data.mic) micName = data.mic;
+    if (data.level !== undefined) level(data.level);
+    if ('warning' in data) setMic(data.warning);
+    if (data.partial) setPartial(data.partial);
+    if (data.partial_note) setPartial(data.partial_note, true);
     return;
   }
+  const keepMic = micName;
+  reset(); micName = keepMic; setMic(null);
   if (data.state === 'transcribing' || data.state === 'pasting') {
     dot.className = 'busy'; text.textContent = data.message || 'Transcribiendo…';
     return;
@@ -48,7 +91,7 @@ function connect() {
   ws.onmessage = event => { const data = JSON.parse(event.data); if (data.type === 'dictation') show(data); };
   ws.onclose = () => setTimeout(connect, 1500);
 }
-connect();
+reset(); connect();
 </script>
 </body>
 </html>

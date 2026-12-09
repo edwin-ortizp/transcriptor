@@ -77,7 +77,7 @@ Las transcripciones se guardan en `transcripciones/AAAA-MM-DD_HHMMSS-<título>.m
 
 Además de grabar reuniones, puedes dictar en cualquier aplicación sin abrir el Transcriptor (debe estar abierto, aunque sea en la bandeja):
 
-1. Pulsa **Ctrl+D**: empieza a grabar el micrófono elegido y aparece abajo un aviso pequeño, «Dictando 0:12 · Esc cancela», que no le quita el foco a la aplicación donde escribes.
+1. Pulsa **Ctrl+D**: empieza a grabar el micrófono elegido y aparece abajo un aviso pequeño que no le quita el foco a la aplicación donde escribes. Muestra «Dictando 0:12 · Esc cancela», unas barras que se mueven con tu voz, el nombre del micrófono y, en gris, una vista previa de lo que se va entendiendo. Si pasan 3 segundos sin sonido avisa «No llega sonido de {micrófono}. ¿Es el correcto?». La vista previa sigue la regla del texto en vivo de las reuniones: con Whisper en CPU no aparece (el aviso lo dice) y el texto que se pega siempre se transcribe completo al terminar.
 2. Habla. Puedes cambiar de ventana con Alt+Tab o el mouse: la grabación sigue.
 3. Pulsa **Ctrl+D** otra vez: se transcribe con el mismo modelo local, el diccionario y los mappings de las sesiones, y el texto se pega en la ventana que tengas activa **en ese momento**. También queda en el portapapeles.
 

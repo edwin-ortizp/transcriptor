@@ -12,7 +12,12 @@ import audio
 import models
 
 MAX_SECONDS = 600
-TICK = 0.5
+LEVEL_EVERY = 0.12      # ~8 level updates per second for the indicator
+SILENT_WARNING = 3.0    # seconds without signal before warning about the microphone
+PARTIAL_EVERY = 1.2     # seconds between preview transcriptions
+PARTIAL_WINDOW = 12.0   # preview only the most recent seconds
+PARTIAL_SLOW = 2.0      # a slower preview pauses previews for PARTIAL_PAUSE
+PARTIAL_PAUSE = 3.0
 READ_FRAMES = int(audio.CAPTURE_RATE * 0.1)
 MESSAGES = {
     'done': 'Listo',
@@ -24,7 +29,13 @@ MESSAGES = {
     'busy': 'Transcribiendo…',
     'loading': 'Cargando modelo…',
     'nothing': 'Aún no hay un dictado para volver a pegar',
+    'no_live': 'Texto en vivo no disponible con este modelo en CPU',
+    'default_mic': 'Micrófono predeterminado',
 }
+
+
+def silence_warning(mic):
+    return f'No llega sonido de {mic}. ¿Es el correcto?'
 
 
 def split(samples, max_seconds):
@@ -58,6 +69,8 @@ class DictationController:
         self.worker = None
         self.started_at = None
         self.reason = None
+        self.mic_name = None
+        self.partials = None
 
     # --- public actions ----------------------------------------------------------------
     def busy(self):
@@ -97,8 +110,10 @@ class DictationController:
             return self.state
         self.on_recording(True)
         self.sound('start')
-        self._emit('recording', seconds=0)
-        threading.Thread(target=self._preload, name='dictation-preload', daemon=True).start()
+        self._emit('recording', seconds=0, level=0, mic=self.mic_name, start=True)
+        self.partials = threading.Thread(target=self._partials_loop, args=(self.stop_event, config),
+                                         name='dictation-partials', daemon=True)
+        self.partials.start()
         return 'recording'
 
     def cancel(self):
@@ -170,7 +185,8 @@ class DictationController:
 
     # --- workers -------------------------------------------------------------------------
     def _record(self, device, stop_event, ready):
-        last_tick = 0.0
+        self.mic_name = getattr(device, 'name', None) or MESSAGES['default_mic']
+        last_tick, silent_since, warned = -LEVEL_EVERY, None, False
         try:
             with device.recorder(samplerate=audio.CAPTURE_RATE) as rec:
                 ready.set()
@@ -180,9 +196,21 @@ class DictationController:
                         break
                     self.blocks.append(block)
                     elapsed = self.clock() - self.started_at
-                    if elapsed - last_tick >= TICK:
+                    rms = float(np.sqrt(np.mean(block ** 2))) if len(block) else 0.0
+                    update = {}
+                    if rms < audio.SILENCE_RMS:
+                        silent_since = elapsed if silent_since is None else silent_since
+                        if not warned and elapsed - silent_since >= SILENT_WARNING:
+                            warned = True
+                            update['warning'] = silence_warning(self.mic_name)
+                    else:
+                        silent_since = None
+                        if warned:
+                            warned = False
+                            update['warning'] = None
+                    if update or elapsed - last_tick >= LEVEL_EVERY:
                         last_tick = elapsed
-                        self._emit('recording', seconds=int(elapsed))
+                        self._emit('recording', seconds=int(elapsed), level=round(min(1.0, rms * 12), 3), **update)
                     if elapsed >= self.max_seconds:
                         threading.Thread(target=self.finish, args=('limit',), daemon=True).start()
                         break
@@ -201,11 +229,42 @@ class DictationController:
             self.recorder.join(2)
         self.on_recording(False)
 
-    def _preload(self):
+    def _partials_loop(self, stop_event, config):
+        """Preview text while recording. Never blocks a meeting: a busy engine skips the cycle."""
         try:
-            self.get_engine()
+            engine = self.get_engine()  # also preloads the model for the final transcription
         except Exception:
-            pass  # reported when transcribing
+            return  # reported when transcribing
+        if not config.get('live_partials', True):
+            return
+        if not getattr(engine, 'live_ok', False):
+            self._emit('recording', partial_note=MESSAGES['no_live'])
+            return
+        language = self.language(config, config.get('model'))
+        paused_until, last_size = 0.0, 0
+        while not stop_event.wait(PARTIAL_EVERY):
+            if self.clock() < paused_until:
+                continue
+            blocks = list(self.blocks)
+            size = sum(len(b) for b in blocks)
+            if size < audio.TARGET_RATE or size == last_size:
+                continue  # under a second, or nothing new since the last preview
+            last_size = size
+            window = int(min(engine.chunk[1], PARTIAL_WINDOW) * audio.TARGET_RATE)
+            samples = np.concatenate(blocks)[-window:]
+            if not self.gpu_lock.acquire(blocking=False):
+                continue
+            started = self.clock()
+            try:
+                text = engine.transcribe(samples, language, fast=True)
+            except Exception:
+                text = ''
+            finally:
+                self.gpu_lock.release()
+            if self.clock() - started > PARTIAL_SLOW:
+                paused_until = self.clock() + PARTIAL_PAUSE
+            if text and text.strip() and not stop_event.is_set():
+                self._emit('recording', partial=text.strip())
 
     def _process(self, samples):
         config = self.settings_load()

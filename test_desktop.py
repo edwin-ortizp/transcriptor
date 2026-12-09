@@ -52,11 +52,13 @@ class DesktopEventsTest(unittest.TestCase):
         with patch('webview.create_window', side_effect=fake_window):
             desktop = Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe,
                               toggle_dictation=Mock(), work_area=lambda: (0, 0, 1920, 1040))
-        desktop.activity({'type':'dictation', 'state':'recording', 'seconds':0})
-        desktop.indicator.move.assert_called_once_with(830, 944)
+        desktop.activity({'type':'dictation', 'state':'recording', 'seconds':0, 'start':True, 'mic':'BRIO'})
+        desktop.indicator.move.assert_called_once_with(770, 914)
         desktop.indicator.show.assert_called_once()
-        desktop.activity({'type':'dictation', 'state':'recording', 'seconds':3})
-        desktop.indicator.show.assert_called_once()  # timer ticks do not touch the window
+        for update in ({'seconds':3, 'level':.4}, {'partial':'hola'}, {'seconds':4, 'warning':'No llega sonido'}):
+            desktop.activity({'type':'dictation', 'state':'recording', **update})
+        desktop.indicator.show.assert_called_once()  # live updates do not touch the window
+        desktop.indicator.move.assert_called_once()
         with patch('desktop.HIDE_AFTER', {'done': 0}):
             desktop.activity({'type':'dictation', 'state':'done', 'message':'Listo'})
             desktop._indicator_timer.join(1)
