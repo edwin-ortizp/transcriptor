@@ -1,5 +1,5 @@
 # CHG-004 · Dictado con atajo global
-**Estado:** En desarrollo
+**Estado:** En verificación
 **Nivel:** L
 **Modelo sugerido:** razonamiento
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
@@ -280,3 +280,4 @@ Prueba manual en Windows:
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Decisión de implementación: los ajustes de dictado se ubican en Dictados → Ajustes de dictado y no en Configuración, porque Configuración es el formulario del análisis con campos obligatorios.
+- 2026-12-09 — Implementación terminada → En verificación
