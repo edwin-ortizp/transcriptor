@@ -270,6 +270,31 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn("window.loadInsightRules?.()", read('settings.js'))
         self.assertIn("'/dictionary/vocabulary'", read('personal-terms.js'))
 
+    def test_search_export_rename(self):
+        """CHG-018: search inside the text with a highlighted fragment, Guardar como…, open, pencil, name at the end."""
+        html, manager, widget = read('manager.html'), read('manager.js'), read('index.html')
+        menu = html[html.index('id="sessionMenu"'):]
+        menu = menu[:menu.index('</div>')]
+        self.assertEqual(re.findall(r'role="menuitem"[^>]*>([^<]+)<', menu),
+                         ['Renombrar…', 'Guardar como…', 'Abrir carpeta', 'Abrir con la app predeterminada', 'Eliminar…'])
+        self.assertIn('<button id="renameInline" type="button" class="icon-only" aria-label="Renombrar reunión" title="Renombrar reunión" data-icon="edit" disabled></button>', html)
+        self.assertIn("$('renameInline').onclick = () => $('renameSession').click();", read('session-edits.js'))
+        self.assertIn("edit: '", read('icons.js'))
+        self.assertIn("api('/sessions/search?q=' + encodeURIComponent(query))", manager)
+        self.assertIn("const mark = document.createElement('mark'); mark.textContent = hit.match;", manager)
+        self.assertIn('fragment.append(hit.before, mark, hit.after)', manager)  # text nodes, never markup
+        self.assertIn("}, 250);", manager)
+        for text in ("title:'Guardar como…', message:'Elige el formato del archivo'", "label:'Documento de Word (.docx)'",
+                     "label:'Markdown (.md)'", "label:'Texto (.txt)'", 'notify(`Guardado en ${result.path}`)',
+                     'notify(`No se pudo guardar: ${e.message}`)', '/open-folder', '/open-file'):
+            with self.subTest(manager=text):
+                self.assertIn(text, manager)
+        self.assertIn("choose: (options) => open(options || {}, 'choose'),", read('ui-dialogs.js'))
+        for text in ("title:'¿Cómo se llama esta reunión?', message:'Así la encuentras luego en Reuniones'",
+                     "confirmLabel:'Guardar', cancelLabel:'Omitir'", "'Nombre guardado'", 'askedName.has(m.session_id)'):
+            with self.subTest(widget=text):
+                self.assertIn(text, widget)
+
     def test_settings_section(self):
         """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
         html = read('manager.html')

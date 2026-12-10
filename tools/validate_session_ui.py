@@ -4,6 +4,7 @@ Run: python tools/validate_session_ui.py
 Screenshots are written to a temporary folder, never to personal sessions.
 """
 import json
+import zipfile
 import os
 import socket
 import sys
@@ -719,6 +720,51 @@ def validate_session_edits_browser(manager,widget,evidence):
     expect(widget.locator('body')).not_to_have_class('discreet')
 
 
+def validate_search_export_browser(manager,widget,evidence):
+    # CHG-018: search inside the text, Guardar como… (a download in the browser), the pencil, and the name at the end.
+    sid='b'*32
+    manager.locator('#search').fill('QZTHIRD')
+    row=manager.locator(f'[data-session-id="{sid}"]')
+    expect(row.locator('.row-snippet mark')).to_have_text('qzthird')
+    manager.screenshot(path=str(evidence/'meetings-search.png'))
+    manager.locator('#search').fill('')
+    expect(row.locator('.row-snippet')).to_have_count(0)
+    row.click()
+    manager.locator('#sessionMenuButton').click(); manager.locator('#exportSession').click()
+    dialog=manager.locator('.ui-dialog')
+    expect(dialog).to_contain_text('Elige el formato del archivo')
+    expect(dialog.get_by_role('button',name='Documento de Word (.docx)',exact=True)).to_be_focused()
+    manager.screenshot(path=str(evidence/'export-choose.png'))
+    with manager.expect_download() as download:
+        dialog.get_by_role('button',name='Documento de Word (.docx)',exact=True).click()
+    path=download.value.path()
+    with zipfile.ZipFile(path) as archive:
+        assert 'qzthird' in archive.read('word/document.xml').decode()
+    assert download.value.suggested_filename.endswith('.docx')
+    expect(manager.locator('#notice')).to_contain_text('Descargado')
+    manager.locator('#renameInline').click()
+    expect(manager.locator('#renameDialog')).to_be_visible()
+    manager.keyboard.press('Escape')
+    expect(manager.locator('#renameDialog')).not_to_be_visible()
+    # The widget asks for the name of a meeting that ends with the default title (simulated end of meeting).
+    title=app.repository.get(sid)['title']
+    widget.evaluate("""sid => { setState({state:'recording', session_id:sid, title:'Reunión'});
+      setState({state:'finished', session_id:sid, title:'Reunión', path:'x'}); }""",sid)
+    prompt=widget.locator('.ui-dialog')
+    expect(prompt).to_contain_text('¿Cómo se llama esta reunión?')
+    widget.screenshot(path=str(evidence/'widget-name-meeting.png'))
+    prompt.locator('input').fill('Planeación de marzo')
+    prompt.get_by_role('button',name='Guardar',exact=True).click()
+    expect(widget.locator('#status')).to_have_text('Nombre guardado')
+    wait_until(lambda:app.repository.get(sid)['title']=='Planeación de marzo')
+    revision=manager.evaluate(f"fetch('/sessions/{sid}/editing').then(r=>r.json()).then(d=>d.revision)")
+    manager.evaluate(f"""fetch('/sessions/{sid}/title',{{method:'PATCH',headers:{{'Content-Type':'application/json'}},
+      body:JSON.stringify({{title:{json.dumps(title)},revision:{json.dumps(revision)}}})}})""")
+    wait_until(lambda:app.repository.get(sid)['title']==title)
+    widget.reload()
+    expect(widget.locator('#context')).to_contain_text('Motor sintético')
+
+
 def validate_first_run_browser(browser,url,evidence):
     # CHG-017: a saved model that is not downloaded yet gets a download card in the widget, and the first use
     # shows the welcome once. The download is simulated: it reports progress and ends on the synthetic model.
@@ -834,6 +880,7 @@ def validate_browser(url, evidence, provider_url):
         validate_dictionary_browser(manager,widget,evidence)
         validate_review_browser(manager,widget,evidence)
         validate_session_edits_browser(manager,widget,evidence)
+        validate_search_export_browser(manager,widget,evidence)
         manager.locator('#configure').click()
         manager.locator('#baseUrl').fill(provider_url)
         manager.locator('#apiModel').fill('fake')

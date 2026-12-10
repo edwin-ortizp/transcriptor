@@ -245,12 +245,14 @@ tr.rule-off td { opacity: .55; }
 #sessionList { flex: 1; min-height: 0; overflow: auto; }
 .list-group { margin-bottom: var(--sp-2); }
 .list-group-label { padding: var(--sp-2) var(--sp-2) var(--sp-1); font-size: var(--fs-meta); font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
-.session-row { display: block; width: 100%; height: 52px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-control); background: transparent; text-align: left; }
+.session-row { display: block; width: 100%; height: 52px; min-height: 52px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-control); background: transparent; text-align: left; }
 .session-row:hover { background: var(--surface-hover); border: 0; }
 .session-row[aria-selected=true] { background: var(--surface-selected); }
 .row-line { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: 700; }
 .row-time { font-size: var(--fs-meta); color: var(--faint); flex: none; }
+.row-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: var(--fs-meta); color: var(--muted); white-space: normal; text-align: left; }
+.row-snippet mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--text); border-radius: 2px; padding: 0 1px; }
 .row-meta { margin-top: 2px; font-size: var(--fs-desc); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-meta.live { color: var(--text); font-weight: 700; }
 .row-meta.live::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: 50%; background: var(--rec); vertical-align: 1px; }
@@ -390,3 +392,5 @@ input.switch:disabled { opacity: .45; cursor: default; }
 #vocabularyFromTitle { margin-top: var(--sp-6); }
 .settings-group .insight-rules-block td:nth-child(2), .settings-group .insight-rules-block td:nth-child(6) { white-space: nowrap; }
 .dictionary-toolbar input[type=checkbox] { flex: none; min-width: 0; }
+#renameInline { flex-shrink: 0; }
+.session-row:has(.row-snippet) { height: auto; }

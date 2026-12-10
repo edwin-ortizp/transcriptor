@@ -1,15 +1,16 @@
 /* Explicit session mutations. Previewing never changes the files. */
 (() => {
   let target = null, revision = null, preview = null, operation = 'mappings', page = 0, loading = false;
-  const controls = ['renameSession','reapplyMappings','restoreTranscript'];
+  const controls = ['renameSession','renameInline','reapplyMappings','restoreTranscript','exportSession','openSessionFolder','openSessionFile'];
   async function refresh() {
     controls.forEach(id => $(id).disabled = true);
     if (!detail || detail.session_id !== selected || detail.state !== 'finished' || privateView) return;
     const sid = selected;
+    $('exportSession').disabled = $('openSessionFolder').disabled = $('openSessionFile').disabled = false;
     try {
       const info = await api(`/sessions/${sid}/editing`);
       if (sid !== selected || privateView) return;
-      $('renameSession').disabled = $('reapplyMappings').disabled = false;
+      $('renameSession').disabled = $('renameInline').disabled = $('reapplyMappings').disabled = false;
       $('restoreTranscript').disabled = !info.can_restore;
     } catch (_) { /* Operations display the actionable error when opened. */ }
   }
@@ -25,6 +26,7 @@
     return !invalid;
   }
   $('savedTitle').oninput = validateTitle;
+  $('renameInline').onclick = () => $('renameSession').click();
   $('renameSession').onclick = async () => {
     if (privateView || detail?.session_id !== selected) return;
     target = selected;

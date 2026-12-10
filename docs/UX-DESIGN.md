@@ -51,6 +51,7 @@ Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la li
 - Reuniones y Dictados usan este patrón: búsqueda arriba de la lista, filas agrupadas por día (Hoy, Ayer, fecha) y detalle a la derecha.
 - Sin selección, el detalle muestra un estado vacío: «Elige un dictado / Su texto y sus datos aparecen aquí».
 - Fila de 52 px: título y hora; debajo, duración y estado del análisis (o «Grabando»/«En pausa» con el punto rojo). La reunión en curso va primero.
+- La búsqueda de Reuniones filtra por título al instante y, 250 ms después, por el texto: esas filas crecen con un fragmento de 2 líneas y la coincidencia en `<mark>` (CHG-018).
 - Estados vacíos de la lista: «Aún no hay reuniones / Prepara una sesión o inicia una desde el widget» y «No hay reuniones que coincidan / Prueba con otra búsqueda».
 - Por debajo de 850 px la lista mide 240 px; por debajo de 620 px la lista y el detalle se apilan.
 
@@ -59,6 +60,7 @@ Un diálogo solo se usa para:
 1. Una decisión con varios campos que se confirma de una vez (Preparar sesión, Formato de análisis).
 2. Confirmar algo destructivo o difícil de deshacer (Eliminar…, Borrar todo…). El foco empieza en Cancelar.
 3. La vista previa de un cambio masivo (Reaplicar reemplazos).
+4. Elegir entre pocas opciones excluyentes con `ui.choose` (Guardar como…: un botón por formato) o pedir un dato con `ui.prompt` (el nombre al terminar una reunión), CHG-018.
 
 Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 

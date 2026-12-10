@@ -18,11 +18,11 @@ import tempfile
 import uuid
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -37,7 +37,8 @@ import dictation as dictation_module
 import call_detector
 import hotkey
 import paste
-from dictation_store import DictationStore
+from dictation_store import DictationStore, folded
+import session_export
 from insight_rules import InsightRules
 from session_repository import AUDIO_TYPES, SessionRepository, file_stem
 from session_edits import SessionEdits, text_revision
@@ -1683,6 +1684,79 @@ def session_finished(captured):
 @app.get('/sessions')
 def sessions_list():
     return repository.list()
+
+
+@app.get('/sessions/search')
+def sessions_search(q: str = Query(default='', max_length=200)):
+    """Meetings whose text contains q, with a fragment around it (CHG-018). Titles are filtered in the page."""
+    if not q.strip():
+        return {'results': []}
+    if not repository.paths:
+        repository.list()
+    return {'results': repository.search(q, folded)}
+
+
+class ExportReq(BaseModel):
+    format: Literal['md', 'txt', 'docx']
+
+
+def export_name(data, fmt):
+    stem = Path(data['txt_path']).stem if data.get('txt_path') else 'Reunión'
+    return stem + session_export.FORMATS[fmt]
+
+
+@app.get('/sessions/{sid}/export')
+def export_download(sid: str, format: Literal['md', 'txt', 'docx'] = 'docx'):
+    """The browser downloads the file; the app window uses POST to choose where to save it."""
+    data = stored_session(sid)
+    name = export_name(data, format)
+    return Response(session_export.render(data, format), media_type=session_export.MEDIA[format],
+                    headers={'Content-Disposition': f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
+@app.post('/sessions/{sid}/export')
+def export_save(sid: str, req: ExportReq):
+    data = stored_session(sid)
+    if window is None:
+        return {'path': None, 'download': f'/sessions/{sid}/export?format={req.format}'}
+    import webview
+    name = export_name(data, req.format)
+    label = {'md': 'Markdown (*.md)', 'txt': 'Texto (*.txt)', 'docx': 'Documento de Word (*.docx)'}[req.format]
+    chosen = window.create_file_dialog(webview.FileDialog.SAVE, directory=str(Path(data['txt_path']).parent),
+                                       save_filename=name, file_types=(label,))
+    if not chosen:
+        return {'path': None}
+    target = Path(chosen if isinstance(chosen, str) else chosen[0])
+    if target.suffix.lower() != session_export.FORMATS[req.format]:
+        target = target.with_name(target.name + session_export.FORMATS[req.format])
+    try:
+        target.write_bytes(session_export.render(data, req.format))
+    except OSError as exc:
+        raise HTTPException(400, f'No se pudo guardar: {exc}')
+    return {'path': str(target)}
+
+
+@app.post('/sessions/{sid}/open-folder')
+def open_session_folder(sid: str):
+    path = Path(stored_session(sid)['txt_path'])
+    try:
+        if sys.platform == 'win32':
+            subprocess.Popen(['explorer', '/select,', str(path)])
+        else:
+            os.startfile(path.parent)
+    except (OSError, AttributeError) as exc:
+        raise HTTPException(400, str(exc))
+    return {'ok': True, 'path': str(path.parent)}
+
+
+@app.post('/sessions/{sid}/open-file')
+def open_session_file(sid: str):
+    path = Path(stored_session(sid)['txt_path'])
+    try:
+        os.startfile(path)
+    except (OSError, AttributeError) as exc:
+        raise HTTPException(400, str(exc))
+    return {'ok': True, 'path': str(path)}
 
 
 def stored_session(sid):

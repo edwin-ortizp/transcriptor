@@ -210,6 +210,32 @@ class SessionsTest(unittest.TestCase):
             model = self.client.get('/models').json()['models'][0]
         self.assertEqual(model['mb'], app.download.SPECS['turbo']['mb'])
 
+    def test_search_export_and_open(self):
+        """CHG-018: search inside the text, download a .docx in the browser, open the folder or the file."""
+        import io, zipfile
+        Path(app.output_dir()).mkdir(parents=True, exist_ok=True)
+        txt = Path(app.output_dir()) / 'planeacion.txt'
+        txt.write_text('# Planeación\n\n[00:00:05] [Yo] Revisamos el presupuesto de marzo\n', encoding='utf-8')
+        sid = next(r['session_id'] for r in self.client.get('/sessions').json()['sessions'] if r['title'] == 'Planeación')
+        self.assertEqual(self.client.get('/sessions/search', params={'q':'PRESUPUESTO'}).json()['results'],
+                         [{'session_id':sid, 'snippet':{'before':'Revisamos el ', 'match':'presupuesto', 'after':' de marzo'}}])
+        self.assertEqual(self.client.get('/sessions/search', params={'q':' '}).json(), {'results':[]})
+        self.assertEqual(self.client.get('/sessions/search', params={'q':'x' * 201}).status_code, 422)
+        response = self.client.get(f'/sessions/{sid}/export', params={'format':'docx'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("filename*=UTF-8''planeacion.docx", response.headers['content-disposition'])
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            self.assertIn('Revisamos el presupuesto', archive.read('word/document.xml').decode())
+        self.assertEqual(self.client.get(f'/sessions/{sid}/export', params={'format':'pdf'}).status_code, 422)
+        self.assertEqual(self.client.post(f'/sessions/{sid}/export', json={'format':'md'}).json(),
+                         {'path':None, 'download':f'/sessions/{sid}/export?format=md'})
+        self.assertEqual(self.client.get('/sessions/' + 'f' * 32 + '/export').status_code, 404)
+        opened = []
+        with patch.object(app.os, 'startfile', opened.append, create=True), patch.object(app.sys, 'platform', 'linux'):
+            self.assertEqual(self.client.post(f'/sessions/{sid}/open-file').json()['path'], str(txt))
+            self.assertTrue(self.client.post(f'/sessions/{sid}/open-folder').json()['ok'])
+        self.assertEqual(opened, [txt, txt.parent])
+
     def test_call_endpoints(self):
         """CHG-015: «Grabar» starts the meeting with the call title; «No sugerir» remembers the app."""
         import call_detector

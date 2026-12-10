@@ -1,6 +1,7 @@
 // App dialogs that replace the native confirm()/prompt()/alert() (docs/UI-DESIGN.md §6).
 //   await ui.confirm({title, message, confirmLabel, danger, barText}) → true | false
 //   await ui.prompt({title, label, value, placeholder, maxLength, confirmLabel}) → text | null
+//   await ui.choose({title, message, choices:[{value, label}]}) → value | null  (CHG-018: one button per option)
 // One dialog at a time: later calls wait for the earlier ones. Esc cancels; a click outside does not.
 // Windows shorter than 200 px (the discreet widget is 64 px) get a one-line bar instead of a dialog.
 (function () {
@@ -29,7 +30,7 @@
         if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
         resolve(value);
       };
-      const cancelValue = kind === 'prompt' ? null : false;
+      const cancelValue = kind === 'confirm' ? false : null;
       let teardown;
       if (kind === 'confirm' && window.innerHeight < COMPACT_HEIGHT) teardown = bar(options, done, cancelValue);
       else teardown = dialog(options, kind, done, cancelValue);
@@ -54,10 +55,17 @@
       if (options.label) input.setAttribute('aria-label', options.label);
       if (options.maxLength) counter = element('div', { className: 'ui-dialog-counter tabular' });
     }
-    const box = element('dialog', { className: 'ui-dialog' }, [
+    // ui.choose: the options are the actions; the first one is the suggested choice.
+    const choices = kind === 'choose' ? (options.choices || []).map((choice, index) => {
+      const node = button(choice.label, index === 0 ? 'primary' : '');
+      node.onclick = () => done(choice.value);
+      return node;
+    }) : null;
+    const box = element('dialog', { className: 'ui-dialog' + (choices ? ' ui-dialog-choose' : '') }, [
       title, message,
       input, counter,
-      element('div', { className: 'ui-dialog-footer' }, [cancel, action]),
+      choices ? element('div', { className: 'ui-dialog-choices' }, choices) : null,
+      element('div', { className: 'ui-dialog-footer' }, choices ? [cancel] : [cancel, action]),
     ]);
     box.setAttribute('aria-labelledby', title.id);
     if (message) box.setAttribute('aria-describedby', message.id);
@@ -86,6 +94,7 @@
     refresh();
     box.showModal();
     if (input) { input.focus(); input.select(); }
+    else if (choices && choices.length) choices[0].focus();
     else (options.danger ? cancel : action).focus();
     return () => { if (box.open) box.close(); box.remove(); };
   }
@@ -111,6 +120,7 @@
   window.ui = Object.assign(window.ui || {}, {
     confirm: (options) => open(options || {}, 'confirm'),
     prompt: (options) => open(options || {}, 'prompt'),
+    choose: (options) => open(options || {}, 'choose'),
     // Cancels the open dialog, e.g. when content must be hidden.
     cancel: () => { if (active) active.finish(active.cancelValue); },
   });

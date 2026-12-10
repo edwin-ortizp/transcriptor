@@ -104,6 +104,9 @@
 .ui-dialog-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ui-dialog-counter { margin-top: var(--sp-1); text-align: right; font-size: var(--fs-meta); color: var(--faint); }
 .ui-dialog-footer { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-6); }
+.ui-dialog-choices { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
+.ui-dialog-choices button { text-align: left; }
+.ui-dialog-choose .ui-dialog-footer { margin-top: var(--sp-4); }
 .ui-dialog button, .ui-bar button {
   font: inherit; font-size: var(--fs-ui); font-weight: 700; cursor: pointer; white-space: nowrap;
   padding: 6px var(--sp-3); border-radius: var(--r-control);

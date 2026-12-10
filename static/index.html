@@ -375,8 +375,27 @@ function clearTranscript() {
   $('empty').hidden = false;
   $('title').textContent = defaultTitle();
 }
+// CHG-018: a meeting that ends with the default title asks for its name once; «Omitir» keeps it.
+const askedName = new Set();
+async function askName(m) {
+  if (askedName.has(m.session_id)) return;
+  askedName.add(m.session_id);
+  const name = await ui.prompt({title:'¿Cómo se llama esta reunión?', message:'Así la encuentras luego en Reuniones',
+    label:'Nombre de la reunión', value:m.title, maxLength:120, confirmLabel:'Guardar', cancelLabel:'Omitir'});
+  if (!name || name === m.title) return;
+  try {
+    const info = await fetch(`/sessions/${m.session_id}/editing`).then(r => r.ok ? r.json() : Promise.reject(Error()));
+    const saved = await fetch(`/sessions/${m.session_id}/title`, {method:'PATCH', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title:name, revision:info.revision})});
+    if (!saved.ok) throw Error((await saved.json()).detail);
+    if (sessionId === m.session_id) $('title').textContent = name;
+    $('status').textContent = 'Nombre guardado'; $('status').title = 'Nombre guardado';
+  } catch (e) { $('status').textContent = 'No se pudo guardar el nombre; cámbialo en Reuniones'; }
+}
 function setState(m) {
   if (!m.state) return;
+  const ended = m.state === 'finished' && m.path && ['recording', 'paused', 'pausing', 'finishing'].includes(sessionState);
+  if (ended && (m.title || 'Reunión') === 'Reunión' && m.session_id) askName({...m, title:'Reunión'});
   if ((sessionId && m.session_id !== sessionId) || m.state === 'ready') clearTranscript();
   sessionId = m.session_id;
   sessionState = m.state;

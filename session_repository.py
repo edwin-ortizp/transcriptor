@@ -62,6 +62,7 @@ class SessionRepository:
         self.paths = {}
         self.external = []
         self.lock = threading.RLock()
+        self._txt_paths, self._texts = {}, {}  # search caches (CHG-018)
         if self.index_path.exists():
             try:
                 self.external = json.loads(self.index_path.read_text(encoding='utf-8'))
@@ -280,6 +281,49 @@ class SessionRepository:
             meta['session_id'] = sid
             meta_path.parent.mkdir(exist_ok=True)
             atomic_json(meta_path, meta)
+
+    def transcript_text(self, sid):
+        """The spoken text of a saved meeting, without the [hh:mm:ss] [Hablante] prefixes, cached by file date."""
+        with self.lock:
+            path = self.paths.get(sid)
+        if path is None:
+            return ''
+        if path.suffix.lower() in ('.txt', '.md'):
+            txt = path
+        else:
+            stamp = path.stat().st_mtime_ns
+            cached = self._txt_paths.get(path)
+            if not cached or cached[0] != stamp:
+                cached = (stamp, Path(self._read_file(path)['txt_path']))
+                self._txt_paths[path] = cached
+            txt = cached[1]
+        info = txt.stat()
+        cached = self._texts.get(txt)
+        if not cached or cached[0] != (info.st_mtime_ns, info.st_size):
+            lines = []
+            for line in txt.read_text(encoding='utf-8-sig').splitlines():
+                if not line.strip() or line.startswith('#'):
+                    continue
+                lines.append(re.sub(r'^\[\d+:\d\d:\d\d\]\s*(?:\[[^]]+\])?\s*', '', line))
+            cached = ((info.st_mtime_ns, info.st_size), '\n'.join(lines))
+            self._texts[txt] = cached
+        return cached[1]
+
+    def search(self, query, folded):
+        """Meetings whose text contains `query` (CHG-018), each with a fragment around the first match.
+        No index: the files are read once and kept until they change."""
+        from session_export import snippet
+        with self.lock:
+            sids = list(self.paths)
+        results = []
+        for sid in sids:
+            try:
+                found = snippet(self.transcript_text(sid), query, folded)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if found:
+                results.append({'session_id': sid, 'snippet': found})
+        return results
 
     def files(self, sid):
         """Everything that belongs to a saved session: transcript, folder, analysis and edits."""

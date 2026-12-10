@@ -64,7 +64,8 @@ function renderList() {
   const list = $('sessionList'), hadFocus = list.contains(document.activeElement);
   list.replaceChildren();
   const query = $('search').value.toLocaleLowerCase();
-  const visible = rows.filter(r => (r.title || '').toLocaleLowerCase().includes(query));
+  // Title matches show at once; text matches arrive from the server after a short pause (CHG-018).
+  const visible = rows.filter(r => (r.title || '').toLocaleLowerCase().includes(query) || (query && textHits.has(r.session_id)));
   visible.sort((a, b) => isLive(b) - isLive(a));  // stable: the live meeting goes first, the rest keep the server order
   if (!rows.length) list.append(listEmpty('Aún no hay reuniones', 'Prepara una sesión o inicia una desde el widget'));
   else if (!visible.length) list.append(listEmpty('No hay reuniones que coincidan', 'Prueba con otra búsqueda'));
@@ -84,7 +85,14 @@ function renderList() {
     const time = document.createElement('span'); time.className = 'row-time tabular'; time.textContent = hourText(row.date); line.append(title, time);
     const meta = document.createElement('span'); meta.className = 'row-meta tabular' + (isLive(row) ? ' live' : '');
     meta.textContent = isLive(row) ? captureNames[row.state] : `${clock(row.duration)} · ${row.legacy ? 'TXT antiguo · ' : ''}${stateNames[row.analysis_state] || 'Sin análisis'}`;
-    button.append(line, meta); button.onclick = () => selectSession(row.session_id); group.append(button);
+    button.append(line, meta);
+    const hit = query && textHits.get(row.session_id);
+    if (hit) {
+      const fragment = document.createElement('span'); fragment.className = 'row-snippet';
+      const mark = document.createElement('mark'); mark.textContent = hit.match;
+      fragment.append(hit.before, mark, hit.after); button.insertBefore(fragment, meta);
+    }
+    button.onclick = () => selectSession(row.session_id); group.append(button);
   });
   const options = [...list.querySelectorAll('[role=option]')];
   const current = options.find(o => o.dataset.sessionId === selected) || options[0];
@@ -343,7 +351,36 @@ $('analyze').onclick = async () => {
   catch (e) { error(e); }
 };
 $('refresh').onclick = () => refreshList().catch(error);
-$('search').oninput = renderList;
+let textHits = new Map(), searchTimer = null, searchTicket = 0;
+$('search').oninput = () => {
+  renderList(); clearTimeout(searchTimer);
+  const query = $('search').value.trim(), ticket = ++searchTicket;
+  if (!query) { textHits = new Map(); renderList(); return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await api('/sessions/search?q=' + encodeURIComponent(query));
+      if (ticket !== searchTicket) return;
+      textHits = new Map(data.results.map(r => [r.session_id, r.snippet])); renderList();
+    } catch (e) { error(e); }
+  }, 250);
+};
+// «Guardar como…», «Abrir carpeta» and «Abrir con la app predeterminada» (CHG-018).
+$('exportSession').onclick = async () => {
+  if (privateView || !selected) return;
+  const sid = selected;
+  const format = await ui.choose({title:'Guardar como…', message:'Elige el formato del archivo', choices:[
+    {value:'docx', label:'Documento de Word (.docx)'}, {value:'md', label:'Markdown (.md)'}, {value:'txt', label:'Texto (.txt)'}]});
+  if (!format) return;
+  try {
+    const result = await api(`/sessions/${sid}/export`, 'POST', {format});
+    if (result.download) {
+      const link = document.createElement('a'); link.href = result.download; link.download = ''; document.body.append(link); link.click(); link.remove();
+      notify(`Descargado ${(detail?.txt_path || 'reunion').split(/[\\/]/).pop().replace(/\.[^.]+$/, '')}.${format}`);
+    } else if (result.path) notify(`Guardado en ${result.path}`);
+  } catch (e) { notify(`No se pudo guardar: ${e.message}`); }
+};
+$('openSessionFolder').onclick = () => { if (!privateView && selected) api(`/sessions/${selected}/open-folder`, 'POST').catch(error); };
+$('openSessionFile').onclick = () => { if (!privateView && selected) api(`/sessions/${selected}/open-file`, 'POST').catch(error); };
 $('openSession').onclick = async () => {
   try {
     const path = native ? '' : await ui.prompt({title:'Abrir archivo', label:'Ruta completa a session.json o a un TXT', placeholder:'Ruta completa a session.json o a un TXT', confirmLabel:'Abrir'}); if (path === null) return;

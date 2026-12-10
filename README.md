@@ -233,8 +233,9 @@ La aplicación tiene dos ventanas independientes:
 
 - **Widget:** texto en vivo, fuentes, pausa/reanudación, terminar, marcar momento, modo discreto y acceso a la ventana principal (abre **Reuniones**). Mantiene sus ajustes locales de captura. Abrir o analizar otra conversación no modifica la grabación activa.
 - **Ventana principal** (1100 × 760): una barra lateral con **Reuniones**, **Dictados**, **Diccionario** y **Ajustes**, y en su pie **Modo discreto** y **Mostrar widget**. Por debajo de 850 px de ancho la barra muestra solo iconos.
-  - **Reuniones** lista las sesiones agrupadas por día (Hoy, Ayer, fecha), con búsqueda por título, ↻ para actualizar y ⋯ → **Abrir archivo…**. La lista se recorre con ↑/↓, Inicio y Fin; Enter abre.
-  - El detalle muestra fecha, hora, duración y estado, el título y el menú ⋯ con **Renombrar…** y **Eliminar…**, y las pestañas **Transcripción**, **Marcadores**, **Análisis**, **Insights** y **Palabras sospechosas**.
+  - **Reuniones** lista las sesiones agrupadas por día (Hoy, Ayer, fecha), con búsqueda en el título y en el texto (las coincidencias del texto muestran el fragmento con la palabra resaltada), ↻ para actualizar y ⋯ → **Abrir archivo…**. La lista se recorre con ↑/↓, Inicio y Fin; Enter abre.
+  - El detalle muestra fecha, hora, duración y estado, el título con un lápiz para renombrarlo y el menú ⋯ con **Renombrar…**, **Guardar como…** (Word .docx, Markdown .md o texto .txt; en el navegador se descarga), **Abrir carpeta**, **Abrir con la app predeterminada** y **Eliminar…**, y las pestañas **Transcripción**, **Marcadores**, **Análisis**, **Insights** y **Palabras sospechosas**.
+  - Al terminar una reunión que conserva el título «Reunión», el widget pregunta su nombre; **Omitir** la deja como está.
   - Mientras se graba, la cabecera muestra el estado, el tiempo y el título de la reunión, con **Pausar/Reanudar** y **Terminar** (pide confirmación). Si no se graba, ofrece **Preparar sesión**.
   - Cada vista tiene su dirección: `#/reuniones/<id>/analisis`, `#/dictados/<id>`, `#/diccionario/reemplazos`, `#/ajustes`… Las cuatro son secciones; en modo discreto la tapa «Contenido oculto» cubre la que esté abierta.
   - En navegador se abre `/manager` en una pestaña con nombre para reutilizarla.
