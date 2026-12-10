@@ -269,6 +269,18 @@
  <div class="dialog-body"><label for="savedTitle">Título</label><input id="savedTitle" required><p id="savedTitleHint" class="hint">Entre 1 y 120 caracteres. Los archivos y la carpeta se renombran a «fecha_hora-título»; la fecha se conserva.</p><div id="renameError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button id="reloadRename" type="button">Recargar datos</button><button id="saveRename" class="primary">Guardar título</button></div>
 </form></dialog>
+<!-- CHG-017: first use only. Three settings on one screen; everything can change later in Ajustes. -->
+<dialog id="welcomeDialog" class="welcome-dialog" aria-labelledby="welcomeTitle" aria-describedby="welcomeIntro"><form id="welcomeForm">
+ <div class="dialog-heading"><h2 id="welcomeTitle">Bienvenida</h2></div>
+ <div class="dialog-body">
+  <p id="welcomeIntro" class="hint">Tres cosas y listo. Puedes cambiarlas después en Ajustes.</p>
+  <div class="setting-row wide"><span class="setting-icon" data-icon="chip"></span><div class="setting-text"><label for="welcomeModel" class="setting-title">Modelo</label></div><div class="setting-control"><select id="welcomeModel"></select></div><div class="setting-wide"><span id="welcomeModelNote" class="setting-desc"></span></div></div>
+  <div class="setting-row wide"><span class="setting-icon" data-icon="mic"></span><div class="setting-text"><label for="welcomeMic" class="setting-title">Mi micrófono</label></div><div class="setting-control"><select id="welcomeMic"></select></div><div class="setting-wide"><label class="check"><input type="checkbox" class="switch" id="welcomeUseMic"> Grabar mi voz («YO»)</label></div></div>
+  <div class="setting-row wide"><span class="setting-icon" data-icon="keyboard"></span><div class="setting-text"><span class="setting-title">Dictado</span></div><div class="setting-control"></div><div class="setting-wide"><span id="welcomeHotkey" class="setting-desc"></span></div></div>
+  <div id="welcomeError" class="error" role="status"></div>
+ </div>
+ <div class="dialog-footer"><button type="button" id="welcomeLater">Ahora no</button><button id="welcomeStart" class="primary">Empezar</button></div>
+</form></dialog>
 <dialog id="textEditDialog"><form id="textEditForm">
  <div class="dialog-heading"><h2 id="textEditHeading">Reaplicar mappings</h2><button type="button" class="close-dialog" aria-label="Cerrar correcciones" data-icon="close"></button></div>
  <div class="dialog-body"><p id="textEditNotice" class="hint"></p><div id="textEditFiles" class="hint"></div><p id="textEditCount"></p><div id="textEditChanges"></div><div class="dictionary-pagination"><button type="button" id="editPrev">Anterior</button><span id="editPage"></span><button type="button" id="editNext">Siguiente</button></div><div id="textEditError" class="error" role="status"></div></div>
@@ -284,4 +296,5 @@
 <script src="/static/analysis-templates.js"></script>
 <script src="/static/dictations.js"></script>
 <script src="/static/settings.js"></script>
+<script src="/static/welcome.js"></script>
 </body></html>

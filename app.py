@@ -54,6 +54,8 @@ import transcriber
 from speech_detection import SpeechDetector
 
 BASE = Path(__file__).parent
+# CHG-017: the welcome dialog only shows on a computer where the app had never saved its settings.
+FIRST_RUN = not settings.PATH.is_file()
 OUT_DIR = BASE / "transcripciones"
 OUT_DIR.mkdir(exist_ok=True)
 
@@ -1102,6 +1104,7 @@ class SettingsReq(BaseModel):
     download_source: str | None = None
     model: str | None = None
     language: Literal["", "es", "en"] | None = None
+    onboarded: bool | None = None
 
 
 class SourceReq(BaseModel):
@@ -1137,7 +1140,8 @@ def list_models():
         elif slow:
             label += " — lento sin GPU"
         out.append({"id": m["id"], "label": label, "engine": m["engine"], "slow": slow,
-                    "turbo": turbo, "download": m.get("download"), "source": m.get("source", "")})
+                    "turbo": turbo, "download": m.get("download"), "source": m.get("source", ""),
+                    "mb": download.SPECS.get(m.get("download") or "", {}).get("mb")})
     return {"gpu": GPU, "models": out, "cpu_modes": transcriber.CPU_MODES, "sources": download.SOURCES,
             "cores": os.cpu_count()}
 
@@ -2269,7 +2273,7 @@ def open_session(req: OpenSessionReq):
     if not selected and target_window is not None:
         import webview
         result = target_window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
-                                                  file_types=("Sesiones (*.json;*.md;*.txt)",))
+                                                  file_types=("Reuniones (*.json;*.md;*.txt)",))
         selected = result[0] if result else ''
     if not selected:
         raise HTTPException(400, "Selecciona un session.json o una transcripción MD o TXT")
@@ -2302,6 +2306,13 @@ class CloseReq(BaseModel):
 def close(req: CloseReq | None = None):
     if window is None:
         return {"ok": False}
+    if session.state in ("recording", "paused"):
+        # CHG-017: ✕ only hides the widget; the meeting keeps recording and the tray says so.
+        if desktop is not None:
+            desktop.hide_widget_recording()
+        else:
+            window.hide()
+        return {"ok": True, "recording": True}
     worker_busy = session.worker is not None and session.worker.is_alive()
     pend = session.pending_seconds() if worker_busy else 0
     if pend > 0 and not (req and req.force):
@@ -2511,7 +2522,8 @@ def dict_state():
 
 @app.get("/info")
 def info():
-    return {"window": window is not None, "pinned": bool(getattr(window, "on_top", False)), **dict_state()}
+    return {"window": window is not None, "pinned": bool(getattr(window, "on_top", False)),
+            "onboarding": FIRST_RUN and not settings.load()["onboarded"], **dict_state()}
 
 
 class DictationSettingsReq(BaseModel):
@@ -2666,6 +2678,8 @@ def post_settings(req: SettingsReq):
         settings.save({"model": req.model})
     if req.language is not None:
         settings.save({"language": req.language})
+    if req.onboarded is not None:
+        settings.save({"onboarded": req.onboarded})
     broadcast({"type": "settings_changed"})
     return get_settings()
 
@@ -2839,7 +2853,8 @@ def run_window(url, port):
                       lambda: analysis_queue.stop() if analysis_queue else None, lambda: probe.stop(),
                       toggle_dictation=dictation.toggle,
                       dictation_label=lambda: hotkey.format_spec(settings.load()["dictation_hotkey"]),
-                      work_area=paste.foreground_work_area)
+                      work_area=paste.foreground_work_area,
+                      capturing=lambda: session.state in ("recording", "paused"))
     window = desktop.widget
     window.events.shown += lambda: set_opacity(settings.load()["opacity"])
     desktop.start_tray()

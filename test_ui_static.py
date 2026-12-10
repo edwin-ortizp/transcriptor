@@ -287,5 +287,31 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn('body.discreet #reveal { display:grid; }', widget)
 
 
+    def test_first_run_ui(self):
+        """CHG-017: welcome on first use, download card in the widget, «Reuniones» everywhere."""
+        manager = read('manager.html')
+        dialog = manager[manager.index('<dialog id="welcomeDialog"'):]
+        dialog = dialog[:dialog.index('</dialog>')]
+        for name in ('welcomeModel', 'welcomeMic', 'welcomeUseMic', 'welcomeHotkey', 'welcomeLater', 'welcomeStart'):
+            self.assertIn(f'id="{name}"', dialog)
+        self.assertIn('>Bienvenida<', dialog)
+        self.assertIn('Tres cosas y listo. Puedes cambiarlas después en Ajustes.', dialog)
+        self.assertLess(manager.index('/static/settings.js'), manager.index('/static/welcome.js'))
+        welcome = read('welcome.js')
+        self.assertIn("(await api('/info')).onboarding", welcome)
+        self.assertIn("{ onboarded: true }", welcome)
+        widget = read('index.html')
+        card = widget[widget.index('<section id="modelCard"'):]
+        card = card[:card.index('</section>')]
+        self.assertIn('>Falta el modelo<', card)
+        self.assertIn('role="progressbar"', card)
+        self.assertIn('>Descargar modelo</button>', card)
+        self.assertIn("post('/download/' + m.download)", widget)
+        self.assertIn("if (r.pending && await ui.confirm", widget)  # pending transcription still asks
+        for name in ('index.html', 'manager.html', 'session.js', 'manager.js', 'settings.js'):
+            with self.subTest(file=name):
+                self.assertNotIn('Sesiones', read(name))
+                self.assertNotIn('Sesión guardada', read(name))
+
 if __name__ == '__main__':
     unittest.main()

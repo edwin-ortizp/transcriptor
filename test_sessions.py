@@ -44,7 +44,8 @@ class SessionsTest(unittest.TestCase):
             ('app.audio.mic', lambda *_: (SimpleNamespace(name='Fake mic'), False)),
         ]:
             p = patch(target, value); p.start(); self.addCleanup(p.stop)
-        app.settings.save({'dict_paths':str(self.root / 'empty.tsv'), 'speech_detection':False})
+        # Only the meeting audio: these tests count one transcription per block (the mic is on by default since CHG-017).
+        app.settings.save({'dict_paths':str(self.root / 'empty.tsv'), 'speech_detection':False, 'use_mic':False})
         p = patch.object(app, 'fixes', app.corrections.Corrections(str(self.root / 'empty.tsv'))); p.start(); self.addCleanup(p.stop)
         self.engine = SimpleNamespace(chunk=(1, 2), name='Fake', device='cpu', live_ok=False,
             transcribe=lambda *a, **k: 'Texto simulado.')
@@ -171,6 +172,43 @@ class SessionsTest(unittest.TestCase):
         self.wait('recording')
         self.assertEqual((self.session.model_name, self.session.language), ('other', 'es'))
         self.assertEqual(app.settings.load()['language'], 'es')
+
+    def test_first_run_defaults(self):
+        """CHG-017: your own voice is recorded by default; the welcome has not been seen yet."""
+        self.assertIs(app.settings.DEFAULTS['use_mic'], True)
+        self.assertIs(app.settings.DEFAULTS['onboarded'], False)
+        app.settings.PATH.unlink()
+        self.assertIs(app.Session().sources['Yo']['enabled'], True)
+
+    def test_info_onboarding(self):
+        """CHG-017: the welcome only shows on first use, and once it is seen it never comes back."""
+        with patch.object(app, 'FIRST_RUN', False):
+            self.assertIs(self.client.get('/info').json()['onboarding'], False)
+        with patch.object(app, 'FIRST_RUN', True):
+            self.assertIs(self.client.get('/info').json()['onboarding'], True)
+            self.assertEqual(self.client.post('/settings', json={'onboarded':True}).status_code, 200)
+            self.assertIs(self.client.get('/info').json()['onboarding'], False)
+
+    def test_close_keeps_recording(self):
+        """CHG-017: ✕ during a meeting hides the widget; the meeting goes on."""
+        window = SimpleNamespace(hide=lambda: hidden.append(True), destroy=lambda: None)
+        hidden = []
+        with patch.object(app, 'window', window), patch.object(app, 'desktop', None):
+            self.start()
+            response = self.client.post('/close').json()
+            self.assertEqual(response, {'ok':True, 'recording':True})
+            self.assertEqual(self.session.state, 'recording')
+            self.assertEqual(hidden, [True])
+            self.client.post('/pause'); self.wait('paused')
+            self.assertTrue(self.client.post('/close').json()['recording'])
+            self.assertEqual(self.session.state, 'paused')
+
+    def test_models_report_download_size(self):
+        """CHG-017: the widget says how big a download is before starting it."""
+        listed = [{'id':'multi_turbo', 'label':'Whisper', 'engine':'whisper', 'download':'turbo'}]
+        with patch('app.models.discover', return_value=listed):
+            model = self.client.get('/models').json()['models'][0]
+        self.assertEqual(model['mb'], app.download.SPECS['turbo']['mb'])
 
     def test_existing_name_never_appended(self):
         from datetime import datetime

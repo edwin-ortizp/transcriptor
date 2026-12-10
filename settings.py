@@ -13,7 +13,7 @@ DEFAULTS = {
     "template": "meeting",
     "analysis": {},
     "insights": {},
-    "use_mic": False,
+    "use_mic": True,  # CHG-017: your own voice is recorded unless you turn it off
     "mic_id": "",
     "speaker_id": "",
     "language": "es",
@@ -32,6 +32,7 @@ DEFAULTS = {
     "dictation_sounds": True,
     "dictation_language": "",
     "dictation_retention_days": 30,
+    "onboarded": False,
 }
 
 

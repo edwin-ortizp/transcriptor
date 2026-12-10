@@ -368,3 +368,9 @@ input.switch:disabled { opacity: .45; cursor: default; }
 .opacity-control { display: flex; align-items: center; gap: var(--sp-2); }
 .opacity-control input { width: 140px; }
 .opacity-control output { min-width: 4ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* First-use welcome (CHG-017): setting rows inside a dialog. */
+.welcome-dialog { width: min(520px, calc(100vw - 32px)); }
+.welcome-dialog .setting-row { padding-inline: 0; }
+.welcome-dialog .setting-control select { max-width: 240px; }
+@media (max-width: 560px) { .welcome-dialog .setting-control select { max-width: 100%; } }

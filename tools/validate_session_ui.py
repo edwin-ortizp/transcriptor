@@ -661,10 +661,58 @@ def validate_session_edits_browser(manager,widget,evidence):
     expect(widget.locator('body')).not_to_have_class('discreet')
 
 
+def validate_first_run_browser(browser,url,evidence):
+    # CHG-017: a saved model that is not downloaded yet gets a download card in the widget, and the first use
+    # shows the welcome once. The download is simulated: it reports progress and ends on the synthetic model.
+    extra=app.models.discover()+[{'id':'grande','engine':'whisper','label':'Motor grande','path':'grande','download':'grande'}]
+    def fake_download(key,progress=None,log=print,source='auto'):
+        for mb in (300,600,900):
+            progress(mb,900);time.sleep(.4)
+        return Path('fake')
+    with patch('app.models.discover',return_value=extra),patch.dict(app.download.SPECS,{'grande':{'dir':'grande','mb':900,'label':'Motor grande'}}),\
+         patch('app.download.download',fake_download),patch.object(app,'FIRST_RUN',True):
+        app.settings.save({'model':'grande','onboarded':False})
+        context=browser.new_context()
+        widget=context.new_page();widget.set_viewport_size({'width':360,'height':540});widget.goto(url)
+        expect(widget.locator('#modelCard')).to_be_visible()
+        expect(widget.locator('#empty')).to_be_hidden()
+        expect(widget.locator('#modelCardDetail')).to_have_text('Motor grande · ≈ 900 MB, se descarga una vez')
+        widget.screenshot(path=str(evidence/'widget-model-card.png'))
+        widget.locator('#toggle').click()
+        expect(widget.locator('#status')).to_have_text('Primero descarga el modelo')
+        expect(widget.locator('#modelDownload')).to_be_focused()
+        widget.locator('#modelDownload').click()
+        expect(widget.locator('#modelCardState')).to_contain_text('Descargando Motor grande')
+        expect(widget.locator('#modelBar')).to_be_visible()
+        widget.screenshot(path=str(evidence/'widget-model-downloading.png'))
+        expect(widget.locator('#modelCard')).to_be_hidden(timeout=10000)
+        wait_until(lambda:app.settings.load()['model']=='fake')
+        expect(widget.locator('#empty')).to_be_visible()
+        widget.set_viewport_size({'width':300,'height':360})
+        assert widget.evaluate('document.body.scrollWidth <= innerWidth')
+        # Welcome: only on first use; «Empezar» saves the choices and it does not come back.
+        manager=context.new_page();manager.set_viewport_size({'width':1100,'height':760});manager.goto(url+'/manager')
+        expect(manager.locator('#welcomeDialog')).to_be_visible()
+        expect(manager.locator('#welcomeModel')).to_be_focused()
+        expect(manager.locator('#welcomeModel')).to_have_value('fake')
+        expect(manager.locator('#welcomeModelNote')).to_have_text('Ya está en este equipo')
+        expect(manager.locator('#welcomeUseMic')).to_be_checked()
+        expect(manager.locator('#welcomeHotkey')).to_contain_text('Ajustes › Dictado')
+        manager.screenshot(path=str(evidence/'welcome.png'))
+        manager.locator('#welcomeUseMic').uncheck()  # the rest of the validation records the meeting audio only
+        manager.locator('#welcomeStart').click()
+        expect(manager.locator('#welcomeDialog')).to_be_hidden()
+        wait_until(lambda:app.settings.load()['onboarded'] is True and app.settings.load()['use_mic'] is False)
+        manager.reload();manager.wait_for_load_state('networkidle')
+        expect(manager.locator('#welcomeDialog')).to_be_hidden()
+        context.close()
+
+
 def validate_browser(url, evidence, provider_url):
     with sync_playwright() as pw:
         browser = launch(pw)
         context = browser.new_context()
+        validate_first_run_browser(browser,url,evidence)
         widget = context.new_page(); widget.set_viewport_size({'width':360,'height':540})
         errors=[]
         context.on('page',lambda page:page.on('pageerror',lambda e:errors.append(str(e))))

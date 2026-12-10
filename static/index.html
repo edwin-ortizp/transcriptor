@@ -50,6 +50,16 @@
   #listening .d { animation: blink 1.4s infinite both; } #listening .d:nth-child(2) { animation-delay: .2s; } #listening .d:nth-child(3) { animation-delay: .4s; }
   @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
   #empty { color: var(--muted); text-align: center; margin-top: 40%; font-size: var(--fs-ui); }
+  /* CHG-017: without a downloaded model the widget offers the download where Iniciar is. */
+  .model-card { max-width: 280px; margin: 30% auto 0; padding: var(--sp-4); background: var(--surface); border: 1px solid var(--line);
+                border-radius: var(--r-dialog); display: grid; gap: var(--sp-2); }
+  .model-card h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-body); }
+  .model-card h2 .icon { width: 16px; height: 16px; color: var(--accent); }
+  .model-card p { margin: 0; color: var(--muted); font-size: var(--fs-meta); }
+  .model-card .bar { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+  .model-card .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .model-card .primary { justify-self: start; background: var(--accent-bg); border-color: var(--accent-line); color: var(--text); }
+  .model-card .error { color: var(--danger); }
   .line.partial .say { color: var(--muted); font-style: italic; }
   .line.partial .say::after { content: '▍'; margin-left: 2px; color: var(--accent); animation: blink 1s infinite; font-style: normal; }
   .note { font-size: var(--fs-meta); color: var(--muted); text-align: center; margin: 0 0 10px; font-style: italic; }
@@ -198,6 +208,13 @@
   <div id="privacySurface" hidden>Contenido oculto<br><span id="privateState"></span></div>
   <div id="log">
     <div id="empty">Pulsa <b>Iniciar</b> para transcribir la reunión.</div>
+    <section id="modelCard" class="model-card" hidden aria-labelledby="modelCardTitle">
+      <h2 id="modelCardTitle"><span data-icon="download"></span>Falta el modelo</h2>
+      <p id="modelCardDetail"></p>
+      <div class="bar" id="modelBar" role="progressbar" aria-labelledby="modelCardTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span></span></div>
+      <p id="modelCardState" role="status" aria-live="polite"></p>
+      <button type="button" class="btn primary" id="modelDownload">Descargar modelo</button>
+    </section>
     <div id="listening" hidden>Escuchando<span class="d">.</span><span class="d">.</span><span class="d">.</span></div>
   </div>
 
@@ -384,6 +401,7 @@ function setState(m) {
   $('open').disabled = !m.path;
   $('open').title = m.path || 'Inicia una sesión para crear el archivo';
   showContext();
+  showModelCard();
   window.featureStatus?.(m);
 }
 
@@ -402,7 +420,7 @@ function handleMessage(m) {
     if (m.type === 'status') {
       if (m.revision !== undefined && m.revision < revision) return;
       if (m.revision !== undefined) revision = m.revision;
-      const statusText = m.state === 'finished' && m.path ? (m.failure_text ? 'Sesión finalizada con errores · Revisa Sesiones' : 'Sesión guardada · Consulta el resultado en Sesiones') : m.text;
+      const statusText = m.state === 'finished' && m.path ? (m.failure_text ? 'Reunión finalizada con errores · Revisa Reuniones' : 'Reunión guardada · Consulta el resultado en Reuniones') : m.text;
       $('status').textContent = statusText; $('status').title = statusText;
       setState(m);
       if (m.history) {
@@ -414,6 +432,7 @@ function handleMessage(m) {
       $('status').textContent = m.text; $('status').title = m.text;
       downloading = !(m.done || m.error);
       $('toggle').disabled = downloading || ['starting', 'pausing', 'finishing'].includes(sessionState);
+      showDownload(m);
       if (m.done) loadModels();
     } else if (m.type === 'settings_changed') {
       loadSaved();
@@ -470,11 +489,51 @@ async function loadModels() {
   const mres = await fetch('/models').then(r => r.json());
   modelInfo = Object.fromEntries(mres.models.map(m => [m.id, m]));
   showContext();
+  showModelCard();
 }
+// CHG-017: the saved model is not downloaded yet → a card in place of «Pulsa Iniciar…» downloads it here.
+function modelToDownload() {
+  const m = modelInfo[savedModel];
+  return m && m.download && sessionState === 'ready' ? m : null;
+}
+function showModelCard() {
+  const m = modelToDownload();
+  $('modelCard').hidden = !m;
+  $('empty').hidden = !!m || $('log').querySelector('.line, .note') !== null;
+  if (!m) return;
+  const mb = m.mb;
+  $('modelCardDetail').textContent = shortModel(m.label) + (mb ? ` · ≈ ${mb.toLocaleString('es-CO')} MB, se descarga una vez` : ' · se descarga una vez');
+}
+function showDownload(m) {
+  if ($('modelCard').hidden) return;
+  const running = !(m.done || m.error);
+  $('modelDownload').disabled = running;
+  $('modelDownload').textContent = m.error ? 'Reintentar' : 'Descargar modelo';
+  $('modelCardState').textContent = m.text || '';
+  $('modelCardState').classList.toggle('error', !!m.error);
+  $('modelBar').hidden = !running;
+  if (m.total) {
+    const percent = Math.min(100, Math.round(100 * (m.mb || 0) / m.total));
+    $('modelBar').firstElementChild.style.width = percent + '%';
+    $('modelBar').setAttribute('aria-valuenow', percent);
+  }
+  // The model the widget starts with is the one saved in Ajustes: keep it once its download ends.
+  const wanted = modelInfo[savedModel];
+  if (m.done && m.select && wanted && wanted.download === m.key)
+    post('/settings', { model: m.select }).then(loadSaved).catch(() => {});
+}
+$('modelDownload').onclick = async () => {
+  const m = modelToDownload(); if (!m || downloading) return;
+  $('modelDownload').disabled = true; $('modelBar').hidden = false;
+  $('modelCardState').textContent = 'Preparando descarga…'; $('modelCardState').classList.remove('error');
+  try { await post('/download/' + m.download); }
+  catch (e) { showDownload({ error: true, text: e.message }); }
+};
 async function loadSaved() {
   const s = await fetch('/settings').then(r => r.json());
   savedModel = s.model || null;
   showContext();
+  showModelCard();
   showOpacity(s);
   return s;
 }
@@ -495,7 +554,7 @@ $('toggle').onclick = async () => {
   if (sessionState === 'finished') return sessionAction('/new-session');
   if (sessionState !== 'ready') return;
   const m = modelInfo[savedModel];
-  if (m && m.download) { $('status').textContent = 'Descarga el modelo en Ajustes'; $('status').title = $('status').textContent; return; }
+  if (m && m.download) { $('status').textContent = 'Primero descarga el modelo'; $('status').title = $('status').textContent; $('modelDownload').focus(); return; }
   // The server uses the model and language saved in Ajustes.
   return sessionAction('/start', { title: $('title').textContent });
 };
@@ -503,6 +562,7 @@ $('finish').onclick = () => sessionAction('/stop');
 $('pin').onclick = async () => $('pin').setAttribute('aria-checked', String((await post('/pin')).pinned));
 $('min').onclick = () => post('/minimize');
 $('close').onclick = async () => {
+  // During a meeting, closing only hides the widget (CHG-017); the tray keeps the meeting.
   const r = await post('/close');
   if (r.pending && await ui.confirm({ title: '¿Cerrar igual?', confirmLabel: 'Cerrar igual',
       message: `Quedan ~${r.pending} s por transcribir. Se terminará en segundo plano antes de salir`,

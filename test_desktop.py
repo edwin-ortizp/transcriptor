@@ -83,11 +83,45 @@ class DesktopEventsTest(unittest.TestCase):
         with patch.dict('sys.modules', {'pystray': pystray}), patch('threading.Thread'):
             self.desktop.start_tray()
         labels = [label for label, _ in items if isinstance(label, str)]
-        self.assertEqual(labels, ['Mostrar widget', 'Abrir reuniones', 'Abrir dictados', 'Salir'])
+        self.assertEqual(labels, ['Mostrar widget', 'Abrir reuniones', 'Abrir dictados', 'Terminar reunión', 'Salir'])
         dict(items)['Abrir dictados'](None, None)
         self.desktop.manager.evaluate_js.assert_called_with('location.hash = "#/dictados"')
         dict(items)['Abrir reuniones'](None, None)
         self.desktop.manager.evaluate_js.assert_called_with('location.hash = "#/reuniones"')
+
+    def test_widget_close_during_meeting_keeps_recording(self):
+        """CHG-017: closing the widget while recording hides it; the tray says the meeting goes on, once."""
+        with patch('webview.create_window', side_effect=fake_window):
+            desktop = Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe, capturing=lambda: True)
+        desktop.tray = Mock()
+        self.assertTrue(desktop.widget.events.closing.set())
+        self.assertTrue(desktop.widget.events.closing.set())
+        self.stop.assert_not_called()
+        self.probe.assert_not_called()
+        self.assertEqual(desktop.widget.hide.call_count, 2)
+        desktop.tray.notify.assert_called_once_with('Ábrela desde aquí para terminarla.', 'La reunión sigue grabando')
+
+    def test_tray_shows_recording(self):
+        """CHG-017: red-dot icon and «Terminar reunión» only while a meeting is recorded or paused."""
+        menu = {}
+        def item(label, action, **kw):
+            menu[label] = kw.get('visible')
+        pystray = SimpleNamespace(MenuItem=item, Menu=lambda *a: a, Icon=Mock())
+        with patch.dict('sys.modules', {'pystray': pystray}), patch('threading.Thread'):
+            self.desktop.start_tray()
+        tray = self.desktop.tray
+        visible = menu['Terminar reunión']
+        self.assertFalse(visible(None))
+        self.desktop.activity({'type':'status', 'state':'recording'})
+        self.assertIs(tray.icon, self.desktop.icons[True])
+        self.assertTrue(visible(None))
+        self.assertEqual(tray.title, 'Transcriptor · Grabando')
+        self.desktop.activity({'type':'status', 'state':'paused'})
+        self.assertTrue(visible(None))
+        self.desktop.activity({'type':'status', 'state':'finished'})
+        self.assertIs(tray.icon, self.desktop.icons[False])
+        self.assertFalse(visible(None))
+        tray.update_menu.assert_called()
 
     def test_manager_close_does_not_stop_capture(self):
         with patch('webview.event.logger.exception') as errors:

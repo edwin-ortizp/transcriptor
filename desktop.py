@@ -17,8 +17,12 @@ class WidgetBridge:
 
 class Desktop:
     def __init__(self, url, stop_capture, drain_capture, stop_analysis, stop_probe,
-                 toggle_dictation=None, dictation_label=lambda: 'Ctrl+D', work_area=lambda: None):
+                 toggle_dictation=None, dictation_label=lambda: 'Ctrl+D', work_area=lambda: None,
+                 capturing=lambda: False):
         import webview
+        self.capturing = capturing
+        self.capture_state = 'ready'
+        self._told_hidden = False
         self.toggle_dictation, self.dictation_label, self.work_area = toggle_dictation, dictation_label, work_area
         self._indicator_timer = None
         self.stop_capture, self.drain_capture = stop_capture, drain_capture
@@ -97,9 +101,22 @@ class Desktop:
     def open_dictations(self, *_):
         self.show_manager('#/dictados')
 
+    def hide_widget_recording(self):
+        # CHG-017: closing the widget during a meeting hides it; the meeting goes on in the tray.
+        self.widget.hide()
+        if self.tray and not self._told_hidden:
+            self._told_hidden = True
+            try:
+                self.tray.notify('Ábrela desde aquí para terminarla.', 'La reunión sigue grabando')
+            except Exception:
+                pass  # Windows may have notifications disabled.
+
     def close_widget(self):
         if self.exiting:
             return True
+        if self.capturing():
+            self.hide_widget_recording()
+            return False
         self.stop_capture()
         self.stop_probe()
         self.widget.hide()
@@ -115,17 +132,40 @@ class Desktop:
     def start_tray(self):
         import pystray
         from PIL import Image, ImageDraw
-        image = Image.new('RGBA', (64,64), '#1c1f24')
-        draw = ImageDraw.Draw(image)
-        draw.ellipse((17,17,47,47), fill='#2bb3ff')
-        self.tray = pystray.Icon('transcriptor', image, 'Transcriptor · Listo', pystray.Menu(
+        def icon(recording):
+            image = Image.new('RGBA', (64,64), '#1c1f24')
+            draw = ImageDraw.Draw(image)
+            draw.ellipse((17,17,47,47), fill='#2bb3ff')
+            if recording:  # CHG-017: a red dot while a meeting is being recorded
+                draw.ellipse((38,38,62,62), fill='#e5484d', outline='#1c1f24', width=3)
+            return image
+        self.icons = {False: icon(False), True: icon(True)}
+        self.tray = pystray.Icon('transcriptor', self.icons[False], 'Transcriptor · Listo', pystray.Menu(
             pystray.MenuItem('Mostrar widget', self.show_widget, default=True),
             pystray.MenuItem('Abrir reuniones', self.open_meetings),
             pystray.MenuItem('Abrir dictados', self.open_dictations),
             pystray.MenuItem(lambda item: f'Dictar ({self.dictation_label()})', self.dictate,
                              visible=self.toggle_dictation is not None),
+            pystray.MenuItem('Terminar reunión', self.finish_meeting,
+                             visible=lambda item: self.capture_state in ('recording', 'paused')),
             pystray.MenuItem('Salir', self.exit)))
         threading.Thread(target=self.tray.run, daemon=True).start()
+
+    def finish_meeting(self, *_):
+        threading.Thread(target=self.stop_capture, daemon=True).start()
+
+    def capture_activity(self, state):
+        if state == self.capture_state:
+            return
+        self.capture_state = state
+        if state not in ('recording', 'paused'):
+            self._told_hidden = False
+        if self.tray:
+            try:
+                self.tray.icon = self.icons[state in ('recording', 'paused')]
+                self.tray.update_menu()
+            except Exception:
+                pass  # the tray is cosmetic: never break the capture for it
 
     def dictate(self, *_):
         if self.toggle_dictation:
@@ -155,6 +195,8 @@ class Desktop:
             self.tray.title = 'Transcriptor · ' + labels.get(state, 'Listo')
 
     def activity(self, message):
+        if message.get('type') == 'status' and message.get('state'):
+            self.capture_activity(message['state'])
         if message.get('type') == 'dictation':
             if not self.exiting:
                 self.dictation_activity(message)
@@ -173,7 +215,7 @@ class Desktop:
     def notify(self, state):
         if self.tray:
             try:
-                self.tray.notify('Análisis completado' if state == 'completed' else 'No se pudo completar el análisis. Revisa Sesiones.', 'Transcriptor')
+                self.tray.notify('Análisis completado' if state == 'completed' else 'No se pudo completar el análisis. Revisa Reuniones.', 'Transcriptor')
             except Exception:
                 pass  # Windows may have notifications disabled.
 

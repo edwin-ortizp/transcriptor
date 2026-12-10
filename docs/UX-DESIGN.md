@@ -80,6 +80,9 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 - **Vacío:** columna de 280 px con icono, título, una línea y, como mucho, un botón primario.
 - **Cargando:** un esqueleto o el texto «Cargando…» en `--muted`. No hay spinners a pantalla completa.
 - **Error:** se explica qué pasó y qué hacer, junto al elemento afectado. Solo los errores globales van en un aviso emergente.
+- **Falta el modelo (widget):** en lugar de «Pulsa Iniciar…», una tarjeta con el modelo, su tamaño y «Descargar modelo», con barra de progreso; Iniciar espera a que termine (CHG-017).
+- **Primer uso:** la ventana principal abre la «Bienvenida», un diálogo de una pantalla (modelo, mi micrófono, dictado). «Empezar» y «Ahora no» la marcan como vista; no vuelve a salir (CHG-017).
+- **Cerrar durante una reunión:** ✕ oculta el widget y la grabación sigue; la bandeja muestra el punto rojo y «Terminar reunión» (CHG-017).
 - **Modo discreto:** oculta el texto de reuniones y dictados en todas las ventanas y bloquea copiar y reproducir. La navegación sigue funcionando.
 
 ## 7. Teclado y accesibilidad
