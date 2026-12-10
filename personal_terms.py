@@ -43,6 +43,13 @@ class PersonalTerms:
         return {'path':str(path), 'revision':hashlib.sha256(raw).hexdigest() if raw is not None else 'missing',
                 'entries':sorted(entries.values(), key=lambda e:normalized(e['term']))}
 
+    def terms(self):
+        """The words only, for the model (CHG-016). An unreadable file means no vocabulary, never an error."""
+        try:
+            return [entry['term'] for entry in self.read()['entries']]
+        except (OSError, ValueError, UnicodeError):
+            return []
+
     def add(self, term, revision, allow_existing=False):
         term = validate_term(term)
         with self.lock:

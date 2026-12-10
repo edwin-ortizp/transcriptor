@@ -15,13 +15,13 @@ _Última actualización: 2026-12-09_
 - **Rutas por hash**, que se pueden enlazar desde el widget, la bandeja y otras secciones:
   - `#/reuniones`, `#/reuniones/<id>`, `#/reuniones/<id>/<pestaña>` (`transcripcion`, `marcadores`, `analisis`, `insights`, `palabras`)
   - `#/dictados`, `#/dictados/<id>`
-  - `#/diccionario/sistema`, `#/diccionario/mappings`, `#/diccionario/terminos`, `#/diccionario/reglas`
+  - `#/diccionario/vocabulario`, `#/diccionario/reemplazos`, `#/diccionario/sistema` (CHG-016; `terminos` y `mappings` redirigen, `reglas` lleva a `#/ajustes/analisis`)
   - `#/ajustes`, `#/ajustes/<grupo>`
 - Al volver a una sección se recupera la última selección.
 - Una ruta desconocida lleva a Reuniones. Si la reunión de la ruta ya no existe, se avisa «Esa reunión ya no existe» y se abre la primera.
 - Seleccionar una reunión o una pestaña reescribe la ruta sin crear una entrada de historial; los clics en la barra lateral sí la crean.
 - Las cuatro son secciones: Reuniones, Dictados (`#/dictados/<id>`, CHG-011), Diccionario (`#/diccionario/<vista>`, CHG-012) y Ajustes (`#/ajustes/<grupo>`, CHG-013). Ninguna se abre como diálogo; los diálogos quedan para las decisiones de §4.
-- Los enlaces que llevan de una sección a otra («Crear mapping», «Gestionar mis términos», «Ajustes de dictado…») crean historial: Atrás vuelve al punto de origen. Cambiar de vista o de elemento dentro de una sección solo reescribe la ruta.
+- Los enlaces que llevan de una sección a otra («Crear reemplazo», «Ver vocabulario», «Ajustes de dictado…») crean historial: Atrás vuelve al punto de origen. Cambiar de vista o de elemento dentro de una sección solo reescribe la ruta.
 - En modo discreto, la tapa «Contenido oculto» cubre la sección visible y se puede seguir navegando entre secciones; ninguna queda deshabilitada.
 - Las herramientas propias de una sección van en su cabecera junto al título (en Dictados, «Audio: 30 días ▾» y ⋯ «Ajustes de dictado…»). «Preparar sesión» solo aparece en Reuniones.
 - El **estado de captura** (punto, tiempo, título, Pausar/Reanudar y Terminar) aparece en la cabecera de todas las secciones mientras hay una reunión en curso. Terminar pide confirmación: «¿Terminar la reunión? / Se guardará y dejará de grabar». El título lleva a esa reunión.
@@ -58,16 +58,16 @@ Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la li
 Un diálogo solo se usa para:
 1. Una decisión con varios campos que se confirma de una vez (Preparar sesión, Formato de análisis).
 2. Confirmar algo destructivo o difícil de deshacer (Eliminar…, Borrar todo…). El foco empieza en Cancelar.
-3. La vista previa de un cambio masivo (Reaplicar mappings).
+3. La vista previa de un cambio masivo (Reaplicar reemplazos).
 
 Las secciones de la app no van en diálogos. Los diálogos no se anidan.
 
 ## 5. Ajustes
 - Todos los ajustes viven en **Ajustes**, en una sola página con grupos titulados (`#/ajustes/<grupo>` desplaza hasta el grupo):
   - **Captura y audio** (`captura`): carpeta de transcripciones, texto en vivo, detectar voz, comprimir audio de sesiones antiguas.
-  - **Modelo e idioma** (`modelo`): modelo con descarga e importación, fuente de descarga, idioma, uso del procesador (sin GPU), liberar modelos sin uso, diccionario de reemplazos.
+  - **Modelo e idioma** (`modelo`): modelo con descarga e importación, fuente de descarga, idioma, uso del procesador (sin GPU), liberar modelos sin uso. Los archivos de reemplazos están en Diccionario › Reemplazos (CHG-016).
   - **Dictado** (`dictado`): atajo, al terminar, sonidos, idioma, días de audio, dictado activado.
-  - **Análisis** (`analisis`): proveedor, clave, análisis automático y, con su subtítulo, límites y tarifas.
+  - **Análisis** (`analisis`): proveedor, clave, análisis automático y, con su subtítulo, límites y tarifas; después, las reglas de insights (CHG-016).
   - **Privacidad** (`privacidad`): modo discreto e insights en vivo (decide si se envía texto a la IA).
   - **Diagnóstico** (`diagnostico`): Comprobar.
 - No hay pliegue de «Avanzado»: cada ajuste va bajo un grupo con título.

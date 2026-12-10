@@ -187,7 +187,7 @@ class SessionEdits:
     def rules(self):
         snapshot = self.mappings.snapshot()
         if not snapshot['files'] or any(not f['exists'] or f.get('error') for f in snapshot['files']):
-            raise ValueError('No se pudieron leer todos los mappings configurados. Revisa Diccionario antes de aplicar cambios.')
+            raise ValueError('No se pudieron leer todos los reemplazos configurados. Revisa Diccionario antes de aplicar cambios.')
         engine = object.__new__(Corrections)
         engine.rules = [(r['source'],r['target'],r['mode'],r['case']) for r in snapshot['rules']]
         engine._compile()
@@ -226,7 +226,7 @@ class SessionEdits:
                                 'operation':operation,'history':after['history'],'txt':proposed,'slots':slots}
         return {'token':token,'revision':revision,'operation':operation,'changes':changes,'changed_blocks':len(changes),
                 'files':snapshot['files'] if snapshot else [],'warnings':snapshot['warnings'] if snapshot else [],
-                'base_notice':'Se calcula desde la base conservada; no recupera el reconocimiento anterior a mappings aplicados al grabar.'}
+                'base_notice':'Se calcula desde la base conservada; no recupera el reconocimiento anterior a los reemplazos aplicados al grabar.'}
 
     def apply(self,sid,token):
         preview = self.previews.get(token)
@@ -235,7 +235,7 @@ class SessionEdits:
         data,path,meta,raw,revision = self.read(sid)
         if revision != preview['revision']: raise MappingConflict('La sesión cambió. Vuelve a calcular los cambios; el borrador se conserva.')
         if preview['operation']=='mappings' and self.rules()[2] != preview['rules_revision']:
-            raise MappingConflict('Los mappings cambiaron. Vuelve a calcular la vista previa.')
+            raise MappingConflict('Los reemplazos cambiaron. Vuelve a calcular la vista previa.')
         after = {**data,'history':copy.deepcopy(preview['history'])}
         if all(a['text']==b['text'] for a,b in zip(data['history'],after['history'])):
             raise ValueError('No hay cambios que guardar')

@@ -14,32 +14,32 @@
   const ruleValues = row => [row.source,row.target,row.mode,row.case];
   const sameRule = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   function cell(text) { const td=document.createElement('td');td.textContent=text;return td; }
-  // Called by manager.js when the route is #/diccionario[/<vista>]; applies a pending «Crear mapping» prefill.
-  window.showDictionary=async (view='system')=>{
+  // Called by manager.js when the route is #/diccionario[/<vista>]; applies a pending «Crear reemplazo» prefill.
+  window.showDictionary=async (view='personal')=>{
     const pending=prefill;prefill=null;
     if(pending)mappingReviewContext=pending.reviewContext||null;
     try{
       await Promise.all([loadTerms(),loadMappings()]);
       document.querySelector(`[data-dictionary-view="${view}"]`)?.click();
       if(pending&&pending.mappingSource!=null){
-        openForm();$('mappingSource').value=pending.mappingSource;$('mappingTarget').focus();
+        await ensureFile();openForm();$('mappingSource').value=pending.mappingSource;$('mappingTarget').focus();
       }
     }catch(e){$('mappingStatus').textContent=e.message;}
   };
-  // Links from a meeting («Crear mapping», review cards): navigate with history, so Back returns to the meeting.
+  // Links from a meeting («Crear reemplazo», review cards): navigate with history, so Back returns to the meeting.
   window.openDictionary=({view=null,mappingSource=null,reviewContext=null}={})=>{
     if(privateView)return;
     prefill={mappingSource,reviewContext};
-    const slug={system:'sistema',mappings:'mappings',personal:'terminos',insights:'reglas'}[view||'system'];
+    view=view||'personal';
+    const slug={system:'sistema',mappings:'reemplazos',personal:'vocabulario'}[view];
     const path=route.format('diccionario',slug);
-    if(location.hash===path)window.showDictionary(view||'system');else route.go(path);
+    if(location.hash===path)window.showDictionary(view);else route.go(path);
   };
   document.querySelectorAll('[data-dictionary-view]').forEach(button=>button.onclick=()=>{
     const view=button.dataset.dictionaryView;
-    $('dictionarySystem').hidden=view!=='system';$('dictionaryMappings').hidden=view!=='mappings';$('dictionaryPersonal').hidden=view!=='personal';$('dictionaryInsights').hidden=view!=='insights';
+    $('dictionarySystem').hidden=view!=='system';$('dictionaryMappings').hidden=view!=='mappings';$('dictionaryPersonal').hidden=view!=='personal';
     document.querySelectorAll('[data-dictionary-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});
     if(view==='personal')window.loadPersonalTerms?.();
-    if(view==='insights')window.loadInsightRules?.();
   });
   async function loadTerms() {
     const number=++termRequest;
@@ -64,10 +64,14 @@
   function renderMappings(){
     $('mappingOrigin').textContent=`Configuración efectiva: ${mappingData.configuration_origin || ''}`;
     $('mappingFiles').replaceChildren();
-    for(const file of mappingData.files){const row=document.createElement('div');row.textContent=`${file.path} · ${file.error || (!file.exists ? 'No existe' : !file.editable ? 'Solo lectura' : file.rules_count+' reglas')}`;$('mappingFiles').append(row);}
-    $('createPersonal').hidden=!mappingData.can_create_personal;
+    for(const file of mappingData.files){
+      const personal=file.path===mappingData.personal_path&&mappingData.can_create_personal;
+      const state=file.error || (!file.exists ? (personal ? 'Se crea al agregar el primer reemplazo' : 'No existe') : !file.editable ? 'Solo lectura' : file.rules_count===1 ? '1 reemplazo' : file.rules_count+' reemplazos');
+      const row=document.createElement('div');row.textContent=`${file.path} · ${state}`;$('mappingFiles').append(row);
+    }
+    $('createPersonal').hidden=!mappingData.can_create_personal||mappingData.configuration_origin==='Predeterminado';
     $('createPersonal').title=mappingData.personal_path || '';
-    $('addMapping').disabled=!mappingData.files.some(f=>f.exists&&f.revision&&f.editable);
+    $('addMapping').disabled=!editableFiles().length&&!mappingData.can_create_personal;
     const query=$('mappingSearch').value.toLocaleLowerCase();
     const rows=mappingData.rules.filter(r=>[r.source,r.target,r.file_name].some(x=>x.toLocaleLowerCase().includes(query)));
     mappingPages=Math.max(1,Math.ceil(rows.length/50));mappingPage=Math.min(mappingPage,mappingPages);
@@ -81,21 +85,43 @@
       const remove=document.createElement('button');remove.textContent='Eliminar';remove.disabled=edit.disabled;remove.onclick=()=>deleteRule(rule);
       actions.append(edit,remove);row.append(actions);$('mappingRows').append(row);
     }
-    if(!rows.length){const row=document.createElement('tr');const td=cell('No hay mappings para mostrar.');td.colSpan=6;row.append(td);$('mappingRows').append(row);}
-    $('mappingPage').textContent=`${rows.length} reglas · Página ${mappingPage} de ${mappingPages}`;
+    if(!rows.length){const row=document.createElement('tr');const td=cell('No hay reemplazos para mostrar.');td.colSpan=6;row.append(td);$('mappingRows').append(row);}
+    $('mappingPage').textContent=`${rows.length===1?'1 reemplazo':rows.length+' reemplazos'} · Página ${mappingPage} de ${mappingPages}`;
     $('mappingPrev').disabled=mappingPage<=1;$('mappingNext').disabled=mappingPage>=mappingPages;
     $('mappingWarnings').textContent=mappingData.warnings.map(w=>`${w.file_name}, línea ${w.line}: ${w.message}. Se conserva sin modificar.`).join('\n');
   }
+  const editableFiles=()=>mappingData.files.filter(f=>f.exists&&f.revision&&f.editable);
+  // With no file yet, the first replacement creates the personal one (CHG-016): nothing to set up first.
+  async function ensureFile(){
+    if(!editableFiles().length&&mappingData.can_create_personal){await request('/dictionary/mappings/create-personal','POST');await loadMappings();window.loadDictionaryFiles?.();}
+    return editableFiles();
+  }
+  window.reloadReplacements=()=>loadMappings().catch(e=>$('mappingStatus').textContent=e.message);
+  // «Siempre escribir como…» from a selection in a meeting or a dictation. Resolves true once saved.
+  window.quickReplacement=async source=>{
+    const ask=`Cuando se transcriba «${source}», escribir:`;
+    const target=await ui.prompt({title:'Siempre escribir como…',message:ask,label:ask,value:source,maxLength:200,confirmLabel:'Guardar'});
+    if(target==null||!target.trim()||target===source)return false;
+    try{
+      await loadMappings();
+      const file=(await ensureFile())[0];
+      if(!file)throw Error('No hay un archivo de reemplazos que se pueda editar. Revisa Diccionario › Reemplazos.');
+      await request(`/dictionary/mappings/${file.id}/rules`,'POST',{revision:file.revision,source,target:target.trim(),mode:'word',case:'nocase'});
+      await loadMappings();notify('Reemplazo guardado · se aplica a reuniones y dictados nuevos');
+      return true;
+    }catch(e){notify(e.message);return false;}
+  };
   async function loadMappings(rebase=false){
     mappingData=await request('/dictionary/mappings');renderMappings();
+    window.loadDictionaryFiles?.().catch(()=>{});  // the files row counts the replacements too
     if(rebase&&draft){
       const file=mappingData.files.find(f=>f.id===draft.file_id);
       const matches=draft.original ? mappingData.rules.filter(r=>r.file_id===draft.file_id&&sameRule(ruleValues(r),draft.original)) : [];
       if(file?.revision&&(!draft.original||matches.length===1)){
         draft.revision=file.revision;if(draft.original)draft.row_id=matches[0].id;
-        $('saveMapping').disabled=false;$('mappingAsNew').hidden=true;$('mappingError').textContent='Archivo recargado; se conserva tu borrador. Revisa las reglas actuales antes de guardar.';
+        $('saveMapping').disabled=false;$('mappingAsNew').hidden=true;$('mappingError').textContent='Archivo recargado; se conserva tu borrador. Revisa los reemplazos actuales antes de guardar.';
       }else{
-        $('saveMapping').disabled=true;$('mappingAsNew').hidden=false;$('mappingError').textContent='La regla original cambió o desapareció. Tu borrador se conserva; puedes volver a abrir la regla actual o usarlo como una nueva.';
+        $('saveMapping').disabled=true;$('mappingAsNew').hidden=false;$('mappingError').textContent='El reemplazo original cambió o desapareció. Tu borrador se conserva; puedes volver a abrir el actual o usarlo como uno nuevo.';
       }
     }
   }
@@ -108,12 +134,12 @@
     $('mappingFile').value=draft.file_id;$('mappingFile').disabled=!!rule;
     $('mappingSource').value=rule?.source || '';$('mappingTarget').value=rule?.target || '';
     $('mappingMode').value=rule?.mode || 'word';$('mappingCase').value=rule?.case || 'nocase';
-    $('mappingFormTitle').textContent=rule?'Editar mapping':'Agregar mapping';$('mappingForm').hidden=false;
+    $('mappingFormTitle').textContent=rule?'Editar reemplazo':'Agregar reemplazo';$('mappingForm').hidden=false;
     $('mappingError').textContent='';$('saveMapping').disabled=false;$('mappingAsNew').hidden=true;
     $('mappingSource').focus();$('mappingForm').scrollIntoView({block:'nearest'});
   }
   $('mappingFile').onchange=()=>{const file=mappingData.files.find(f=>f.id===$('mappingFile').value);draft.file_id=file?.id || '';draft.revision=file?.revision || '';$('saveMapping').disabled=!draft.revision;};
-  $('addMapping').onclick=()=>{mappingReviewContext=null;openForm();};
+  $('addMapping').onclick=async()=>{mappingReviewContext=null;try{await ensureFile();openForm();}catch(e){$('mappingStatus').textContent=e.message;}};
   $('cancelMapping').onclick=()=>{draft=null;mappingReviewContext=null;$('mappingForm').hidden=true;};
   $('mappingAsNew').onclick=()=>{
     draft.row_id=null;draft.original=null;$('mappingFile').disabled=false;
@@ -122,7 +148,7 @@
     $('mappingFile').value=draft.file_id;
     const file=mappingData.files.find(f=>f.id===$('mappingFile').value);
     draft.file_id=file?.id || '';draft.revision=file?.revision || '';
-    $('saveMapping').disabled=!draft.revision;$('mappingAsNew').hidden=true;$('mappingFormTitle').textContent='Agregar mapping desde borrador';
+    $('saveMapping').disabled=!draft.revision;$('mappingAsNew').hidden=true;$('mappingFormTitle').textContent='Agregar reemplazo desde borrador';
   };
 
   $('mappingForm').onsubmit=async event=>{
@@ -134,15 +160,15 @@
     try{
       const suffix=draft.row_id?'/'+draft.row_id:'';
       const result=await request(`/dictionary/mappings/${draft.file_id}/rules${suffix}`,draft.row_id?'PATCH':'POST',body);
-      draft=null;$('mappingForm').hidden=true;await loadMappings();$('mappingStatus').textContent='Guardado para próximas sesiones. Respaldo: '+result.backup;
+      draft=null;$('mappingForm').hidden=true;await loadMappings();$('mappingStatus').textContent='Reemplazo guardado · se aplica a reuniones y dictados nuevos. Respaldo: '+result.backup;
       if(mappingReviewContext){const context=mappingReviewContext;mappingReviewContext=null;document.dispatchEvent(new CustomEvent('review-mapping-saved',{detail:context}));}
     }catch(e){$('mappingError').textContent=e.message;if(e.status===409)$('mappingError').textContent+=' Usa Recargar para revisar los cambios sin perder este borrador.';}
     finally{if(draft)$('saveMapping').disabled=false;}
   };
   async function deleteRule(rule){
-    if(!await ui.confirm({title:`¿Eliminar el mapping «${rule.source}»?`,message:'Se creará un respaldo',confirmLabel:'Eliminar',danger:true}))return;
+    if(!await ui.confirm({title:`¿Eliminar el reemplazo «${rule.source}»?`,message:'Se creará un respaldo',confirmLabel:'Eliminar',danger:true}))return;
     const file=mappingData.files.find(f=>f.id===rule.file_id);
-    try{const result=await request(`/dictionary/mappings/${file.id}/rules/${rule.id}`,'DELETE',{revision:file.revision});await loadMappings();$('mappingStatus').textContent='Mapping eliminado. Respaldo: '+result.backup;}
+    try{const result=await request(`/dictionary/mappings/${file.id}/rules/${rule.id}`,'DELETE',{revision:file.revision});await loadMappings();$('mappingStatus').textContent='Reemplazo eliminado. Respaldo: '+result.backup;}
     catch(e){$('mappingStatus').textContent=e.message;}
   }
   $('reloadMappings').onclick=()=>loadMappings(true).catch(e=>$('mappingStatus').textContent=e.message);
@@ -164,5 +190,5 @@
     if(Array.from(text).length>20000){$('mappingTestError').textContent='La prueba admite hasta 20.000 caracteres; el texto se conserva.';return;}
     try{const result=await request('/dictionary/mappings/preview','POST',{text});$('mappingTestResult').textContent=result.text;$('mappingTestError').textContent='';}catch(e){$('mappingTestError').textContent=e.message;}
   };
-  document.addEventListener('dictionary-changed',()=>{if(!panel.hidden)$('mappingStatus').textContent='Los mappings se actualizaron. Usa Recargar para consultar su estado actual; tu borrador se conserva.';});
+  document.addEventListener('dictionary-changed',()=>{if(!panel.hidden)$('mappingStatus').textContent='Los reemplazos cambiaron. Usa Recargar para consultar su estado actual; tu borrador se conserva.';});
 })();

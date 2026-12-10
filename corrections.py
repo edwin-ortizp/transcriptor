@@ -69,10 +69,22 @@ class Corrections:
             text = pattern.sub(lambda m: targets.get(key(m.group(0)), m.group(0)), text)
         return text
 
-    def hotwords(self, limit=200) -> str:
+    def replacement_words(self):
+        """Targets that start with a capital letter: names the replacements teach the model (CHG-016)."""
         out, seen = [], set()
         for _, to, *_ in self.rules:
             if to and to[0].isupper() and to.lower() not in seen:
                 seen.add(to.lower())
                 out.append(to)
-        return " ".join(out)[:limit].rsplit(" ", 1)[0] if out else ""
+        return out
+
+    def hotwords(self, limit=200, extra=()) -> str:
+        # CHG-016: the person's own vocabulary goes first, then the replacement targets.
+        out, seen = [], set()
+        for word in [*extra, *self.replacement_words()]:
+            if word and word.lower() not in seen:
+                seen.add(word.lower())
+                out.append(word)
+        joined = " ".join(out)
+        # Cut at a word boundary only when it is too long (before CHG-016 the last word was always dropped).
+        return joined if len(joined) <= limit else joined[:limit + 1].rsplit(" ", 1)[0]

@@ -61,7 +61,7 @@ class ReliabilityTest(unittest.TestCase):
         self.notes = []
         self.session._note = lambda text, *args: self.notes.append(text)
         self.session.persist = Mock()
-        self.session.corrections = SimpleNamespace(hotwords=lambda: 'Siigo')
+        self.session.corrections = SimpleNamespace(hotwords=lambda extra=(): 'Siigo')
 
     def engine(self, device='cuda', result='Texto'):
         return SimpleNamespace(model=object(), device=device, name='whisper', chunk=(15, 28),

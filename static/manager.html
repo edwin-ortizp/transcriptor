@@ -36,7 +36,7 @@
       <button type="button" role="menuitemradio" data-days="0" aria-checked="false">No guardar audio</button><button type="button" role="menuitemradio" data-days="7" aria-checked="false">7 días</button><button type="button" role="menuitemradio" data-days="30" aria-checked="false">30 días</button><button type="button" role="menuitemradio" data-days="90" aria-checked="false">90 días</button><button type="button" role="menuitemradio" data-days="365" aria-checked="false">1 año</button></div></span>
     <span class="menu-anchor"><button id="dictationMenuButton" type="button" class="icon-only" aria-label="Más acciones de dictados" title="Más acciones" data-icon="more"></button><div id="dictationMenu" class="ui-menu" role="menu" hidden><button id="openDictationSettings" type="button" role="menuitem">Ajustes de dictado…</button></div></span>
   </div>
-  <div class="section-tools" data-for="diccionario" hidden><nav class="view-switch" aria-label="Vistas del diccionario"><button type="button" data-dictionary-view="system" class="active" aria-pressed="true">Sistema</button><button type="button" data-dictionary-view="mappings" aria-pressed="false">Mis mappings</button><button type="button" data-dictionary-view="personal" aria-pressed="false">Mis términos</button><button type="button" data-dictionary-view="insights" aria-pressed="false">Reglas de insights</button></nav></div>
+  <div class="section-tools" data-for="diccionario" hidden><nav class="view-switch" aria-label="Vistas del diccionario"><button type="button" data-dictionary-view="personal" class="active" aria-pressed="true">Vocabulario</button><button type="button" data-dictionary-view="mappings" aria-pressed="false">Reemplazos</button><button type="button" data-dictionary-view="system" aria-pressed="false">Del sistema</button></nav></div>
   <button id="prepare" type="button" class="primary">Preparar sesión</button>
 </header>
 <div id="privacyCover"><strong>Contenido oculto</strong><p>La captura y el procesamiento continúan.</p></div>
@@ -60,7 +60,7 @@
       <div id="sessionWarning" class="error" role="status" hidden></div>
       <nav class="tab-nav" aria-label="Contenido de la sesión"><button data-tab="transcript" class="active">Transcripción</button><button data-tab="markers">Marcadores <span id="markerCount"></span></button><button data-tab="analysis">Análisis</button><button data-tab="insights">Insights <span id="insightCount"></span></button><button data-tab="suspects">Palabras sospechosas <span id="suspectCount"></span></button></nav>
       <section id="tab-transcript" class="tab-panel">
-        <div class="panel-toolbar"><span id="audioStatus" class="hint"></span><button id="copyText">Copiar texto</button><button id="reapplyMappings" disabled>Reaplicar mappings</button><button id="restoreTranscript" disabled>Restaurar texto anterior</button></div>
+        <div class="panel-toolbar"><span id="audioStatus" class="hint"></span><button id="copyText">Copiar texto</button><button id="reapplyMappings" disabled>Reaplicar reemplazos</button><button id="restoreTranscript" disabled>Restaurar texto anterior</button></div>
         <details id="sessionContextBox" hidden><summary>Contexto de esta sesión</summary><p id="sessionContext"></p></details>
         <div id="transcript" class="transcript"></div>
       </section>
@@ -75,7 +75,7 @@
         <section id="questionsBox"><h3>Preguntar a la reunión</h3><form id="askForm" class="ask-row"><input id="questionText" maxlength="500" placeholder="Ej.: ¿Qué tareas quedaron para mí? ¿Qué se acordó con el cliente?" aria-label="Pregunta sobre la reunión"><button id="askButton" class="primary">Preguntar</button></form><p class="hint">Cada pregunta es una sola llamada a la IA, sin conversación. Si la transcripción no cabe en la ventana de contexto, se responde con las notas del análisis. Las respuestas se guardan aquí y en el documento .md.</p><div id="questionError" class="error" role="status"></div><div id="questionList"></div></section>
       </section>
       <section id="tab-suspects" class="tab-panel" hidden>
-        <p class="hint">Términos no reconocidos por español, inglés, glosario propio, vocabulario personal o mappings. No son errores confirmados. La búsqueda es local y solo se ejecuta al pulsar el botón.</p>
+        <p class="hint">Términos no reconocidos por español, inglés, glosario propio, vocabulario o reemplazos. No son errores confirmados. La búsqueda es local y solo se ejecuta al pulsar el botón.</p>
         <div class="review-toolbar"><button id="scanWords" class="primary">Buscar palabras</button><select id="reviewStatus" aria-label="Estado de palabras"><option value="pending">Pendientes</option><option value="reviewed">Revisadas</option></select><input id="reviewSearch" type="search" placeholder="Buscar término…" aria-label="Buscar palabras sospechosas"></div>
         <div id="reviewState" class="hint" role="status"></div><div id="reviewStale" class="review-warning" hidden>Resultados desactualizados. Pulsa Buscar palabras para comprobar el texto y los vocabularios actuales.</div><div id="reviewError" class="error" role="status"></div>
         <div id="reviewRows"></div><div class="dictionary-pagination"><button id="reviewPrev">Anterior</button><span id="reviewPage"></span><button id="reviewNext">Siguiente</button></div>
@@ -104,7 +104,7 @@
   </section>
 </main>
 <main class="workspace dictionary-workspace" data-panel="diccionario" hidden>
-  <section id="dictionarySystem" class="dictionary-panel">
+  <section id="dictionarySystem" class="dictionary-panel" hidden>
    <p class="hint">Vocabularios incluidos en la aplicación, de solo lectura. No reemplazan ni traducen palabras. Son entradas de referencia, no una lista exhaustiva de todas las formas derivadas o variantes regionales.</p>
    <div class="dictionary-toolbar"><label for="termSource">Vocabulario</label><select id="termSource"><option value="es">Español</option><option value="en">Inglés</option><option value="own">Términos propios</option></select><input id="termSearch" type="search" aria-label="Buscar términos del sistema" placeholder="Buscar término…"></div>
    <div id="termInfo" class="hint" role="status"></div><div id="termError" class="error" role="status"></div>
@@ -112,46 +112,36 @@
    <div class="dictionary-pagination"><button id="termPrev">Anterior</button><span id="termPage"></span><button id="termNext">Siguiente</button></div><div id="termProvenance" class="hint"></div>
   </section>
   <section id="dictionaryMappings" class="dictionary-panel" hidden>
-   <p class="hint">Reglas personales para próximas grabaciones. La sesión en curso conserva sus reglas; las anteriores no se modifican.</p>
+   <p class="hint">Cuando se transcriba lo de la izquierda, se escribe lo de la derecha. Se aplican a reuniones y dictados nuevos; para una reunión anterior usa «Reaplicar reemplazos» en su detalle.</p>
+   <div class="replacement-files"><label for="dict">Archivos de reemplazos</label><div class="setting-line"><input id="dict" spellcheck="false" placeholder="Ruta al .tsv; varios separados por ;"><button type="button" id="browse" class="native-only">Examinar…</button><button type="button" id="dictOpen">Editar</button></div><div id="dictInfo" class="setting-status" role="status"></div></div>
    <div id="mappingOrigin" class="hint"></div><div id="mappingFiles" class="mapping-files"></div>
-   <div class="dictionary-toolbar"><input id="mappingSearch" type="search" aria-label="Buscar mappings" placeholder="Buscar origen, destino o archivo…"><button id="reloadMappings">Recargar</button><button id="createPersonal" hidden>Crear / usar archivo personal</button><button id="addMapping" class="primary">Agregar mapping</button></div>
+   <div class="dictionary-toolbar"><input id="mappingSearch" type="search" aria-label="Buscar reemplazos" placeholder="Buscar reemplazos…"><button id="reloadMappings">Recargar</button><button id="createPersonal" hidden>Usar archivo personal</button><button id="addMapping" class="primary">Agregar reemplazo</button></div>
    <div id="mappingStatus" class="hint" role="status"></div><div id="mappingWarnings" class="hint"></div>
    <form id="mappingForm" class="mapping-editor" hidden>
-    <h3 id="mappingFormTitle">Agregar mapping</h3>
+    <h3 id="mappingFormTitle">Agregar reemplazo</h3>
     <label for="mappingFile">Archivo de destino</label><select id="mappingFile" required></select>
-    <div class="form-grid"><div><label for="mappingSource">Se reconoce como</label><input id="mappingSource" required autocomplete="off"></div><div><label for="mappingTarget">Corregir por</label><input id="mappingTarget" autocomplete="off"><span id="emptyReplacement" class="hint">Un destino vacío elimina la coincidencia del texto.</span></div>
+    <div class="form-grid"><div><label for="mappingSource">Se transcribe como</label><input id="mappingSource" required autocomplete="off"></div><div><label for="mappingTarget">Escribir</label><input id="mappingTarget" autocomplete="off"><span id="emptyReplacement" class="hint">Un destino vacío elimina la coincidencia del texto.</span></div>
     <div><label for="mappingMode">Coincidencia</label><select id="mappingMode"><option value="word">Palabra o frase completa</option><option value="any">Cualquier parte del texto</option></select></div><div><label for="mappingCase">Mayúsculas</label><select id="mappingCase"><option value="nocase">Ignorar mayúsculas y minúsculas</option><option value="case">Distinguir mayúsculas y minúsculas</option></select></div></div>
-    <div id="mappingError" class="error" role="status"></div><div class="button-row"><button id="saveMapping" class="primary" type="submit">Guardar mapping</button><button id="cancelMapping" type="button">Cancelar</button><button id="mappingAsNew" type="button" hidden>Usar borrador como nueva regla</button></div>
+    <div id="mappingError" class="error" role="status"></div><div class="button-row"><button id="saveMapping" class="primary" type="submit">Guardar reemplazo</button><button id="cancelMapping" type="button">Cancelar</button><button id="mappingAsNew" type="button" hidden>Usar borrador como nuevo reemplazo</button></div>
    </form>
-   <div class="dictionary-table-wrap"><table><thead><tr><th>Se reconoce como</th><th>Corregir por</th><th>Coincidencia</th><th>Mayúsculas</th><th>Archivo</th><th>Acciones</th></tr></thead><tbody id="mappingRows"></tbody></table></div>
+   <div class="dictionary-table-wrap"><table><thead><tr><th>Se transcribe como</th><th>Escribir</th><th>Coincidencia</th><th>Mayúsculas</th><th>Archivo</th><th>Acciones</th></tr></thead><tbody id="mappingRows"></tbody></table></div>
    <div class="dictionary-pagination"><button id="mappingPrev">Anterior</button><span id="mappingPage"></span><button id="mappingNext">Siguiente</button></div>
-   <details class="mapping-preview"><summary>Probar texto con las reglas guardadas</summary><label for="mappingTestText">Texto de prueba</label><textarea id="mappingTestText" rows="3"></textarea><div class="button-row"><button id="testMappings" type="button">Aplicar mappings guardados</button></div><div id="mappingTestError" class="error" role="status"></div><pre id="mappingTestResult"></pre></details>
+   <details class="mapping-preview"><summary>Probar texto con los reemplazos guardados</summary><label for="mappingTestText">Texto de prueba</label><textarea id="mappingTestText" rows="3"></textarea><div class="button-row"><button id="testMappings" type="button">Aplicar reemplazos guardados</button></div><div id="mappingTestError" class="error" role="status"></div><pre id="mappingTestResult"></pre></details>
   </section>
   <section id="dictionaryPersonal" class="dictionary-panel" hidden>
-    <p class="hint">Palabras o términos que aceptas para todas tus reuniones. No reemplazan texto ni modifican los vocabularios del repo. Se reconocen completos, sin inventar derivados.</p>
+    <p class="hint">Nombres, siglas y palabras que el modelo debe reconocer. Whisper los recibe como pistas y la revisión no los marca como sospechosos.</p>
+    <p id="vocabularyModelNote" class="review-warning" hidden>Parakeet no usa el vocabulario; sí lo usa la revisión.</p>
     <div id="personalTermsPath" class="hint"></div>
-    <form id="personalTermForm" class="personal-term-form"><label for="personalTerm">Agregar término personal</label><div class="button-row"><input id="personalTerm" required autocomplete="off" placeholder="Ej.: nombre de un producto o sigla"><button id="savePersonalTerm" class="primary" type="submit">Agregar</button><button id="reloadPersonalTerms" type="button">Recargar</button></div></form>
+    <form id="personalTermForm" class="personal-term-form"><label for="personalTerm">Agregar palabra</label><div class="button-row"><input id="personalTerm" required autocomplete="off" placeholder="Ej.: nombre de un producto o sigla"><button id="savePersonalTerm" class="primary" type="submit">Agregar</button><button id="reloadPersonalTerms" type="button">Recargar</button></div></form>
     <div id="personalTermsError" class="error" role="status"></div><div id="personalTermsMessage" class="hint" role="status"></div>
-    <input id="personalTermsSearch" type="search" placeholder="Buscar en mis términos…" aria-label="Buscar términos personales">
+    <input id="personalTermsSearch" type="search" placeholder="Buscar en el vocabulario…" aria-label="Buscar en el vocabulario">
     <div class="dictionary-table-wrap"><table><thead><tr><th>Término</th><th>Acciones</th></tr></thead><tbody id="personalTermsRows"></tbody></table></div>
     <div class="dictionary-pagination"><button id="personalTermsPrev">Anterior</button><span id="personalTermsPage"></span><button id="personalTermsNext">Siguiente</button></div>
+    <h3 id="vocabularyFromTitle">Desde un reemplazo</h3>
+    <p class="hint">Destinos de tus reemplazos que empiezan con mayúscula. Se editan en Reemplazos.</p>
+    <ul id="vocabularyFromReplacements" class="chip-list readonly" aria-labelledby="vocabularyFromTitle"></ul>
   </section>
-  <section id="dictionaryInsights" class="dictionary-panel" hidden>
-    <p class="hint">Frases que hacen aparecer un insight durante la reunión, sin usar IA. Se comparan en minúsculas y sin tildes, como palabra o frase completa. Las reglas base no se borran: se desactivan o cambian de peso.</p>
-    <div id="insightRulesPath" class="hint"></div>
-    <form id="insightRuleForm" class="personal-term-form"><label for="insightRulePhrase">Agregar regla</label><div class="button-row"><select id="insightRuleType" style="width:150px"><option value="decision">Decisión</option><option value="commitment">Compromiso</option><option value="risk">Riesgo</option><option value="question">Pregunta</option></select><input id="insightRulePhrase" required maxlength="120" autocomplete="off" placeholder="Ej.: lo dejamos así"><select id="insightRuleWeight" style="width:110px" title="Peso"><option value="1">Peso 1</option><option value="2" selected>Peso 2</option><option value="3">Peso 3</option><option value="4">Peso 4</option><option value="5">Peso 5</option></select><button class="primary" type="submit">Agregar</button></div></form>
-    <div id="insightRulesError" class="error" role="status"></div><div id="insightRulesMessage" class="hint" role="status"></div>
-    <div id="insightSuggestionsBox" hidden><h3>Sugerencias de la IA</h3><p class="hint">Momentos que la IA consideró importantes y las reglas locales no detectaron. Escribe la frase clave para convertirlos en regla.</p><div id="insightSuggestions"></div></div>
-    <h3>Reglas</h3>
-    <div class="dictionary-toolbar"><input id="insightRulesSearch" type="search" placeholder="Filtrar reglas…" aria-label="Filtrar reglas de insights"><label class="check"><input type="checkbox" id="insightRulesFlagged"> Solo con muchos falsos positivos</label></div>
-    <div class="dictionary-table-wrap"><table><thead><tr><th>Activa</th><th>Tipo</th><th>Frase</th><th>Peso</th><th>Origen</th><th title="Coincidencias · fijadas · falsos positivos">Uso</th><th>Acciones</th></tr></thead><tbody id="insightRulesRows"></tbody></table></div>
-    <h3>Exclusiones</h3>
-    <p class="hint">Frases que anulan la detección aunque contengan una regla (por ejemplo «no hay problema»).</p>
-    <form id="insightExclusionForm" class="personal-term-form"><div class="button-row"><input id="insightExclusion" required maxlength="120" autocomplete="off" placeholder="Ej.: no hay problema"><button type="submit">Agregar exclusión</button></div></form>
-    <div id="insightExclusions" class="button-row" style="flex-wrap:wrap"></div>
-    <details class="mapping-preview"><summary>Probar las reglas</summary><label for="insightTestText">Frase de prueba</label><textarea id="insightTestText" rows="2"></textarea><div class="button-row"><button id="insightTest" type="button">Probar frase</button><button id="insightReplay" type="button">Probar con las últimas 10 sesiones</button></div><pre id="insightTestResult"></pre></details>
-  </section>
-  <p class="hint dictionary-foot">Los términos del sistema se mantienen en el repo. Los mappings pertenecen al usuario.</p>
+  <p class="hint dictionary-foot">Los términos del sistema vienen con la aplicación. El vocabulario y los reemplazos son tuyos.</p>
 </main>
 <main class="workspace settings-workspace" data-panel="ajustes" hidden>
  <div class="settings-column">
@@ -173,7 +163,6 @@
    <div class="setting-row wide"><span class="setting-icon" data-icon="globe"></span><div class="setting-text"><label for="lang" class="setting-title">Idioma</label></div><div class="setting-control"><select id="lang"><option value="es">Español</option><option value="en">Inglés</option><option value="">Autodetectar</option></select></div><div class="setting-wide"><span class="setting-desc lock-note" hidden>Termina la reunión para cambiarlo</span><span id="langNote" class="setting-desc" hidden>Parakeet detecta el idioma</span></div></div>
    <div class="setting-row wide" id="cpuField"><span class="setting-icon" data-icon="gauge"></span><div class="setting-text"><label for="cpumode" class="setting-title">Uso del procesador</label><span class="setting-desc">Sin GPU: más núcleos, menos atraso y menos margen para otras apps</span></div><div class="setting-control"><select id="cpumode"></select></div><div class="setting-wide"><span class="setting-desc lock-note" hidden>Termina la reunión para cambiarlo</span></div></div>
    <div class="setting-row"><span class="setting-icon" data-icon="refresh"></span><div class="setting-text"><label for="unloadModels" class="setting-title">Liberar modelos sin uso</label><span class="setting-desc">Tras 10 minutos; la siguiente sesión los vuelve a cargar</span></div><div class="setting-control"><input type="checkbox" class="switch" id="unloadModels"></div></div>
-   <div class="setting-row wide"><span class="setting-icon" data-icon="dictionary"></span><div class="setting-text"><label for="dict" class="setting-title">Diccionario de reemplazos</label><span class="setting-desc">Archivos .tsv; varios separados por ;</span></div><div class="setting-control"></div><div class="setting-wide"><div class="setting-line"><input id="dict" spellcheck="false" placeholder="Ruta al .tsv"><button type="button" id="browse" class="native-only">Examinar…</button><button type="button" id="dictOpen">Editar</button></div><div id="dictInfo" class="setting-status" role="status"></div></div></div>
   </section>
   <section class="settings-group" id="settings-dictado" aria-labelledby="settings-dictado-title">
    <h2 id="settings-dictado-title">Dictado</h2>
@@ -217,6 +206,21 @@
     <p class="hint">Configura los límites reales de tu proveedor. Se reserva un 15 % de margen e incluye instrucciones, contexto y salida. El contador debe ser compatible con el modelo; UTF-8 es una estimación conservadora, no un conteo exacto. Sin tiktoken se puede usar UTF-8 sin descargas. Un límite total bajo puede detener una reunión larga; podrás aumentarlo y continuar.</p>
     <div class="settings-actions"><span id="settingsState" role="status" class="hint"></span><button type="button" id="testApi">Probar conexión guardada</button><button class="primary" type="submit">Guardar</button></div>
    </form>
+   <div id="dictionaryInsights" class="dictionary-panel insight-rules-block">
+    <h3>Reglas de insights</h3>
+    <p class="hint">Frases que hacen aparecer un insight durante la reunión, sin usar IA. Se comparan en minúsculas y sin tildes, como palabra o frase completa. Las reglas base no se borran: se desactivan o cambian de peso.</p>
+    <div id="insightRulesPath" class="hint"></div>
+    <form id="insightRuleForm" class="personal-term-form"><label for="insightRulePhrase">Agregar regla</label><div class="button-row"><select id="insightRuleType" style="width:150px"><option value="decision">Decisión</option><option value="commitment">Compromiso</option><option value="risk">Riesgo</option><option value="question">Pregunta</option></select><input id="insightRulePhrase" required maxlength="120" autocomplete="off" placeholder="Ej.: lo dejamos así"><select id="insightRuleWeight" style="width:110px" title="Peso"><option value="1">Peso 1</option><option value="2" selected>Peso 2</option><option value="3">Peso 3</option><option value="4">Peso 4</option><option value="5">Peso 5</option></select><button class="primary" type="submit">Agregar</button></div></form>
+    <div id="insightRulesError" class="error" role="status"></div><div id="insightRulesMessage" class="hint" role="status"></div>
+    <div id="insightSuggestionsBox" hidden><h3>Sugerencias de la IA</h3><p class="hint">Momentos que la IA consideró importantes y las reglas locales no detectaron. Escribe la frase clave para convertirlos en regla.</p><div id="insightSuggestions"></div></div>
+    <div class="dictionary-toolbar"><input id="insightRulesSearch" type="search" placeholder="Filtrar reglas…" aria-label="Filtrar reglas de insights"><label class="check"><input type="checkbox" id="insightRulesFlagged"> Solo con muchos falsos positivos</label></div>
+    <div class="dictionary-table-wrap"><table><thead><tr><th>Activa</th><th>Tipo</th><th>Frase</th><th>Peso</th><th>Origen</th><th title="Coincidencias · fijadas · falsos positivos">Uso</th><th>Acciones</th></tr></thead><tbody id="insightRulesRows"></tbody></table></div>
+    <h3>Exclusiones</h3>
+    <p class="hint">Frases que anulan la detección aunque contengan una regla (por ejemplo «no hay problema»).</p>
+    <form id="insightExclusionForm" class="personal-term-form"><div class="button-row"><input id="insightExclusion" required maxlength="120" autocomplete="off" placeholder="Ej.: no hay problema"><button type="submit">Agregar exclusión</button></div></form>
+    <div id="insightExclusions" class="button-row" style="flex-wrap:wrap"></div>
+    <h3>Probar las reglas</h3><div class="mapping-preview"><label for="insightTestText">Frase de prueba</label><textarea id="insightTestText" rows="2"></textarea><div class="button-row"><button id="insightTest" type="button">Probar frase</button><button id="insightReplay" type="button">Probar con las últimas 10 sesiones</button></div><pre id="insightTestResult"></pre></div>
+   </div>
   </section>
   <section class="settings-group" id="settings-privacidad" aria-labelledby="settings-privacidad-title">
    <h2 id="settings-privacidad-title">Privacidad</h2>
@@ -284,7 +288,7 @@
  <div class="dialog-footer"><button type="button" id="welcomeLater">Ahora no</button><button id="welcomeStart" class="primary">Empezar</button></div>
 </form></dialog>
 <dialog id="textEditDialog"><form id="textEditForm">
- <div class="dialog-heading"><h2 id="textEditHeading">Reaplicar mappings</h2><button type="button" class="close-dialog" aria-label="Cerrar correcciones" data-icon="close"></button></div>
+ <div class="dialog-heading"><h2 id="textEditHeading">Reaplicar reemplazos</h2><button type="button" class="close-dialog" aria-label="Cerrar correcciones" data-icon="close"></button></div>
  <div class="dialog-body"><p id="textEditNotice" class="hint"></p><div id="textEditFiles" class="hint"></div><p id="textEditCount"></p><div id="textEditChanges"></div><div class="dictionary-pagination"><button type="button" id="editPrev">Anterior</button><span id="editPage"></span><button type="button" id="editNext">Siguiente</button></div><div id="textEditError" class="error" role="status"></div></div>
  <div class="dialog-footer"><button id="recalculateEdit" type="button">Recalcular vista previa</button><button id="confirmTextEdit" class="primary" disabled>Confirmar cambios y guardar respaldo</button></div>
 </form></dialog>

@@ -1,6 +1,6 @@
 (() => {
   let review=null,page=1,pages=1,requestNumber=0,timer,localBusy=false,localError='';
-  const names={pending:'Pendiente',ignored:'Ignorada en esta reunión',accepted:'Agregada al diccionario personal',mapped:'Mapping creado'};
+  const names={pending:'Pendiente',ignored:'Ignorada en esta reunión',accepted:'Agregada al vocabulario',mapped:'Reemplazo creado'};
   window.resetSuspects=()=>{review=null;page=1;localBusy=false;localError='';++requestNumber;$('reviewRows').replaceChildren();$('reviewError').textContent='';$('suspectCount').textContent='';};
   async function load(){
     if(!selected)return;
@@ -48,12 +48,12 @@
       const actions=document.createElement('div');actions.className='button-row';
       function action(label,handler){const button=document.createElement('button');button.textContent=label;button.disabled=review.scanning||localBusy;button.onclick=handler;actions.append(button);}
       if(row.status==='pending'){
-        action('Agregar al diccionario personal',()=>decide(row,'accept'));
+        action('Agregar al vocabulario',()=>decide(row,'accept'));
         action('Ignorar en esta reunión',()=>decide(row,'ignore'));
-        action('Crear mapping',()=>window.openDictionary({view:'mappings',mappingSource:row.term,reviewContext:{sid:selected,id:row.id}}));
+        action('Crear reemplazo',()=>window.openDictionary({view:'mappings',mappingSource:row.term,reviewContext:{sid:selected,id:row.id}}));
       }else if(row.status==='ignored')action('Deshacer ignorar',()=>decide(row,'restore'));
-      else if(row.status==='accepted')action('Gestionar mis términos',()=>window.openDictionary({view:'personal'}));
-      else action('Ver mappings',()=>window.openDictionary({view:'mappings'}));
+      else if(row.status==='accepted')action('Ver vocabulario',()=>window.openDictionary({view:'personal'}));
+      else action('Ver reemplazos',()=>window.openDictionary({view:'mappings'}));
       card.append(actions);$('reviewRows').append(card);
     }
     if(!review.rows.length&&review.state!=='idle'){

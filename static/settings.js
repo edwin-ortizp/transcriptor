@@ -119,12 +119,22 @@
   function showDict(s) {
     if (!editing($('dict'))) $('dict').value = s.dict_paths;
     if (s.missing && s.missing.length) status('dictInfo', 'No encontrado: ' + s.missing.join(', '), 'error');
-    else status('dictInfo', `${s.rules} reglas cargadas`);
+    else status('dictInfo', s.rules === 1 ? '1 reemplazo cargado' : `${s.rules} reemplazos cargados`);
   }
-  $('dict').onchange = () => save({dict_paths: $('dict').value}, 'dictInfo');
+  // The files row lives in Diccionario › Reemplazos since CHG-016; dictionary.js calls this when it shows.
+  window.loadDictionaryFiles = async () => {
+    const [info, s] = await Promise.all([api('/info'), api('/settings')]);
+    $('browse').hidden = !info.window;
+    showDict(s);
+  };
+  async function saveDict(value) {
+    const s = await save({dict_paths: value}, 'dictInfo');
+    if (s) { showDict(s); window.reloadReplacements?.(); }
+  }
+  $('dict').onchange = () => saveDict($('dict').value);
   $('dict').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dict').blur(); } };
   $('browse').onclick = async () => {
-    try { const r = await api('/browse-dict', 'POST'); if (r.path) { $('dict').value = r.path; save({dict_paths: r.path}, 'dictInfo'); } }
+    try { const r = await api('/browse-dict', 'POST'); if (r.path) { $('dict').value = r.path; saveDict(r.path); } }
     catch (e) { status('dictInfo', e.message, 'error'); }
   };
   $('dictOpen').onclick = () => api('/open-dict', 'POST').catch(e => status('dictInfo', e.message, 'error'));
@@ -143,7 +153,7 @@
     if (!editing($('opacity'))) { $('opacity').value = Math.round(s.opacity * 100); showOpacityValue(); }
     $('ophover').checked = s.opacity_hover;
     $('callSuggest').checked = s.call_suggest; showCallIgnore(s.call_ignore || []);
-    showOutput(s); showDict(s); syncModel();
+    showOutput(s); syncModel();
   }
   async function loadGeneral() {
     const [info, s, insightSettings] = await Promise.all([api('/info'), api('/settings'), api('/insights-settings')]);
@@ -158,7 +168,7 @@
 
   // Called by manager.js when the route is #/ajustes[/<grupo>]: reload everything and scroll to the group.
   window.showSettings = async group => {
-    try { await Promise.all([loadGeneral(), loadAnalysisSettings(), window.loadDictationSettings()]); }
+    try { await Promise.all([loadGeneral(), loadAnalysisSettings(), window.loadDictationSettings(), window.loadInsightRules?.()]); }
     catch (e) { error(e); }
     const target = group && $('settings-' + group);
     if (target) target.scrollIntoView({block:'start'}); else panel.scrollTop = 0;

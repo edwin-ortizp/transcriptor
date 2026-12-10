@@ -317,18 +317,26 @@ $('openAnalysis').onclick = async () => {
   if (privateView || !selected) return;
   try { const doc = await api(`/sessions/${selected}/analysis/open`, 'POST'); notify(`Abriendo ${doc.path.split(/[\/]/).pop()}`); } catch (e) { error(e); }
 };
-// Selecting a phrase in the transcript offers to turn it into a mapping.
-const selectionMapping = document.createElement('button'); selectionMapping.id = 'mappingFromSelection'; selectionMapping.textContent = 'Crear mapping'; selectionMapping.hidden = true; document.body.append(selectionMapping);
+// Selecting a phrase in a meeting transcript or a dictation offers «Siempre escribir como…» (CHG-016).
+const selectionMapping = document.createElement('button'); selectionMapping.id = 'mappingFromSelection'; selectionMapping.type = 'button'; selectionMapping.textContent = 'Siempre escribir como…'; selectionMapping.hidden = true; document.body.append(selectionMapping);
+let selectionPlace = null;
 document.addEventListener('selectionchange', () => {
   const sel = getSelection(), text = sel.toString().replace(/\s+/g, ' ').trim();
-  const inside = sel.rangeCount && $('transcript').contains(sel.getRangeAt(0).commonAncestorContainer);
+  const node = sel.rangeCount && sel.getRangeAt(0).commonAncestorContainer;
+  selectionPlace = node && $('transcript').contains(node) ? 'meeting' : node && $('dictationText').contains(node) ? 'dictation' : null;
+  const inside = !!selectionPlace;
   if (!text || !inside || text.length > 200 || privateView) { selectionMapping.hidden = true; return; }
   const box = sel.getRangeAt(0).getBoundingClientRect();
-  selectionMapping.style.left = `${Math.max(8, Math.min(innerWidth - 130, box.left))}px`; selectionMapping.style.top = `${Math.max(8, box.top - 36)}px`;
+  selectionMapping.style.left = `${Math.max(8, Math.min(innerWidth - 190, box.left))}px`; selectionMapping.style.top = `${Math.max(8, box.top - 36)}px`;
   selectionMapping.dataset.text = text; selectionMapping.hidden = false;
 });
 selectionMapping.onmousedown = e => e.preventDefault();
-selectionMapping.onclick = () => { selectionMapping.hidden = true; window.openDictionary?.({view:'mappings', mappingSource:selectionMapping.dataset.text}); };
+selectionMapping.onclick = async () => {
+  selectionMapping.hidden = true;
+  const place = selectionPlace, sid = selected;
+  if (!await window.quickReplacement?.(selectionMapping.dataset.text) || place !== 'meeting' || sid !== selected || $('reapplyMappings').disabled) return;
+  if (await ui.confirm({title:'¿Aplicarlo también a esta reunión?', message:'Verás los cambios antes de guardarlos', confirmLabel:'Ver cambios'})) $('reapplyMappings').click();
+};
 $('analyze').onclick = async () => {
   if (privateView || detail?.session_id !== selected) return;
   try { await api(`/sessions/${selected}/analysis`, 'POST', {template:$('analysisTemplate').value}); await loadAnalysis(selected); refreshList().catch(error); }
@@ -541,8 +549,10 @@ function showPanel(name) {
   $('prepare').hidden = name !== 'reuniones' || CAPTURING.includes(captureState);
   if (name !== 'reuniones') player.pause();
 }
-const dictionaryViews = {sistema:'system', mappings:'mappings', terminos:'personal', reglas:'insights'};
+const dictionaryViews = {vocabulario:'personal', reemplazos:'mappings', sistema:'system'};
 const dictionarySlugs = Object.fromEntries(Object.entries(dictionaryViews).map(([slug, view]) => [view, slug]));
+// Links from before CHG-016 keep working; the insight rules moved to Ajustes › Análisis.
+const dictionaryAliases = {terminos:'personal', mappings:'mappings'};
 const settingsGroups = ['captura','modelo','dictado','analisis','privacidad','diagnostico'];
 function meetingsPath() { return route.format('reuniones', selected, selected && documentTab !== 'transcript' ? tabSlugs[documentTab] : null); }
 function syncRoute() { if (section === 'reuniones') route.go(meetingsPath(), {replace:true}); }
@@ -554,8 +564,9 @@ async function applyRoute(target = route.current()) {
   if (!target.known) { route.go(meetingsPath(), {replace:true}); target = route.current(); }
   if (target.section === 'dictados') { markSection('dictados'); showPanel('dictados'); return window.showDictations(target.id); }
   if (target.section === 'diccionario') {
+    if (target.view === 'reglas') { route.go(route.format('ajustes', 'analisis'), {replace:true}); return applyRoute(); }
     markSection('diccionario'); showPanel('diccionario');
-    const view = dictionaryViews[target.view] || 'system';
+    const view = dictionaryViews[target.view] || dictionaryAliases[target.view] || 'personal';
     route.go(route.format('diccionario', dictionarySlugs[view]), {replace:true});
     return window.showDictionary(view);
   }

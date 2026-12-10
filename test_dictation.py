@@ -67,7 +67,7 @@ class FakeFixes:
     def apply(self, text):
         return text.replace('si go', 'Siigo')
 
-    def hotwords(self):
+    def hotwords(self, extra=()):
         return 'Siigo'
 
 

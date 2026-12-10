@@ -77,15 +77,15 @@
       if (privateView || !$('textEditDialog').open) return;
       preview = data;
       $('textEditNotice').textContent = operation === 'restore' ? 'Restaurar solo cambia el texto transcrito. Conserva el título, los marcadores y el audio actuales.' : data.base_notice;
-      for (const file of data.files) { const p = document.createElement('div'); p.textContent = `${file.path} · ${file.rules_count} reglas`; $('textEditFiles').append(p); }
-      if (data.warnings.length) { const p = document.createElement('p'); p.textContent = `${data.warnings.length} líneas malformadas no se usan como reglas. Puedes revisarlas en Diccionario.`; $('textEditFiles').append(p); }
+      for (const file of data.files) { const p = document.createElement('div'); p.textContent = `${file.path} · ${file.rules_count === 1 ? '1 reemplazo' : file.rules_count + ' reemplazos'}`; $('textEditFiles').append(p); }
+      if (data.warnings.length) { const p = document.createElement('p'); p.textContent = `${data.warnings.length} líneas con errores no se usan como reemplazos. Puedes revisarlas en Diccionario.`; $('textEditFiles').append(p); }
     } catch (e) { $('textEditError').textContent = e.message; }
     finally { loading = false; $('recalculateEdit').disabled = false; renderPreview(); }
   }
   async function openPreview(kind) {
     if (privateView || detail?.session_id !== selected) return;
     target = selected; operation = kind;
-    $('textEditHeading').textContent = kind === 'restore' ? 'Restaurar texto anterior' : 'Reaplicar mappings';
+    $('textEditHeading').textContent = kind === 'restore' ? 'Restaurar texto anterior' : 'Reaplicar reemplazos';
     $('textEditNotice').textContent = ''; $('textEditDialog').showModal(); await calculate();
   }
   $('reapplyMappings').onclick = () => openPreview('mappings');

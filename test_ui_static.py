@@ -188,9 +188,8 @@ class ManagerShellTest(unittest.TestCase):
         tools = tools[:tools.index('</div>')]
         self.assertIn('aria-label="Vistas del diccionario"', tools)
         self.assertEqual(re.findall(r'data-dictionary-view="(\w+)"[^>]*>([^<]+)<', tools),
-                         [('system', 'Sistema'), ('mappings', 'Mis mappings'), ('personal', 'Mis términos'),
-                          ('insights', 'Reglas de insights')])
-        for section in ('dictionarySystem', 'dictionaryMappings', 'dictionaryPersonal', 'dictionaryInsights'):
+                         [('personal', 'Vocabulario'), ('mappings', 'Reemplazos'), ('system', 'Del sistema')])
+        for section in ('dictionarySystem', 'dictionaryMappings', 'dictionaryPersonal'):
             self.assertIn(f'<section id="{section}"', html)
         script = read('dictionary.js')
         self.assertIn('window.showDictionary', script)
@@ -202,8 +201,9 @@ class ManagerShellTest(unittest.TestCase):
     # análisis» dialog and the «Ajustes de dictado» dialog. «Aplicar» buttons are gone: text fields save on confirm.
     WIDGET_SETTINGS = ('outputDir', 'outputBrowse', 'outputReset', 'outputOpen', 'outputInfo', 'live', 'model',
                        'dlBtn', 'importBtn', 'dlsource', 'modelHint', 'modelSource', 'speechDetection',
-                       'unloadModels', 'cpuField', 'cpumode', 'insightDefault', 'lang', 'dict', 'browse', 'dictOpen',
-                       'dictInfo', 'opacity', 'opv', 'ophover')  # transparency moved in CHG-014
+                       'unloadModels', 'cpuField', 'cpumode', 'insightDefault', 'lang',
+                       'opacity', 'opv', 'ophover')  # transparency moved in CHG-014
+    DICTIONARY_FILES = ('dict', 'browse', 'dictOpen', 'dictInfo')  # in Diccionario › Reemplazos since CHG-016
     ANALYSIS_SETTINGS = ('baseUrl', 'apiModel', 'apiKey', 'keyState', 'clearKey', 'automatic', 'outputParam',
                          'contextTokens', 'outputTokens', 'partialTokens', 'consolidationTokens', 'finalTokens',
                          'requestsMinute', 'tokensMinute', 'tokenizerEncoding', 'chunkChars', 'maxCalls', 'timeout',
@@ -215,6 +215,60 @@ class ManagerShellTest(unittest.TestCase):
     WIDGET_MENU = (('menuitem', 'sessions', 'Abrir reuniones'), ('menuitem', 'copy', 'Copiar texto'),
                    ('menuitem', 'open', 'Abrir .txt'), ('menuitemcheckbox', 'pin', 'Fijar encima'),
                    ('menuitemcheckbox', 'discretion', 'Modo discreto'), ('menuitem', 'openSettings', 'Ajustes…'))
+
+    def test_vocabulary_and_replacements(self):
+        """CHG-016: Vocabulario and Reemplazos are separate, the files row sits with the replacements, the insight
+        rules live in Ajustes › Análisis and no visible text says «mapping»."""
+        html = read('manager.html')
+        dictionary = html[html.index('data-panel="diccionario"'):]
+        dictionary = dictionary[:dictionary.index('</main>')]
+        settings = html[html.index('data-panel="ajustes"'):]
+        settings = settings[:settings.index('</main>')]
+        replacements = dictionary[dictionary.index('id="dictionaryMappings"'):dictionary.index('id="dictionaryPersonal"')]
+        for name in self.DICTIONARY_FILES:
+            with self.subTest(files=name):
+                self.assertEqual(html.count(f'id="{name}"'), 1)
+                self.assertIn(f'id="{name}"', replacements)
+        self.assertIn('Archivos de reemplazos', replacements)
+        self.assertNotIn('Diccionario de reemplazos', html)
+        self.assertIn('Se aplican a reuniones y dictados nuevos', replacements)
+        self.assertIn('<th>Se transcribe como</th><th>Escribir</th>', replacements)
+        analysis = settings[settings.index('id="settings-analisis"'):settings.index('id="settings-privacidad"')]
+        for name in ('dictionaryInsights', 'insightRuleForm', 'insightRulesRows', 'insightExclusionForm', 'insightTest'):
+            with self.subTest(rules=name):
+                self.assertIn(f'id="{name}"', analysis)
+        self.assertIn('Reglas de insights', analysis)
+        vocabulary = dictionary[dictionary.index('id="dictionaryPersonal"'):]
+        for text in ('Whisper los recibe como pistas', 'Parakeet no usa el vocabulario; sí lo usa la revisión.',
+                     'Agregar palabra', 'Desde un reemplazo', 'id="vocabularyFromReplacements" class="chip-list readonly"',
+                     'id="vocabularyModelNote"'):
+            with self.subTest(vocabulary=text):
+                self.assertIn(text, vocabulary)
+        # «mapping» only survives in ids, classes and API paths, never as visible text.
+        visible = re.sub(r'<[^>]+>', ' ', html)
+        self.assertNotRegex(visible.lower(), r'mapping')
+        for name in ('dictionary.js', 'review.js', 'session-edits.js', 'manager.js', 'personal-terms.js', 'settings.js'):
+            # A literal with spaces is prose; ids, classes and API paths have none.
+            for a, b in re.findall(r"'([^'\n]*)'|`([^`\n]*)`", read(name)):
+                literal = a or b
+                if ' ' in literal and re.search(r'(?i)\bmappings?\b', literal):
+                    with self.subTest(script=name, text=literal):
+                        self.fail('visible text mentions «mapping»')
+        manager = read('manager.js')
+        self.assertIn("const dictionaryViews = {vocabulario:'personal', reemplazos:'mappings', sistema:'system'};", manager)
+        self.assertIn("const dictionaryAliases = {terminos:'personal', mappings:'mappings'};", manager)
+        self.assertIn("if (target.view === 'reglas') { route.go(route.format('ajustes', 'analisis')", manager)
+        self.assertIn("selectionMapping.textContent = 'Siempre escribir como…'", manager)
+        self.assertIn("$('dictationText').contains(node)", manager)
+        self.assertIn("title:'¿Aplicarlo también a esta reunión?'", manager)
+        script = read('dictionary.js')
+        self.assertIn("window.quickReplacement=", script)
+        self.assertIn("const ask=`Cuando se transcriba «${source}», escribir:`;", script)
+        self.assertIn("ui.prompt({title:'Siempre escribir como…',message:ask,label:ask", script)
+        self.assertIn("/dictionary/mappings/create-personal", script)
+        self.assertIn("window.loadDictionaryFiles", read('settings.js'))
+        self.assertIn("window.loadInsightRules?.()", read('settings.js'))
+        self.assertIn("'/dictionary/vocabulary'", read('personal-terms.js'))
 
     def test_settings_section(self):
         """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
@@ -251,7 +305,7 @@ class ManagerShellTest(unittest.TestCase):
     def test_widget_settings_moved(self):
         """CHG-013/014: the widget repeats no setting; model, language and transparency come from Ajustes."""
         widget = read('index.html')
-        for name in self.WIDGET_SETTINGS + ('settings', 'gear', 'moreSettings'):
+        for name in self.WIDGET_SETTINGS + self.DICTIONARY_FILES + ('settings', 'gear', 'moreSettings'):
             with self.subTest(moved=name):
                 self.assertNotIn(f'id="{name}"', widget)
         self.assertIn("sessionAction('/start', { title: $('title').textContent })", widget)

@@ -379,4 +379,14 @@ input.switch:disabled { opacity: .45; cursor: default; }
 .chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .chip-list li { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 2px 4px 2px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-desc); }
 .chip-list li.empty { border: 0; padding: 0; color: var(--muted); }
+.chip-list.readonly li { padding: 2px 12px; }
 .chip-list button { padding: 2px 10px; border-radius: var(--r-pill); font-size: var(--fs-meta); }
+
+/* CHG-016: the replacements file row lives in Diccionario › Reemplazos; insight rules in Ajustes › Análisis. */
+.replacement-files { margin: var(--sp-3) 0; }
+.replacement-files label { margin-top: 0; }
+.settings-group .insight-rules-block { padding: 0; overflow: visible; margin-top: var(--sp-6); }
+.settings-group .insight-rules-block > h3:first-child { margin-top: 0; }
+#vocabularyFromTitle { margin-top: var(--sp-6); }
+.settings-group .insight-rules-block td:nth-child(2), .settings-group .insight-rules-block td:nth-child(6) { white-space: nowrap; }
+.dictionary-toolbar input[type=checkbox] { flex: none; min-width: 0; }

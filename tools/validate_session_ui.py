@@ -72,7 +72,9 @@ def validate_native(url, evidence):
             wait_for(manager,"typeof native !== 'undefined' && native && document.querySelector('.session-row') !== null")
             shell.show_manager(); assert len(webview.windows) == 2
             js(manager,"document.getElementById('showDictionary').click()")
-            wait_for(manager,"!document.querySelector('[data-panel=diccionario]').hidden && document.querySelector('#termRows tr') !== null")
+            wait_for(manager,"!document.querySelector('[data-panel=diccionario]').hidden && !document.getElementById('dictionaryPersonal').hidden")
+            js(manager,"document.querySelector('[data-dictionary-view=system]').click()")
+            wait_for(manager,"document.querySelector('#termRows tr') !== null")
             js(manager,"document.getElementById('termSearch').value='Colombia'; document.getElementById('termSearch').dispatchEvent(new Event('input'))")
             wait_for(manager,"document.getElementById('termRows').textContent.includes('Colombia')")
             js(manager,"document.querySelector('[data-dictionary-view=mappings]').click()")
@@ -231,12 +233,25 @@ def validate_routes_browser(manager,widget,evidence):
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     expect(manager.locator('#navMeetings')).to_have_attribute('aria-current','page')
     assert manager.evaluate('location.hash')==f'#/reuniones/{sid}'
+    # CHG-016: links from before keep working.
     manager.evaluate("location.hash='#/diccionario/terminos'")
     expect(manager.locator('#dictionaryPersonal')).to_be_visible()
     expect(manager.locator('#showDictionary')).to_have_attribute('aria-current','page')
     expect(manager.locator('[data-dictionary-view=personal]')).to_have_attribute('aria-pressed','true')
+    wait_until(lambda:manager.evaluate('location.hash')=='#/diccionario/vocabulario')
     manager.locator('[data-dictionary-view=mappings]').click()
-    assert manager.evaluate('location.hash')=='#/diccionario/mappings'
+    assert manager.evaluate('location.hash')=='#/diccionario/reemplazos'
+    manager.evaluate("location.hash='#/diccionario/mappings'")
+    expect(manager.locator('#dictionaryMappings')).to_be_visible()
+    wait_until(lambda:manager.evaluate('location.hash')=='#/diccionario/reemplazos')
+    manager.evaluate("location.hash='#/diccionario/reglas'")
+    expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
+    expect(manager.locator('#dictionaryInsights')).to_be_visible()
+    wait_until(lambda:manager.evaluate('location.hash')=='#/ajustes/analisis')
+    expect(manager.locator('#insightRulesRows tr').first).to_be_visible()
+    manager.locator('#dictionaryInsights').scroll_into_view_if_needed()
+    manager.evaluate("document.getElementById('dictionaryInsights').scrollIntoView({block:'start'})")
+    manager.screenshot(path=str(evidence/'settings-insight-rules.png'))
     manager.locator('#navMeetings').click()
     expect(manager.locator('[data-panel=reuniones]')).to_be_visible()
     manager.locator('#configure').click()
@@ -295,6 +310,21 @@ def validate_dictations_browser(manager,widget,evidence):
     expect(manager.locator('#dictationData')).to_contain_text('Code.exe')
     expect(manager.locator('#dictationAudio')).to_be_visible()
     manager.screenshot(path=str(evidence/'dictations.png'))
+    # CHG-016: «Siempre escribir como…» from a selection in a dictation creates a replacement.
+    manager.evaluate("""() => { const text = document.getElementById('dictationText').firstChild, start = text.data.indexOf('jueves');
+      const range = document.createRange(); range.setStart(text, start); range.setEnd(text, start + 6);
+      getSelection().removeAllRanges(); getSelection().addRange(range); }""")
+    expect(manager.locator('#mappingFromSelection')).to_be_visible()
+    expect(manager.locator('#mappingFromSelection')).to_have_text('Siempre escribir como…')
+    manager.locator('#mappingFromSelection').click()
+    dialog=manager.locator('.ui-dialog')
+    expect(dialog).to_contain_text('Cuando se transcriba «jueves», escribir:')
+    manager.screenshot(path=str(evidence/'always-write-as.png'))
+    dialog.locator('input').fill('Jueves')
+    dialog.get_by_role('button',name='Guardar',exact=True).click()
+    expect(manager.locator('#notice')).to_have_text('Reemplazo guardado · se aplica a reuniones y dictados nuevos')
+    assert app.current_corrections().apply('el jueves')=='el Jueves'
+    assert app.settings.load()['dict_paths']==str(app.current_corrections().paths[0])
     # Keyboard: one tab stop, arrows move, Enter opens.
     manager.locator(f'[data-dictation-id="{new["id"]}"]').focus();manager.keyboard.press('ArrowDown');manager.keyboard.press('Enter')
     expect(manager.locator('#dictationText')).to_contain_text('Dictado viejo sin micrófono')
@@ -509,6 +539,19 @@ def validate_settings_browser(manager,widget,evidence):
 
 def validate_dictionary_browser(manager,widget,evidence):
     manager.locator('#showDictionary').click()
+    # CHG-016: Vocabulario first, with the words the replacements teach the model.
+    expect(manager.locator('#dictionaryPersonal')).to_be_visible()
+    assert manager.evaluate('location.hash')=='#/diccionario/vocabulario'
+    expect(manager.locator('#vocabularyFromReplacements')).to_contain_text('Siigo')
+    expect(manager.locator('#vocabularyModelNote')).to_be_hidden()
+    manager.locator('#personalTerm').fill('Kubernetes');manager.locator('#personalTerm').press('Enter')
+    expect(manager.locator('#personalTermsRows')).to_contain_text('Kubernetes')
+    assert app.vocabulary_hotwords(app.current_corrections()).startswith('Kubernetes')
+    manager.screenshot(path=str(evidence/'dictionary-vocabulary.png'))
+    kubernetes=manager.locator('#personalTermsRows tr').filter(has=manager.get_by_text('Kubernetes',exact=True))
+    kubernetes.get_by_role('button',name='Eliminar',exact=True).click();confirm_app_dialog(manager,'Eliminar')
+    expect(manager.locator('#personalTermsRows')).not_to_contain_text('Kubernetes')
+    manager.locator('[data-dictionary-view=system]').click()
     manager.locator('#termSearch').fill('Colombia')
     expect(manager.locator('#termRows')).to_contain_text('Colombia')
     assert manager.locator('#dictionarySystem button').count()==2  # pagination only
@@ -518,6 +561,8 @@ def validate_dictionary_browser(manager,widget,evidence):
     expect(manager.locator('#termRows')).to_contain_text('No hay términos')
     manager.locator('[data-dictionary-view=mappings]').click()
     expect(manager.locator('#mappingRows')).to_contain_text('si go')
+    expect(manager.locator('#dictionaryMappings #dict')).to_have_value(str(app.current_corrections().paths[0]))
+    expect(manager.locator('#dictInfo')).to_contain_text('2 reemplazos cargados')
     manager.locator('#addMapping').click()
     manager.locator('#mappingSource').fill('se ge si')
     manager.locator('#mappingTarget').fill('SGSI')
@@ -538,6 +583,7 @@ def validate_dictionary_browser(manager,widget,evidence):
     manager.locator('#saveMapping').click()
     expect(manager.locator('#mappingForm')).not_to_be_visible()
     expect(row).to_contain_text('SGSI nuevo')
+    expect(manager.locator('#dictInfo')).to_contain_text('3 reemplazos cargados')
     manager.locator('#dictionaryMappings .mapping-preview summary').click()
     manager.locator('#mappingTestText').fill('SI GO y se ge si')
     manager.locator('#testMappings').click()
@@ -580,10 +626,10 @@ def validate_review_browser(manager,widget,evidence):
     manager.locator('#reviewStatus').select_option('pending')
     row('xqzblorf').get_by_role('button',name='Ignorar en esta reunión',exact=True).click()
     expect(manager.locator('#reviewState')).to_contain_text('2 pendientes')
-    row('zqword').get_by_role('button',name='Agregar al diccionario personal',exact=True).click()
+    row('zqword').get_by_role('button',name='Agregar al vocabulario',exact=True).click()
     expect(manager.locator('#reviewState')).to_contain_text('1 pendientes')
     manager.locator('#reviewStatus').select_option('reviewed')
-    row('zqword').get_by_role('button',name='Gestionar mis términos',exact=True).click()
+    row('zqword').get_by_role('button',name='Ver vocabulario',exact=True).click()
     expect(manager.locator('#personalTermsRows')).to_contain_text('zqword')
     manager.locator('#personalTerm').fill('Qzmanual');manager.locator('#personalTerm').press('Enter')
     expect(manager.locator('#personalTermsRows')).to_contain_text('Qzmanual')
@@ -598,11 +644,11 @@ def validate_review_browser(manager,widget,evidence):
     manager.go_back()  # back to the meeting and its tab
     expect(manager.locator('#tab-suspects')).to_be_visible()
     manager.locator('#reviewStatus').select_option('pending')
-    row('qzthird').get_by_role('button',name='Crear mapping',exact=True).click()
+    row('qzthird').get_by_role('button',name='Crear reemplazo',exact=True).click()
     expect(manager.locator('#mappingSource')).to_have_value('qzthird')
     manager.locator('#mappingTarget').fill('Correcto');manager.locator('#saveMapping').click()
     expect(manager.locator('#mappingStatus')).to_contain_text('Término atendido',timeout=10000)
-    assert manager.evaluate('location.hash')=='#/diccionario/mappings'
+    assert manager.evaluate('location.hash')=='#/diccionario/reemplazos'
     manager.screenshot(path=str(evidence/'dictionary-from-review.png'))
     manager.go_back()
     expect(manager.locator('#tab-suspects')).to_be_visible()
@@ -613,7 +659,7 @@ def validate_review_browser(manager,widget,evidence):
     expect(manager.locator('.review-card')).to_have_count(3)
     expect(row('xqzblorf')).to_contain_text('Ignorada')
     expect(row('zqword')).to_contain_text('Agregada')
-    expect(row('qzthird')).to_contain_text('Mapping creado')
+    expect(row('qzthird')).to_contain_text('Reemplazo creado')
     manager.screenshot(path=str(evidence/'review-words.png'))
     manager.set_viewport_size({'width':760,'height':500})
     manager.screenshot(path=str(evidence/'review-words-760.png'))

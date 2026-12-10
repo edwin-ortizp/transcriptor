@@ -79,7 +79,7 @@ class DictationController:
                  settings_load, foreground_app=lambda: None, on_recording=lambda active: None,
                  sound=lambda kind: None, clock=time.monotonic, max_seconds=MAX_SECONDS,
                  compress=lambda dictation_id: None, model_label=lambda model_id: model_id or '',
-                 speech=lambda samples: None):
+                 speech=lambda samples: None, vocabulary=lambda: ()):
         self.open_mic, self.get_engine, self.gpu_lock = open_mic, get_engine, gpu_lock
         self.corrections, self.store, self.deliver, self.emit = corrections, store, deliver, emit
         self.settings_load, self.foreground_app = settings_load, foreground_app
@@ -87,6 +87,7 @@ class DictationController:
         self.compress, self.model_label = compress, model_label
         # speech(samples) -> voice-only samples (empty when there is none) or None when it cannot tell.
         self.speech = speech
+        self.vocabulary = vocabulary  # CHG-016: the person's own terms go to the model before the replacements
         self.lock = threading.Lock()
         self.state = 'idle'
         self.blocks = []
@@ -208,7 +209,7 @@ class DictationController:
                     if previous_vad is not None:
                         engine.vad_filter = True  # dictation has silence at both ends
                     if previous_hotwords is not None:
-                        engine.hotwords = fixes.hotwords()
+                        engine.hotwords = fixes.hotwords(extra=self.vocabulary())
                     text = engine.transcribe(block, language)
                 finally:
                     if previous_vad is not None:

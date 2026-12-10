@@ -126,6 +126,19 @@ class VocabularyTest(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((root/language/name).read_bytes()).hexdigest(),info['sha256'])
 
 
+class VocabularyTest(unittest.TestCase):
+    """CHG-016: the person's vocabulary reaches the model before the replacement targets."""
+    def test_corrections_vocabulary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'m.tsv';path.write_text('si go\tSiigo\tword\tnocase\nopen ai\tOpenAI\tword\tnocase\nx\tminúscula\tword\tnocase\n',encoding='utf-8')
+            rules=Corrections(str(path))
+            self.assertEqual(rules.replacement_words(),['Siigo','OpenAI'])
+            self.assertEqual(rules.hotwords(),'Siigo OpenAI')  # nothing dropped when it fits
+            self.assertEqual(rules.hotwords(extra=['Kubernetes','siigo']),'Kubernetes siigo OpenAI')
+            self.assertEqual(rules.hotwords(limit=17,extra=['Kubernetes']),'Kubernetes Siigo')
+            self.assertEqual(Corrections(str(Path(tmp)/'none.tsv')).hotwords(),'')
+
+
 class DictionaryApiTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
@@ -160,6 +173,37 @@ class DictionaryApiTest(unittest.TestCase):
             self.assertEqual(app.current_corrections().paths,[missing])
         with patch.dict(os.environ,{'TRANSCRIPTOR_DICT':str(missing)}):
             self.assertEqual(self.client.get('/dictionary/mappings').json()['configuration_origin'],'TRANSCRIPTOR_DICT')
+
+    def test_default_replacements_file(self):
+        """No --dict, variable or preference: the personal file (made with the first replacement) plus the
+        author's old file only if this computer has it. Creating it does not write a preference."""
+        app.settings.save({'dict_paths':''})
+        personal=self.root/'local'/'Transcriptor'/'mappings.tsv'
+        with patch.object(app.corrections,'DEFAULT',self.root/'author.tsv'):
+            raw,origin=app.dictionary_selection()
+            self.assertEqual((raw,origin),(str(personal),'Predeterminado'))
+            self.assertEqual(self.client.get('/settings').json()['missing'],[])  # not «No encontrado» before the first one
+            data=self.client.get('/dictionary/mappings').json()
+            self.assertTrue(data['can_create_personal']);self.assertEqual(data['personal_path'],str(personal))
+            self.assertEqual(self.client.post('/dictionary/mappings/create-personal',json={}).status_code,200)
+            self.assertTrue(personal.is_file());self.assertEqual(app.settings.load()['dict_paths'],'')
+            file=self.client.get('/dictionary/mappings').json()['files'][0]
+            body={'revision':file['revision'],'source':'cubernetis','target':'Kubernetes','mode':'word','case':'nocase'}
+            self.assertEqual(self.client.post(f"/dictionary/mappings/{file['id']}/rules",json=body).status_code,200)
+            self.assertEqual(app.current_corrections().apply('cubernetis'),'Kubernetes')
+            (self.root/'author.tsv').write_text('si go\tSiigo\n',encoding='utf-8')
+            self.assertEqual(app.dictionary_selection(),(f"{personal};{self.root/'author.tsv'}",'Predeterminado'))
+
+    def test_vocabulary_endpoint(self):
+        app.current_corrections()
+        with patch.object(app.settings,'load',lambda: {**app.settings.DEFAULTS,'dict_paths':str(self.path),'model':'tiny'}), \
+             patch.object(app.models,'resolve',lambda key: {'engine':'whisper'}):
+            self.assertEqual(self.client.get('/dictionary/vocabulary').json(),{'from_replacements':['Siigo'],'model_uses_vocabulary':True})
+        with patch.object(app.models,'resolve',lambda key: {'engine':'parakeet'}):
+            self.assertFalse(self.client.get('/dictionary/vocabulary').json()['model_uses_vocabulary'])
+        # Whisper gets the person's words first, then the replacement targets.
+        app.personal_terms.add('Kubernetes','missing')
+        self.assertEqual(app.vocabulary_hotwords(app.current_corrections()),'Kubernetes Siigo')
 
 
 if __name__=='__main__':unittest.main()

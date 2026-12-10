@@ -175,7 +175,22 @@ def dictionary_selection():
         return os.environ['TRANSCRIPTOR_DICT'], 'TRANSCRIPTOR_DICT'
     if settings.load()['dict_paths']:
         return settings.load()['dict_paths'], 'Preferencias'
-    return str(corrections.DEFAULT), 'Predeterminado (Dictate)'
+    # CHG-016: the person's own file (created with the first replacement), plus the author's old default if
+    # this computer has it.
+    paths = [str(personal_mappings_path())]
+    if corrections.DEFAULT.is_file():
+        paths.append(str(corrections.DEFAULT))
+    return ';'.join(paths), 'Predeterminado'
+
+
+def personal_mappings_path():
+    local = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData' / 'Local')))
+    return local / 'Transcriptor' / 'mappings.tsv'
+
+
+def vocabulary_hotwords(rules):
+    """Hints for Whisper: Vocabulario first, then the replacement targets (CHG-016)."""
+    return rules.hotwords(extra=personal_terms.terms())
 
 
 fixes = corrections.Corrections(dictionary_selection()[0])
@@ -393,7 +408,7 @@ class Session:
             try:
                 self.corrections = current_corrections().snapshot()
             except (OSError, UnicodeError):
-                raise HTTPException(400, "No se pudieron leer los mappings; revísalos en Diccionario")
+                raise HTTPException(400, "No se pudieron leer los reemplazos; revísalos en Diccionario")
             prefs = settings.load()
             self.context = (req.context if req.context is not None else prefs["draft_context"]).strip()
             template = req.template or prefs["template"]
@@ -558,7 +573,7 @@ class Session:
             raise RuntimeError("El modelo local ya no está disponible para continuar en CPU")
         threads = ARGS.threads or transcriber.cpu_threads(settings.load()["cpu_mode"])
         replacement = transcriber.load_model(info, True, threads)
-        replacement.hotwords = self.corrections.hotwords()
+        replacement.hotwords = vocabulary_hotwords(self.corrections)
         replacement.vad_filter = detection is None
         self.engine = replacement
         self.models[(self.model_name, threads, True)] = replacement
@@ -763,7 +778,7 @@ class Session:
         language, model_name = req.language, req.model
         try:
             engine = self.get_model(model_name)
-            engine.hotwords = self.corrections.hotwords()
+            engine.hotwords = vocabulary_hotwords(self.corrections)
             if models.is_english_only(model_name):
                 language = "en"
             with self.lock:
@@ -1020,7 +1035,8 @@ dictation = dictation_module.DictationController(
     sound=dictation_sound, compress=lambda dictation_id: enqueue_dictation_compression(dictation_id),
     model_label=models.short_label,
     speech=lambda samples: session.detector.speech_only(samples)
-    if settings.load().get("speech_detection", True) else None)
+    if settings.load().get("speech_detection", True) else None,
+    vocabulary=lambda: personal_terms.terms())
 
 dictation_compress_jobs = queue.Queue()
 dictation_compress_worker = None
@@ -2485,9 +2501,12 @@ def dictionary_terms(source: Literal['es','en','own'] = 'es', q: str = Query(def
         raise HTTPException(400,'No se pudo leer el vocabulario incluido en la aplicación')
 
 
-def personal_mappings_path():
-    local = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData' / 'Local')))
-    return local / 'Transcriptor' / 'mappings.tsv'
+@app.get('/dictionary/vocabulary')
+def dictionary_vocabulary():
+    # CHG-016: what reaches the model besides the person's own words, and whether the saved model uses it.
+    info = models.resolve(settings.load()["model"]) or {}
+    return {'from_replacements': current_corrections().replacement_words(),
+            'model_uses_vocabulary': info.get('engine', 'whisper') == 'whisper'}
 
 
 @app.get('/dictionary/mappings')
@@ -2556,7 +2575,7 @@ def mapping_preview(req: MappingPreviewReq):
     try:
         return {'text':current_corrections().apply(req.text)}
     except (OSError,UnicodeError):
-        raise HTTPException(400,'No se pudieron leer los mappings para probar el texto')
+        raise HTTPException(400,'No se pudieron leer los reemplazos para probar el texto')
 
 
 @app.post('/dictionary/mappings/create-personal')
@@ -2572,7 +2591,8 @@ def mapping_create_personal():
                 with path.open('x',encoding='utf-8') as file:
                     file.write('# origen\tdestino\tword|any\tcase|nocase\n')
             corrections.Corrections(str(path))  # Validate before selecting an existing personal file.
-            settings.save({'dict_paths':str(path)})
+            if dictionary_selection()[1] != 'Predeterminado':  # the default list already includes it
+                settings.save({'dict_paths':str(path)})
             current_corrections()
         except (OSError,UnicodeError):
             raise HTTPException(400,'No se pudo crear o utilizar el archivo personal; revisa permisos y UTF-8')
@@ -2582,8 +2602,11 @@ def mapping_create_personal():
 
 def dict_state():
     current = current_corrections()
+    missing = current.missing
+    if dictionary_selection()[1] == 'Predeterminado':  # the personal file is created with the first replacement
+        missing = [p for p in missing if p != str(personal_mappings_path())]
     return {"dict_paths": ";".join(str(p) for p in current.paths), "rules": len(current.rules),
-            "missing": current.missing}
+            "missing": missing}
 
 
 @app.get("/info")
