@@ -76,7 +76,7 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan; sí pue
 - Un cambio se guarda al hacerlo. Los campos de texto (rutas, días) se guardan al confirmar (Enter o al salir del campo), no en cada tecla; si el servidor rechaza un valor, la fila dice por qué y vuelve al guardado. Solo los grupos con credenciales (Análisis) llevan un botón Guardar y «Probar conexión», y una recarga no pisa lo que se está escribiendo.
 - Mientras hay una reunión en curso, lo que la reunión ya usa (modelo, idioma, uso del procesador) queda desactivado con «Termina la reunión para cambiarlo».
 - El widget no repite ajustes: su menú ⋯ tiene «Ajustes…», que abre esta sección. La transparencia del widget está en Captura y audio y se aplica al instante (CHG-014).
-- Anatomía del widget (CHG-014): cabecera con título, fuentes YO/OT, ⋯ (Abrir reuniones, Copiar texto, Abrir .txt · Fijar encima, Modo discreto · Ajustes…), — y ✕; pie con las fuentes (el nivel las llena por dentro), marcar, respaldo, Terminar (secundario, nunca rojo) e Iniciar/Pausar (el único relleno). En modo discreto: estado, ojo «Mostrar contenido», Terminar y el botón principal.
+- Anatomía del widget (CHG-014): cabecera con título, fuentes YO/OT, ojo (modo discreto con un clic, `aria-pressed`, CHG-021), ⋯ (Abrir reuniones, Copiar texto, Abrir .txt · Fijar encima · Ajustes…), — y ✕; pie con las fuentes (el nivel las llena por dentro), marcar, respaldo, Terminar (secundario, nunca rojo) e Iniciar/Pausar (el único relleno). En modo discreto: estado, ojo «Mostrar contenido», Terminar y el botón principal.
 - Si la interfaz muestra una elección, esa elección se guarda en el momento de hacerla (lección de CHG-007).
 
 ## 6. Estados
@@ -86,7 +86,8 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan; sí pue
 - **Falta el modelo (widget):** en lugar de «Pulsa Iniciar…», una tarjeta con el modelo, su tamaño y «Descargar modelo», con barra de progreso; Iniciar espera a que termine (CHG-017).
 - **Primer uso:** la ventana principal abre la «Bienvenida», un diálogo de una pantalla (modelo, mi micrófono, dictado). «Empezar» y «Ahora no» la marcan como vista; no vuelve a salir (CHG-017).
 - **Cerrar durante una reunión:** ✕ oculta el widget y la grabación sigue; la bandeja muestra el punto rojo y «Terminar reunión» (CHG-017).
-- **Modo discreto:** oculta el texto de reuniones y dictados en todas las ventanas y bloquea copiar y reproducir. La navegación sigue funcionando.
+- **Modo discreto:** oculta el texto de reuniones y dictados en todas las ventanas y bloquea copiar y reproducir. La navegación sigue funcionando. Es una acción de uso diario: siempre a un clic (el ojo del widget, «Modo discreto» en la barra lateral), nunca dentro de un menú.
+- **App actualizada con ella abierta:** aviso persistente «Se actualizó la app · Sal desde la bandeja y vuelve a abrirla» en la barra lateral y en el widget (CHG-021).
 
 ## 7. Teclado y accesibilidad
 - Todo se puede usar con teclado. Tab recorre la barra lateral, la lista y el detalle, en ese orden. Cada lista es una sola parada de Tab: ↑/↓, Inicio y Fin mueven el foco dentro de ella y Enter abre el elemento. Esc cierra los menús y diálogos.

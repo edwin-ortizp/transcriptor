@@ -11,7 +11,9 @@ function setPrivate(enabled) {
     $('title').blur(); document.getSelection()?.removeAllRanges(); document.activeElement?.blur();
   }
   document.body.classList.toggle('discreet', enabled);
-  $('discretion').setAttribute('aria-checked', String(enabled));
+  // One button hides and shows (CHG-021): its name says what the next click does.
+  const eye = $('discretion'), label = enabled ? 'Mostrar contenido' : 'Ocultar contenido';
+  eye.setAttribute('aria-pressed', String(enabled)); eye.title = label; eye.setAttribute('aria-label', label);
   if (window.pywebview?.api && lastGeometry !== enabled) {
     lastGeometry = enabled;
     geometryQueue = geometryQueue.then(() => window.pywebview.api.set_widget_compact(enabled)).catch(() => { lastGeometry = null; });
@@ -19,7 +21,7 @@ function setPrivate(enabled) {
 }
 window.addEventListener('pywebviewready', () => setPrivate(privateView));
 window.widgetConnectionLost = () => setPrivate(true);
-$('discretion').onclick = $('reveal').onclick = async () => { setPrivate(!privateView); await post('/discretion', {enabled:privateView}); };
+$('discretion').onclick = async () => { setPrivate(!privateView); await post('/discretion', {enabled:privateView}); };
 document.addEventListener('copy', e => { if (privateView) e.preventDefault(); });
 // Opens the main window on a route: the native window through the API, or the named browser tab.
 async function openManager(route) {

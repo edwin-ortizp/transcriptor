@@ -214,7 +214,7 @@ class ManagerShellTest(unittest.TestCase):
     # CHG-014: the widget ⋯ menu, in order, with the ids the header buttons had.
     WIDGET_MENU = (('menuitem', 'sessions', 'Abrir reuniones'), ('menuitem', 'copy', 'Copiar texto'),
                    ('menuitem', 'open', 'Abrir .txt'), ('menuitemcheckbox', 'pin', 'Fijar encima'),
-                   ('menuitemcheckbox', 'discretion', 'Modo discreto'), ('menuitem', 'openSettings', 'Ajustes…'))
+                   ('menuitem', 'openSettings', 'Ajustes…'))
 
     def test_vocabulary_and_replacements(self):
         """CHG-016: Vocabulario and Reemplazos are separate, the files row sits with the replacements, the insight
@@ -392,11 +392,12 @@ class ManagerShellTest(unittest.TestCase):
         self.assertEqual(tuple(items), self.WIDGET_MENU)
         self.assertEqual(menu.count('<hr>'), 2)
         self.assertIn('id="widgetMenuButton" title="Más acciones" aria-label="Más acciones"', header)
-        self.assertIn('id="reveal" title="Mostrar contenido"', header)
+        # CHG-021: the eye is back in the header, one click to hide or show.
+        self.assertIn('id="discretion" title="Ocultar contenido" aria-label="Ocultar contenido" aria-pressed="false" data-icon="privacy"', header)
         for name in ('min', 'close'):
             self.assertIn(f'id="{name}"', header)
         outside = header.replace(menu, '')
-        self.assertEqual(re.findall(r'<button[^>]*class="ic[^"]*" id="(\w+)"', outside), ['widgetMenuButton', 'reveal', 'min', 'close'])
+        self.assertEqual(re.findall(r'<button[^>]*class="ic[^"]*" id="(\w+)"', outside), ['discretion', 'widgetMenuButton', 'min', 'close'])
         self.assertIn('<script src="/static/ui-menu.js"></script>', widget)
         self.assertIn("ui.menu($('widgetMenuButton'), $('widgetMenu'))", read('session.js'))
         self.assertIn('[role=menuitemcheckbox]', read('ui-menu.js'))
@@ -406,7 +407,15 @@ class ManagerShellTest(unittest.TestCase):
         self.assertIn('background: var(--accent-bg); border: 1px solid var(--accent-line)', widget)
         self.assertNotIn('#toggle.on', widget)
         self.assertIn("--lvl", widget)
-        self.assertIn('body.discreet #reveal { display:grid; }', widget)
+        self.assertIn('body.discreet .tools > :not(#discretion) { display:none !important; }', widget)
+        self.assertNotIn('reveal', widget + read('session.js'))
+        # CHG-021: both windows warn when the app was updated while it runs.
+        notice = 'role="alert" hidden>Se actualizó la app · Sal desde la bandeja y vuelve a abrirla<'
+        for page in (widget, read('manager.html')):
+            self.assertIn(notice, page)
+            self.assertIn('<script src="/static/update-check.js"></script>', page)
+        self.assertIn('box.hidden = !info.stale;', read('update-check.js'))
+        self.assertIn("eye.setAttribute('aria-pressed', String(enabled)); eye.title = label;", read('session.js'))
 
 
     def test_first_run_ui(self):

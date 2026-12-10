@@ -420,26 +420,23 @@ def widget_menu(widget,item):
 
 
 def toggle_discreet(widget):
-    # Enter discreet mode from the ⋯ menu; leave it with the eye, the only header button left at 64 px.
-    if widget.evaluate("document.body.classList.contains('discreet')"):
-        widget.locator('#reveal').click()
-    else:
-        widget_menu(widget,'discretion')
+    # CHG-021: the eye in the header enters and leaves discreet mode with one click.
+    widget.locator('#discretion').click()
 
 
 def validate_widget_browser(manager,widget,evidence):
     # CHG-014: title, sources, ⋯, minimize and close in the header; the rest in the menu, keyboard included.
     widget.bring_to_front()
     header=widget.evaluate("[...document.querySelectorAll('header .tools > button, header .tools > .menu-anchor > button')].filter(b=>getComputedStyle(b).display!=='none').map(b=>b.id)")
-    assert header==['widgetMenuButton'],header  # min and close are window-only (.win)
-    expect(widget.locator('#reveal')).to_be_hidden()
+    assert header==['discretion','widgetMenuButton'],header  # min and close are window-only (.win)
+    expect(widget.locator('#discretion')).to_have_attribute('aria-label','Ocultar contenido')
+    expect(widget.locator('#updateNotice')).to_be_hidden()
     widget.locator('#widgetMenuButton').focus();widget.keyboard.press('Enter')
     expect(widget.locator('#widgetMenu')).to_be_visible()
     expect(widget.locator('#sessions')).to_be_focused()
     widget.keyboard.press('ArrowDown');expect(widget.locator('#copy')).to_be_focused()
     widget.keyboard.press('End');expect(widget.locator('#openSettings')).to_be_focused()
     expect(widget.locator('#pin')).to_be_hidden()  # pinning needs the native window
-    expect(widget.locator('#discretion')).to_have_attribute('aria-checked','false')
     assert widget.evaluate("document.getElementById('widgetMenu').getBoundingClientRect().left>=0")
     widget.wait_for_timeout(150)
     widget.screenshot(path=str(evidence/'widget-menu.png'))
@@ -454,15 +451,29 @@ def validate_widget_browser(manager,widget,evidence):
     assert widget.evaluate('document.body.scrollWidth <= innerWidth')
     widget.screenshot(path=str(evidence/'widget-300.png'))
     widget.set_viewport_size({'width':360,'height':540})
-    # Discreet: the ⋯ hides and the eye brings the content back.
-    toggle_discreet(widget)
+    # Discreet (CHG-021): one click on the eye hides; the ⋯ hides too and the same eye brings the content back.
+    widget.locator('#discretion').click()
     expect(widget.locator('body')).to_have_class('discreet')
     expect(widget.locator('#widgetMenuButton')).to_be_hidden()
-    expect(widget.locator('#reveal')).to_be_visible()
+    expect(widget.locator('#discretion')).to_be_visible()
+    expect(widget.locator('#discretion')).to_have_attribute('aria-pressed','true')
+    expect(widget.locator('#discretion')).to_have_attribute('aria-label','Mostrar contenido')
     widget.screenshot(path=str(evidence/'widget-discreet.png'))
-    widget.locator('#reveal').click()
+    widget.locator('#discretion').click()
     expect(widget.locator('body')).not_to_have_class('discreet')
-    expect(widget.locator('#discretion')).to_have_attribute('aria-checked','false')
+    expect(widget.locator('#discretion')).to_have_attribute('aria-pressed','false')
+    # The code changed on disk while the app runs (a git pull): both windows say to reopen it.
+    real=app.STARTED_VERSION;app.STARTED_VERSION='antes'
+    try:
+        widget.evaluate("dispatchEvent(new Event('focus'))");manager.evaluate("dispatchEvent(new Event('focus'))")
+        expect(widget.locator('#updateNotice')).to_be_visible()
+        expect(manager.locator('#updateNotice')).to_have_text('Se actualizó la app · Sal desde la bandeja y vuelve a abrirla')
+        widget.screenshot(path=str(evidence/'widget-update-notice.png'))
+        manager.screenshot(path=str(evidence/'manager-update-notice.png'))
+    finally:
+        app.STARTED_VERSION=real
+    widget.evaluate("dispatchEvent(new Event('focus'))");manager.evaluate("dispatchEvent(new Event('focus'))")
+    expect(widget.locator('#updateNotice')).to_be_hidden();expect(manager.locator('#updateNotice')).to_be_hidden()
     manager.bring_to_front()
 
 

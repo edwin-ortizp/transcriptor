@@ -26,6 +26,7 @@ _Última actualización: 2026-12-10_
 | CHG-018 | M | Buscar en el texto, exportar y renombrar reuniones | in-progress | En verificación | 5/6 |
 | CHG-019 | S | Análisis con proveedores predefinidos | in-progress | En verificación | 3/4 |
 | CHG-020 | S | Reemplazos desde el detalle de un dictado | in-progress | En verificación | 3/4 |
+| CHG-021 | S | Widget: modo discreto con un clic y actualizaciones sin sorpresas | in-progress | En verificación | 3/4 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

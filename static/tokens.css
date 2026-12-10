@@ -152,3 +152,6 @@
 .ui-menu [role=menuitemradio][aria-checked=true]::before { background: var(--accent); }
 .ui-menu [role=menuitemcheckbox]::after { content: ''; margin-left: auto; width: 10px; height: 5px; border: solid transparent; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }
 .ui-menu [role=menuitemcheckbox][aria-checked=true]::after { border-color: var(--accent); }
+
+/* CHG-021: the app was updated on disk while it runs; it stays until the app is reopened. */
+.update-notice { margin: 0 0 var(--sp-2); padding: var(--sp-2); border: 1px solid var(--warn); border-radius: var(--r-control); background: var(--warn-bg); color: var(--text); font-size: var(--fs-meta); line-height: 1.35; white-space: normal; }

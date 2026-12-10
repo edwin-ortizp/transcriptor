@@ -238,5 +238,24 @@ class WidgetGeometryTest(unittest.TestCase):
                 self.assertLessEqual(form.Top+form.Height,area.Bottom)
 
 
+class UpdateTest(unittest.TestCase):
+    """CHG-021: no stale scripts after an update, and /info says when the code changed while running."""
+
+    def test_pages_and_scripts_are_revalidated(self):
+        client = TestClient(app.app)
+        for route in ('/', '/manager', '/static/session.js', '/static/update-check.js'):
+            with self.subTest(route=route):
+                self.assertEqual(client.get(route).headers.get('cache-control'), 'no-cache')
+        self.assertNotIn('cache-control', client.get('/sources').headers)
+
+    def test_info_reports_a_stale_server(self):
+        client = TestClient(app.app)
+        info = client.get('/info').json()
+        self.assertEqual(info['version'], app.STARTED_VERSION)
+        self.assertFalse(info['stale'])
+        with patch.object(app, 'STARTED_VERSION', 'antes'):
+            self.assertTrue(client.get('/info').json()['stale'])
+
+
 if __name__ == '__main__':
     unittest.main()

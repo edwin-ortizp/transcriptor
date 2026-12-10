@@ -1,4 +1,5 @@
 """Transcriptor de reuniones local: python app.py (ventana propia) o python app.py --browser"""
+import hashlib
 import json
 from contextlib import asynccontextmanager, ExitStack, contextmanager
 from typing import Literal
@@ -163,6 +164,32 @@ async def lifespan(_app):
 shutting_down = False
 app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
+
+@app.middleware("http")
+async def revalidate_pages(request, call_next):
+    """CHG-021: after an update the window must not mix cached scripts with new pages.
+    no-cache still lets the browser reuse a file, but only after the server confirms it (ETag)."""
+    response = await call_next(request)
+    if request.url.path in ("/", "/manager") or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+def code_version():
+    """A fingerprint of the code on disk (CHG-021): it changes when a git pull lands while the app runs."""
+    digest = hashlib.sha1()
+    for path in sorted([*BASE.glob("*.py"), *(BASE / "static").rglob("*")]):
+        try:
+            if path.is_file():
+                stat = path.stat()
+                digest.update(f"{path.relative_to(BASE)}:{stat.st_mtime_ns}:{stat.st_size};".encode())
+        except OSError:
+            pass
+    return digest.hexdigest()[:12]
+
+
+STARTED_VERSION = code_version()
 clients: set[WebSocket] = set()
 loop: asyncio.AbstractEventLoop | None = None
 desktop = None
@@ -2685,8 +2712,10 @@ def dict_state():
 
 @app.get("/info")
 def info():
+    version = code_version()
     return {"window": window is not None, "pinned": bool(getattr(window, "on_top", False)),
-            "onboarding": FIRST_RUN and not settings.load()["onboarded"], **dict_state()}
+            "onboarding": FIRST_RUN and not settings.load()["onboarded"], **dict_state(),
+            "version": STARTED_VERSION, "stale": version != STARTED_VERSION}
 
 
 class DictationSettingsReq(BaseModel):

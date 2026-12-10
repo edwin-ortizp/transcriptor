@@ -139,6 +139,31 @@ class VocabularyTest(unittest.TestCase):
             self.assertEqual(Corrections(str(Path(tmp)/'none.tsv')).hotwords(),'')
 
 
+class OldSettingsDictionaryTest(unittest.TestCase):
+    """CHG-021: Diccionario opens with settings from before CHG-016 (none, an old path, a missing one)."""
+    ROUTES = ('/info', '/dictionary/vocabulary', '/dictionary/mappings', '/dictionary/personal-terms',
+              '/dictionary/terms?source=es', '/dictionary/terms?source=own')
+
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
+        self.old=self.root/'dictate_mappings.tsv'
+        self.old.write_text('hola\tHola\nsi go\tSiigo\n# nota\nfila sin tabulador\n',encoding='utf-8')
+        for target,value in [('settings.PATH',self.root/'settings.json'),('app.ARGS.dict',None),('corrections.DEFAULT',self.old)]:
+            p=patch(target,value);p.start();self.addCleanup(p.stop)
+        p=patch.dict(os.environ,{'TRANSCRIPTOR_DICT':'','LOCALAPPDATA':str(self.root/'local')});p.start();self.addCleanup(p.stop)
+        self.client=TestClient(app.app)
+
+    def test_every_route_answers(self):
+        for name,saved in [('sin preferencias',{}),('ruta vieja',{'dict_paths':str(self.old)}),
+                           ('ruta que no existe',{'dict_paths':str(self.root/'no.tsv')}),
+                           ('modelo propio',{'model':'C:/modelos/whisper-propio'})]:
+            (self.root/'settings.json').unlink(missing_ok=True)
+            if saved: app.settings.save(saved)
+            for route in self.ROUTES:
+                with self.subTest(settings=name,route=route):
+                    self.assertEqual(self.client.get(route).status_code,200)
+
+
 class DictionaryApiTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)

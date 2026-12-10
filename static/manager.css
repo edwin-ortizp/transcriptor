@@ -272,6 +272,7 @@ body.private .workspace, body.private #captureTitle, body.private #notice { visi
 @media (max-width: 850px) {
   body { grid-template-columns: 56px minmax(0, 1fr); }
   .sidebar { padding: var(--sp-3) var(--sp-2); }
+  .sidebar .update-notice { position: fixed; left: var(--sp-3); bottom: var(--sp-3); width: 240px; z-index: 40; }
   .sidebar .brand strong, .sidebar .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sidebar .brand { justify-content: center; padding: 0 0 var(--sp-3); }
   .sections button, .sidebar-foot button { justify-content: center; padding: 0; }
