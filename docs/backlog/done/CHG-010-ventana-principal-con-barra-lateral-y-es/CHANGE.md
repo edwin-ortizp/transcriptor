@@ -1,9 +1,9 @@
 # CHG-010 · Ventana principal con barra lateral y estado de captura
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** L
 **Modelo sugerido:** razonamiento
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** Depende de CHG-009 · Base de CHG-011, CHG-012, CHG-013
 
 ## 0. En palabras simples
@@ -288,10 +288,12 @@ flowchart LR
 - [x] T4 · Lista de reuniones por día y con teclado — Resp: developer — Modelo: estandar — Archivos: static/manager.js, static/manager.css, static/ui-menu.js (nuevo) — Hecho cuando: hay grupos por día, ↑/↓ y Enter funcionan, y «Abrir archivo…» está en el menú ⋯
 - [x] T5 · Detalle con metadatos, título grande y menú ⋯ — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.css, static/manager.js — Hecho cuando: Renombrar… y Eliminar… funcionan desde el menú y los metadatos siguen §3.3
 - [x] T6 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_desktop.py, test_sessions.py, test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
-- [ ] T7 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2, incluida la bandeja
+- [x] T7 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2, incluida la bandeja
 - [x] T8 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T7: verificado por el usuario en Windows.
 - **Armazón** (`manager.html`, `manager.css`): `body` es una rejilla `200px | 1fr` (56 px por debajo de 850 px, con las etiquetas ocultas solo a la vista). La barra lateral `nav.sections` tiene `#navMeetings`, `#showDictations`, `#showDictionary` y `#configure`, que conservan sus id; en el pie, `#privacy` («Modo discreto», `aria-pressed`) y `#showWidget`. La cabecera de sección (52 px) tiene `#sectionTitle`, `#capture` y `#prepare`. `.workspace` es una rejilla `300px | 1fr` (240 px por debajo de 850 px; apilada por debajo de 620 px), y `#privacyCover` la tapa solo a ella. La botonera vieja, `#sessionBadge` y sus reglas se quitaron; `nav` pasó a `.tab-nav`.
 - **Rutas** (`router.js`, nuevo): `route.parse/format/go/current`. `hashchange` emite `route-changed`; `go(…, {replace:true})` solo reescribe la dirección. `manager.js`: `applyRoute` abre la sección; las reuniones y pestañas reescriben la ruta con `syncRoute`. `openDictations` y `openDictionary` se envuelven en `DOMContentLoaded` para que también las llamadas desde review.js o «Crear mapping» marquen la sección. Al cerrar un diálogo de sección se vuelve a `#/reuniones/<id>`.
 - **Discreción al arrancar**: la ventana empieza oculta hasta el primer estado del servidor. Una ruta de sección pedida antes espera a ese estado (`pendingSection`) en lugar de rebotar a Reuniones.
@@ -317,3 +319,5 @@ flowchart LR
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN: ninguna

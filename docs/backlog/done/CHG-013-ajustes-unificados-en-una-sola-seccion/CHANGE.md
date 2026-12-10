@@ -1,9 +1,9 @@
 # CHG-013 · Ajustes unificados en una sola sección
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** Depende de CHG-010 · Relacionado: CHG-011, CHG-014
 
 ## 0. En palabras simples
@@ -168,10 +168,12 @@ Widget · ⚙ panel rápido
 - [x] T2 · Los ajustes se guardan al cambiarlos; Análisis solo con Guardar — Resp: developer — Modelo: estandar — Archivos: static/settings.js, static/dictations.js, app.py — Hecho cuando: el idioma y el atajo se conservan sin pulsar Guardar
 - [x] T3 · El widget conserva un panel rápido con «Más ajustes…» e inicia con el modelo guardado — Resp: developer — Modelo: estandar — Archivos: static/index.html, static/session.js, static/insights.js, app.py — Hecho cuando: el widget ya no tiene `#model` y su línea muestra el modelo elegido en Ajustes
 - [x] T4 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_sessions.py, test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
-- [ ] T5 · Verificar en Windows: ⚙ › «Más ajustes…», cambiar idioma y atajo y reiniciar — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
+- [x] T5 · Verificar en Windows: ⚙ › «Más ajustes…», cambiar idioma y atajo y reiniciar — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
 - [x] T6 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T5: verificado por el usuario en Windows.
 - **Backend** (`app.py`):
   - `SettingsReq.language` (`""`, `es`, `en`; 422 si no).
   - `StartReq.model` y `language` son opcionales; `/start` usa los guardados si faltan, y sigue aceptando los dos campos.
@@ -219,3 +221,6 @@ Widget · ⚙ panel rápido
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN(developer): una recarga asíncrona (al abrir la sección o con `settings_changed`) no debe pisar un campo que la persona está editando: se protege con el foco o con una marca de «sin guardar».
+- LECCIÓN(qa-tester): en Playwright, una pestaña en segundo plano no ejecuta transiciones; trae la página al frente antes de una captura.

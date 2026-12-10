@@ -1,9 +1,9 @@
 # CHG-012 · Diccionario como sección propia
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** Depende de CHG-010
 
 ## 0. En palabras simples
@@ -112,10 +112,12 @@ Diccionario 1100×760
 - [x] T1 · El Diccionario se abre como sección con el selector de vistas en la cabecera — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/manager.css, static/manager.js, static/dictionary.js — Hecho cuando: `#/diccionario/<vista>` muestra la vista sin diálogo
 - [x] T2 · «Crear mapping» lleva a Mis mappings con el texto puesto y Atrás vuelve a la reunión — Resp: developer — Modelo: estandar — Archivos: static/dictionary.js, static/manager.js — Hecho cuando: el validador lo comprueba desde una palabra sospechosa
 - [x] T3 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
-- [ ] T4 · Verificar en Windows: Crear mapping desde la transcripción y volver con Atrás — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
+- [x] T4 · Verificar en Windows: Crear mapping desde la transcripción y volver con Atrás — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
 - [x] T5 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T4: verificado por el usuario en Windows.
 - **Marcado** (`manager.html`): el contenido de `#dictionaryDialog` pasó tal cual, con los mismos id, a `<main class="workspace dictionary-workspace" data-panel="diccionario">`. El selector de vista es `nav.view-switch` en `.section-tools[data-for=diccionario]`, con botones `aria-pressed`. La nota del pie del diálogo quedó como `.dictionary-foot`. El diálogo se eliminó.
 - **`dictionary.js`**:
   - `window.showDictionary(view)` carga términos y mappings, muestra la vista y aplica un prellenado pendiente.
@@ -144,3 +146,5 @@ Diccionario 1100×760
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN: ninguna

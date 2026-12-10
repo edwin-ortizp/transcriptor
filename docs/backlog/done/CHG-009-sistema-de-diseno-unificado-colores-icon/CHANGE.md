@@ -1,9 +1,9 @@
 # CHG-009 · Sistema de diseño unificado: colores, iconos y diálogos propios
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** CHG-010, CHG-011, CHG-012, CHG-013, CHG-014 (dependen de este)
 
 ## 0. En palabras simples
@@ -248,10 +248,12 @@ Cabecera del widget (misma disposición; solo cambian los iconos)
 - [x] T3 · Diálogo propio en lugar de las ventanitas del sistema — Resp: developer — Modelo: estandar — Archivos: static/ui-dialogs.js (nuevo), dictations.js, dictionary.js, insight-rules.js, personal-terms.js, analysis-templates.js, manager.js, insights.js, index.html — Hecho cuando: los 12 casos de §3.3 usan ui.confirm/ui.prompt con esos textos, incluida la barra del widget discreto
 - [x] T4 · Menos movimiento si el sistema lo pide — Resp: developer — Modelo: estandar — Archivos: static/tokens.css — Hecho cuando: con prefers-reduced-motion no hay transiciones y el punto de grabación queda fijo
 - [x] T5 · Pruebas estáticas y capturas — Resp: developer — Modelo: estandar — Archivos: test_ui_static.py (nuevo), tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan y las capturas se guardan
-- [ ] T6 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
+- [x] T6 · Verificar en Windows con los pasos de §0 — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
 - [x] T7 · Documentación — Resp: tech-writer — Archivos: docs/UI-DESIGN.md, README.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T6: verificado por el usuario en Windows.
 - 2026-12-09 — Entorno: se instalaron aquí las dependencias, PulseAudio con un sumidero virtual, `websockets` y el cliente Playwright de Python. Suite de partida: 304 OK, 1 omitida.
 - 2026-12-09 — T1:
   - `static/tokens.css` reúne colores, la escala de letra, el espaciado, los radios, el foco y `@font-face`, y lo enlazan las tres páginas.
@@ -293,3 +295,5 @@ Cabecera del widget (misma disposición; solo cambian los iconos)
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN: ninguna

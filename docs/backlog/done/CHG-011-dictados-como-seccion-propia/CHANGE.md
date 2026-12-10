@@ -1,9 +1,9 @@
 # CHG-011 · Dictados como sección propia
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** Depende de CHG-010 · Relacionado: CHG-004, CHG-005
 
 ## 0. En palabras simples
@@ -151,10 +151,12 @@ Menú de retención              Menú ⋯ del detalle
 - [x] T2 · El detalle muestra micrófono, modelo e idioma — Resp: developer — Modelo: estandar — Archivos: dictation_store.py, dictation.py, app.py, static/dictations.js — Hecho cuando: los dictados nuevos guardan el micrófono y los viejos muestran «—»
 - [x] T3 · Menú de retención y «Ajustes de dictado…» en la cabecera — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/dictations.js, static/ui-menu.js — Hecho cuando: cambiar la retención la guarda y el diálogo de ajustes funciona como antes
 - [x] T4 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_dictation_store.py, test_dictation.py, test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
-- [ ] T5 · Verificar en Windows: dictar con Ctrl+D y ver que aparece arriba; copiar y escuchar — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
+- [x] T5 · Verificar en Windows: dictar con Ctrl+D y ver que aparece arriba; copiar y escuchar — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
 - [x] T6 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md, docs/UX-WRITING.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T5: verificado por el usuario en Windows.
 - **Paneles** (`manager.html`, `manager.js`): hay dos `<main class="workspace" data-panel>`, Reuniones y Dictados.
   - `showPanel(name)` alterna los paneles y las `.section-tools` de la cabecera, cambia el título y oculta «Preparar sesión» fuera de Reuniones. Al cambiar de panel pausa el reproductor de reuniones y emite `section-hidden`, que también pausa el audio del dictado.
   - `markSection` solo marca la barra; Diccionario y Ajustes siguen como diálogos sobre el panel visible, y al cerrarlos se vuelve a él.
@@ -186,3 +188,5 @@ Menú de retención              Menú ⋯ del detalle
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN: ninguna

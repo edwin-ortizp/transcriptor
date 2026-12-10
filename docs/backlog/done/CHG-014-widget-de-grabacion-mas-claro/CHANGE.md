@@ -1,9 +1,9 @@
 # CHG-014 · Widget de grabación más claro
-**Estado:** En verificación
+**Estado:** Cerrado
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** —
+**Creado:** 2026-12-09 · **Aprobado:** 2026-12-09 · **Cerrado:** 2026-12-10
 **Relacionado:** Depende de CHG-009 · Relacionado: CHG-013 (⚙ abre Ajustes), CHG-007
 
 ## 0. En palabras simples
@@ -140,10 +140,12 @@ Modo discreto 320×64
 - [x] T3 · Modo discreto con el ojo directo — Resp: developer — Modelo: estandar — Archivos: static/index.html, static/session.js — Hecho cuando: a 320×64 se ve el estado, el ojo y los controles de captura
 - [x] T4 · La transparencia se ajusta en Ajustes y se ve en el widget al instante — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/settings.js, static/index.html — Hecho cuando: el validador cambia el valor y el widget lo recibe
 - [x] T5 · Pruebas y capturas — Resp: developer — Modelo: estandar — Archivos: test_ui_static.py, tools/validate_session_ui.py — Hecho cuando: los casos de §5 pasan
-- [ ] T6 · Verificar en Windows: menú ⋯, modo discreto compacto, transparencia en vivo — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
+- [x] T6 · Verificar en Windows: menú ⋯, modo discreto compacto, transparencia en vivo — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen en WebView2
 - [x] T7 · Documentación — Resp: tech-writer — Archivos: README.md, docs/UX-DESIGN.md — Hecho cuando: §6 está hecho
 
 ## 8. Bitácora de implementación (developer)
+
+- 2026-12-10 · T6: verificado por el usuario en Windows.
 
 - **2026-12-09 · developer.**
   - **Cabecera (`static/index.html`).** Quedan el título, YO/OT, ⋯ `#widgetMenuButton`, `#reveal` (solo en modo discreto), `#min` y `#close`.
@@ -174,3 +176,5 @@ Modo discreto 320×64
 - 2026-12-09 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-09 — Movido a in-progress/ (En desarrollo)
 - 2026-12-09 — Implementación terminada → En verificación
+- 2026-12-10 — Cerrado por el usuario (Compuerta 3) → done/
+- LECCIÓN: ninguna
