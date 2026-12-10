@@ -69,7 +69,7 @@ Las secciones de la app no van en diálogos. Los diálogos no se anidan.
   - **Captura y audio** (`captura`): carpeta de transcripciones, texto en vivo, detectar voz, comprimir audio de sesiones antiguas.
   - **Modelo e idioma** (`modelo`): modelo con descarga e importación, fuente de descarga, idioma, uso del procesador (sin GPU), liberar modelos sin uso. Los archivos de reemplazos están en Diccionario › Reemplazos (CHG-016).
   - **Dictado** (`dictado`): atajo, al terminar, sonidos, idioma, días de audio, dictado activado.
-  - **Análisis** (`analisis`): proveedor, clave, análisis automático y, con su subtítulo, límites y tarifas; después, las reglas de insights (CHG-016).
+  - **Análisis** (`analisis`): proveedor (OpenAI, OpenRouter, Ollama local o Personalizado, CHG-019), modelo, clave, análisis automático y, solo en Personalizado, límites y tarifas con su subtítulo; después, las reglas de insights (CHG-016).
   - **Privacidad** (`privacidad`): modo discreto e insights en vivo (decide si se envía texto a la IA).
   - **Diagnóstico** (`diagnostico`): Comprobar.
 - No hay pliegue de «Avanzado»: cada ajuste va bajo un grupo con título.

@@ -448,10 +448,47 @@ const configFields = {baseUrl:'base_url',apiModel:'model',outputParam:'output_to
 // Ajustes › Análisis (CHG-013): the only group with Guardar, because it holds credentials. A reload never
 // overwrites what the person is typing: unsaved changes are kept until Guardar or until leaving the section.
 let analysisDirty = false;
+// CHG-019: known providers fill the URL and the technical limits; only Personalizado shows them.
+const PROVIDER_BASE = {partial_output_tokens:384, consolidation_output_tokens:384, final_output_tokens:1200, chunk_chars:12000,
+  max_calls:20, timeout_seconds:120, requests_per_minute:null, tokens_per_minute:null, tokenizer_encoding:'conservative',
+  input_price:null, output_price:null};
+const PROVIDERS = {
+  openai: {base_url:'https://api.openai.com/v1', model:'gpt-4o-mini', output_token_field:'max_completion_tokens',
+    context_window_tokens:128000, max_output_tokens:16000, hint:'Usa la API de OpenAI. La clave se crea en platform.openai.com'},
+  openrouter: {base_url:'https://openrouter.ai/api/v1', model:'openrouter/auto', output_token_field:'max_tokens',
+    context_window_tokens:32000, max_output_tokens:4000, hint:'Un solo acceso a modelos de varios proveedores. La clave se crea en openrouter.ai'},
+  ollama: {base_url:'http://localhost:11434/v1', model:'llama3.1', output_token_field:'max_tokens',
+    context_window_tokens:8192, max_output_tokens:2000, timeout_seconds:300, hint:'Modelos en tu equipo con Ollama; no envía la transcripción fuera ni pide clave'},
+};
+const CUSTOM_HINT = 'Escribe la URL y los límites reales de tu proveedor';
+const providerValues = name => { const {hint, model, ...values} = {...PROVIDER_BASE, ...PROVIDERS[name]}; return values; };
+// A saved configuration is a known provider only if its URL and every limit match; anything else is Personalizado.
+function providerOf(config) {
+  return Object.keys(PROVIDERS).find(name => Object.entries(providerValues(name)).every(([key, value]) =>
+    key === 'base_url' ? (config.base_url || '').replace(/\/+$/, '') === value : (config[key] ?? null) === value)) || 'custom';
+}
+function showProvider(name) {
+  const custom = name === 'custom';
+  $('apiProvider').value = name; $('providerLimits').hidden = !custom; $('baseUrl').readOnly = !custom;
+  $('providerHint').textContent = custom ? CUSTOM_HINT : PROVIDERS[name].hint;
+}
+function applyProvider(name) {
+  if (name !== 'custom') {
+    const suggested = Object.values(PROVIDERS).map(p => p.model);
+    Object.entries(providerValues(name)).forEach(([key, value]) => {
+      const id = Object.keys(configFields).find(field => configFields[field] === key); if (id) $(id).value = value ?? '';
+    });
+    if (!$('apiModel').value.trim() || suggested.includes($('apiModel').value.trim())) $('apiModel').value = PROVIDERS[name].model;
+    if (name === 'ollama' && !$('apiKey').value) { $('apiKey').value = 'ollama'; $('keyState').textContent = 'Ollama no usa clave; se guardará «ollama» como marcador'; }
+    else $('keyState').textContent = 'La clave se asocia a la URL exacta que guardes.';
+  }
+  analysisDirty = true; showProvider(name);
+}
+$('apiProvider').onchange = () => applyProvider($('apiProvider').value);
 $('settingsForm').addEventListener('input', () => { analysisDirty = true; });
 async function loadAnalysisSettings() {
   const config = await api('/analysis-settings');
-  if (analysisDirty) return; Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = '';
+  if (analysisDirty) return; Object.entries(configFields).forEach(([id,key]) => $(id).value = config[key] ?? ''); $('automatic').checked = config.automatic; if (config.model) showProvider(providerOf(config)); else applyProvider('openai'); $('apiKey').value = ''; $('clearKey').checked = false; $('keyState').textContent = config.has_key ? 'Clave guardada en las credenciales de Windows' : 'Sin clave para esta URL'; $('settingsState').textContent = '';
 }
 $('baseUrl').oninput = () => { $('keyState').textContent = 'La clave se asocia a la URL exacta que guardes.'; };
 $('settingsForm').onsubmit = async event => {

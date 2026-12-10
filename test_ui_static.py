@@ -295,6 +295,30 @@ class ManagerShellTest(unittest.TestCase):
             with self.subTest(widget=text):
                 self.assertIn(text, widget)
 
+    def test_analysis_providers(self):
+        """CHG-019: a provider selector fills the URL and limits; only Personalizado shows them."""
+        import analysis
+        html, manager = read('manager.html'), read('manager.js')
+        self.assertEqual(re.findall(r'<option value="(\w+)">([^<]+)</option>', html[html.index('id="apiProvider"'):html.index('id="providerHint"')]),
+                         [('openai', 'OpenAI'), ('openrouter', 'OpenRouter'), ('ollama', 'Ollama (local)'), ('custom', 'Personalizado')])
+        limits = html[html.index('<div id="providerLimits">'):html.index('<div class="settings-actions">')]
+        for name in ('outputParam', 'contextTokens', 'outputTokens', 'chunkChars', 'inputPrice', 'outputPrice'):
+            with self.subTest(limit=name):
+                self.assertIn(f'id="{name}"', limits)
+        self.assertIn("Límites y tarifas del proveedor", limits)
+        self.assertIn("if (config.model) showProvider(providerOf(config)); else applyProvider('openai');", manager)
+        self.assertIn("$('providerLimits').hidden = !custom; $('baseUrl').readOnly = !custom;", manager)
+        self.assertIn("'Ollama no usa clave; se guardará «ollama» como marcador'", manager)
+        # Every preset is a configuration the backend accepts.
+        block = re.search(r'const PROVIDER_BASE = \{(.*?)\};\nconst PROVIDERS = \{(.*?)\n\};', manager, re.S)
+        to_py = lambda text: eval('{' + re.sub(r'(^|[{,]\s*)(\w+):', r'\1"\2":', text.strip().replace('null', 'None')) + '}')
+        base = to_py(block.group(1))
+        for name, body in re.findall(r'\n  (\w+): \{(.*?)\},', block.group(2) + '\n', re.S):
+            with self.subTest(provider=name):
+                preset = {**base, **to_py(body.replace('\n', ' '))}
+                preset.pop('hint')
+                analysis.validate_config({**analysis.DEFAULTS, **preset})
+
     def test_settings_section(self):
         """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
         html = read('manager.html')
