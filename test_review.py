@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import app
+from transcriptor import container
 from mapping_store import MappingConflict, MappingStore
 from personal_terms import PersonalTerms, normalized
 from recording import atomic_json
@@ -63,7 +64,7 @@ class PersonalTermsTest(unittest.TestCase):
 class DetectionTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.spelling=LocalSpelling(app.BASE/'dictionaries')
+        cls.spelling=LocalSpelling(container.BASE/'dictionaries')
         cls.dictionaries,cls.own=cls.spelling.load()
 
     def test_real_hunspell_forms_and_bilingual_text(self):
@@ -100,7 +101,7 @@ class DetectionTest(unittest.TestCase):
 
 class ReviewTest(unittest.TestCase):
     @classmethod
-    def setUpClass(cls): cls.spelling=LocalSpelling(app.BASE/'dictionaries')
+    def setUpClass(cls): cls.spelling=LocalSpelling(container.BASE/'dictionaries')
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
         self.path=make_session(self.root,text='xqzblorf xqzblorf zqword')
@@ -204,8 +205,8 @@ class ReviewApiTest(unittest.TestCase):
             repository=SessionRepository(lambda:root,lambda:None,root/'index.json');sid=repository.register(path)['session_id']
             personal=PersonalTerms(lambda:root/'profile'/'terms.tsv')
             mapping=MappingStore(lambda:[])
-            service=ReviewService(lambda:repository,LocalSpelling(app.BASE/'dictionaries'),personal,mapping,lambda _:None)
-            with patch.object(app,'repository',repository),patch.object(app,'personal_terms',personal),patch.object(app,'reviews',service):
+            service=ReviewService(lambda:repository,LocalSpelling(container.BASE/'dictionaries'),personal,mapping,lambda _:None)
+            with patch.object(container,'repository',repository),patch.object(container,'personal_terms',personal),patch.object(container,'reviews',service):
                 client=TestClient(app.app)
                 self.assertEqual(client.get('/sessions/'+sid+'/suspects').json()['state'],'idle')
                 self.assertFalse(service.path(sid).exists())

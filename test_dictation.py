@@ -456,23 +456,25 @@ class LiveFeedbackTest(unittest.TestCase):
 class RoutesTest(unittest.TestCase):
     def setUp(self):
         import app
+        from transcriptor import container
         from fastapi.testclient import TestClient
         self.app = app
+        self.core = container
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         for target, value in (('settings.PATH', root / 'settings.json'),
-                              ('app.dictation_store', DictationStore(lambda: root))):
+                              ('transcriptor.container.dictation_store', DictationStore(lambda: root))):
             patcher = patch(target, value)
             patcher.start(); self.addCleanup(patcher.stop)
         self.registered = []
         self.busy = set()
         def register(name, spec, callback, allow_bare=False):
             if spec in self.busy:
-                raise app.hotkey.HotkeyBusy(spec)
+                raise container.hotkey.HotkeyBusy(spec)
             self.registered.append((name, spec))
-        for target, value in (('app.hotkeys.register', register), ('app.hotkeys.unregister', Mock()),
-                              ('app.hotkeys.available', lambda: True)):
+        for target, value in (('transcriptor.container.hotkeys.register', register), ('transcriptor.container.hotkeys.unregister', Mock()),
+                              ('transcriptor.container.hotkeys.available', lambda: True)):
             patcher = patch(target, value)
             patcher.start(); self.addCleanup(patcher.stop)
         self.client = TestClient(app.app)
@@ -480,7 +482,7 @@ class RoutesTest(unittest.TestCase):
     def test_settings_roundtrip_and_hotkey_registration(self):
         state = self.client.get('/dictation-settings').json()
         self.assertEqual((state['hotkey'], state['hotkey_label'], state['paste']), ('ctrl+d', 'Ctrl+D', 'cursor'))
-        with patch('app.broadcast') as sent:
+        with patch('transcriptor.container.broadcast') as sent:
             saved = self.client.post('/dictation-settings', json={'hotkey': 'Alt+Ctrl+Space', 'paste': 'clipboard',
                                                                   'sounds': False, 'language': 'en'})
         sent.assert_any_call({'type': 'settings_changed'})  # other windows reload Ajustes (CHG-013)
@@ -504,7 +506,7 @@ class RoutesTest(unittest.TestCase):
                 self.assertEqual(self.client.post('/dictation-settings', json=body).status_code, 422)
 
     def test_list_search_and_delete(self):
-        store = self.app.dictation_store
+        store = self.core.dictation_store
         first = store.save('Hola Juan', 1)
         store.save('Informe de ventas', 2, model='multi_turbo')
         listing = self.client.get('/dictations').json()
@@ -514,14 +516,14 @@ class RoutesTest(unittest.TestCase):
         self.assertTrue(labels['Informe de ventas'])
         found = self.client.get('/dictations', params={'q': 'juan'}).json()
         self.assertEqual([i['text'] for i in found['items']], ['Hola Juan'])
-        with patch('app.trash.send_to_trash', side_effect=lambda paths: [os.remove(p) for p in paths]):
+        with patch('trash.send_to_trash', side_effect=lambda paths: [os.remove(p) for p in paths]):
             self.assertEqual(self.client.delete(f"/dictations/{first['id']}").status_code, 200)
             self.assertEqual(self.client.delete(f"/dictations/{first['id']}").status_code, 404)
             self.assertEqual(self.client.delete('/dictations/..%2Fsettings').status_code, 404)
         self.assertEqual(self.client.get('/dictations').json()['total'], 1)
 
     def test_toggle_route_calls_controller(self):
-        with patch.object(self.app.dictation, 'toggle', return_value='recording') as toggle:
+        with patch.object(self.core.dictation, 'toggle', return_value='recording') as toggle:
             self.assertEqual(self.client.post('/dictation/toggle').json(), {'state': 'recording'})
         toggle.assert_called_once()
 
@@ -550,7 +552,7 @@ class ModelSettingTest(unittest.TestCase):
         catalog = {'multi_turbo': {'id': 'multi_turbo', 'label': 'Whisper turbo'},
                    'dl:parakeet': {'id': 'dl:parakeet', 'label': 'Parakeet (descargar)', 'download': 'parakeet'}}
         for target, value in (('settings.PATH', Path(self.tmp.name) / 'settings.json'),
-                              ('app.models.resolve', catalog.get)):
+                              ('transcriptor.container.models.resolve', catalog.get)):
             patcher = patch(target, value)
             patcher.start(); self.addCleanup(patcher.stop)
         self.client = TestClient(app.app)

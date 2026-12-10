@@ -196,14 +196,16 @@ class ControllerAudioTest(unittest.TestCase):
 class RoutesAudioTest(unittest.TestCase):
     def setUp(self):
         import app
+        from transcriptor import container
         from fastapi.testclient import TestClient
         self.app = app
+        self.core = container
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.store = DictationStore(lambda: self.root)
-        for target, value in (('settings.PATH', self.root / 'settings.json'), ('app.dictation_store', self.store),
-                              ('app.dictation.store', self.store)):
+        for target, value in (('settings.PATH', self.root / 'settings.json'), ('transcriptor.container.dictation_store', self.store),
+                              ('transcriptor.container.dictation.store', self.store)):
             patcher = patch(target, value)
             patcher.start(); self.addCleanup(patcher.stop)
         self.client = TestClient(app.app)
@@ -224,15 +226,15 @@ class RoutesAudioTest(unittest.TestCase):
         record = self.store.create(2)
         self.store.save_audio(record['id'], voice(2))
         engine = FakeEngine(text='nuevo texto')
-        with patch.object(self.app.dictation, 'get_engine', return_value=engine):
+        with patch.object(self.core.dictation, 'get_engine', return_value=engine):
             response = self.client.post(f"/dictations/{record['id']}/retranscribe")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()['text'], 'nuevo texto')
-        self.app.dictation.retranscribing.add(record['id'])
+        self.core.dictation.retranscribing.add(record['id'])
         try:
             self.assertEqual(self.client.post(f"/dictations/{record['id']}/retranscribe").status_code, 409)
         finally:
-            self.app.dictation.retranscribing.discard(record['id'])
+            self.core.dictation.retranscribing.discard(record['id'])
         self.assertEqual(self.client.post('/dictations/2026-01-01_000000-000/retranscribe').status_code, 404)
 
     def test_apply_replacements_endpoint(self):
@@ -244,7 +246,7 @@ class RoutesAudioTest(unittest.TestCase):
         self.store.save_audio(record['id'], voice(2))
         self.store.update(record['id'], text='hablamos de cubernetis hoy', status='done', model='fake')
         url = f"/dictations/{record['id']}/apply-replacements"
-        with patch.object(self.app, 'current_corrections', lambda: Corrections(str(rules))):
+        with patch.object(self.core, 'current_corrections', lambda: Corrections(str(rules))):
             data = self.client.post(url).json()
             self.assertTrue(data['changed'])
             self.assertEqual(data['record']['text'], 'hablamos de Kubernetes hoy')
@@ -255,14 +257,14 @@ class RoutesAudioTest(unittest.TestCase):
             self.assertEqual(self.client.post('/dictations/2026-01-01_000000-000/apply-replacements').status_code, 404)
             empty = self.store.create(1)
             self.assertEqual(self.client.post(f"/dictations/{empty['id']}/apply-replacements").status_code, 409)
-            self.app.dictation.retranscribing.add(record['id'])
+            self.core.dictation.retranscribing.add(record['id'])
             try:
                 self.assertEqual(self.client.post(url).status_code, 409)
             finally:
-                self.app.dictation.retranscribing.discard(record['id'])
+                self.core.dictation.retranscribing.discard(record['id'])
 
     def test_retention_setting_is_validated_and_saved(self):
-        with patch('app.register_hotkeys', return_value=None):
+        with patch('transcriptor.container.register_hotkeys', return_value=None):
             self.assertEqual(self.client.post('/dictation-settings', json={'retention_days': 7}).json()['retention_days'], 7)
             self.assertEqual(self.client.post('/dictation-settings', json={'retention_days': -1}).status_code, 422)
 
@@ -270,8 +272,8 @@ class RoutesAudioTest(unittest.TestCase):
         record = self.store.create(2)
         self.store.save_audio(record['id'], voice(2))
         self.store.update(record['id'], text='hola', status='done')
-        with patch('app.enqueue_dictation_compression') as enqueue:
-            self.app.maintain_dictation_audio(startup=True)
+        with patch('transcriptor.container.enqueue_dictation_compression') as enqueue:
+            self.core.maintain_dictation_audio(startup=True)
         enqueue.assert_called_once_with(record['id'])
 
 

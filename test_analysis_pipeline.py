@@ -397,10 +397,11 @@ class RestrictedAnalysisTest(unittest.TestCase):
 
     def test_job_api_exposes_stages_without_credentials_and_continues_explicitly(self):
         import app
+        from transcriptor import container
         from fastapi.testclient import TestClient
         with patch('analysis.request_completion',side_effect=analysis.AnalysisError('Error')):
             self.run_job(); failed = self.wait('error')
-        with patch('app.analysis_queue',self.queue), patch('analysis.request_completion',side_effect=self.provider):
+        with patch('transcriptor.container.analysis_queue',self.queue), patch('analysis.request_completion',side_effect=self.provider):
             client = TestClient(app.app)
             response = client.get(f"/analysis-jobs/{failed['id']}/stages")
             self.assertEqual(response.status_code,200)

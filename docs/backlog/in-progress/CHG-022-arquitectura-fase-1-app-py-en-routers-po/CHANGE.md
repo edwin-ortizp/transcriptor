@@ -1,9 +1,9 @@
 # CHG-022 · Arquitectura fase 1: app.py en routers por dominio
-**Estado:** Borrador
+**Estado:** En verificación
 **Nivel:** M
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-10 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-10 · **Aprobado:** 2026-12-10 · **Cerrado:** —
 **Relacionado:** —
 
 ## 0. En palabras simples
@@ -31,6 +31,7 @@ Fase 1 de `docs/ARCHITECTURE.md`. `app.py` mezcla el arranque, unos 40 objetos g
 
 ## 3. UX/UI
 ### 3.1 Experiencia (ux-designer)
+No aplica — cambio interno sin pantallas.
 - Flujo y cantidad de pasos: No aplica — no hay cambios de interfaz.
 - Qué contiene cada pantalla y qué es lo más importante: No aplica — no hay cambios de interfaz.
 - Estados (vacío / carga / error / éxito / validaciones): No aplica — mismos mensajes de error HTTP.
@@ -38,16 +39,18 @@ Fase 1 de `docs/ARCHITECTURE.md`. `app.py` mezcla el arranque, unos 40 objetos g
 - Accesibilidad de uso (teclado, foco, errores): No aplica.
 
 ### 3.2 Visual (ui-designer)
+No aplica — sin cambios visuales.
 - Distribución: No aplica — sin cambios visuales.
 - Componentes existentes a reutilizar (ruta): No aplica.
 - Jerarquía, color, tipografía y espaciado (tokens): No aplica.
 - Responsive y contraste: No aplica.
 
 ### 3.3 Escritura (ux-writer)
+No aplica — los textos se mueven tal cual.
 - Ubicación y estado: No aplica — los textos de error se mueven tal cual.
 - Textos finales (variables y variantes): No aplica.
 - Reglas de docs/UX-WRITING.md aplicadas: No aplica.
-- Criterios de aceptación de los textos: los `detail` de los errores HTTP no cambian.
+- Criterios de aceptación de los textos: No aplica — los `detail` de los errores HTTP no cambian.
 
 ## 4. Diseño técnico (software-architect)
 - Archivos a crear / modificar: `transcriptor/__init__.py`, `transcriptor/container.py`, `transcriptor/events.py`, `transcriptor/api/{schemas,sessions,dictations,dictionary,analysis,insights,capture,settings,window,calls,system}.py`; `app.py`; las pruebas que parchean `app.*`; `tools/validate_session_ui.py`.
@@ -75,14 +78,22 @@ Fase 1 de `docs/ARCHITECTURE.md`. `app.py` mezcla el arranque, unos 40 objetos g
 
 ## 7. Tareas
 <!-- Primero lo que cambia para el usuario; el detalle técnico después. Formato:
-- [ ] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
-- [ ] T1 · Referencia de rutas y prueba de capas — Resp: developer — Modelo: estandar — Archivos: test_architecture.py — Hecho cuando: la lista actual queda guardada y la prueba pasa
-- [ ] T2 · Estado compartido y eventos fuera de app.py — Resp: developer — Modelo: estandar — Archivos: transcriptor/container.py, transcriptor/events.py, app.py, test_*.py — Hecho cuando: las pruebas parchean container y pasan
-- [ ] T3 · Modelos de petición y routers por dominio — Resp: developer — Modelo: estandar — Archivos: transcriptor/api/*.py, app.py — Hecho cuando: app.py solo arranca y la lista de rutas es idéntica
-- [ ] T4 · Documentación — Resp: developer — Modelo: estandar — Archivos: docs/ARCHITECTURE.md — Hecho cuando: la fase 1 figura como hecha
+- [x] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
+- [x] T1 · Referencia de rutas y prueba de capas — Resp: developer — Modelo: estandar — Archivos: test_architecture.py — Hecho cuando: la lista actual queda guardada y la prueba pasa
+- [x] T2 · Estado compartido y eventos fuera de app.py — Resp: developer — Modelo: estandar — Archivos: transcriptor/container.py, transcriptor/events.py, app.py, test_*.py — Hecho cuando: las pruebas parchean container y pasan
+- [x] T3 · Modelos de petición y routers por dominio — Resp: developer — Modelo: estandar — Archivos: transcriptor/api/*.py, app.py — Hecho cuando: app.py solo arranca y la lista de rutas es idéntica
+- [x] T4 · Documentación — Resp: developer — Modelo: estandar — Archivos: docs/ARCHITECTURE.md — Hecho cuando: la fase 1 figura como hecha
 - [ ] T5 · Verificar en Windows: grabar, dictar, Diccionario, Ajustes y análisis — Resp: qa-tester — Hecho cuando: todo funciona igual
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-10 — División generada con un script sobre el AST (no a mano), para que ninguna línea cambiara de contenido salvo los nombres: en cada ruta, los nombres del estado compartido pasan a `c.X` (respetando variables locales con el mismo nombre y convirtiendo los `global` en asignaciones a `c.X`), y los decoradores `@app.` a `@router.`. Resultado: `app.py` 3.117 → 107 líneas; `transcriptor/container.py` 1.573; `transcriptor/api/schemas.py` (37 modelos) y 10 routers de 36 a 250 líneas.
+- 2026-12-10 — Único cruce encontrado: `Session.set_backup` llamaba a la ruta `preparation()`; su lógica pasó a `container.preparation_state()` y la ruta la usa. `calls` reutiliza `start` y `new_session` de `capture`.
+- 2026-12-10 — `test_architecture`: las 120 rutas (método y ruta) son las mismas y, donde dos podrían responder a la misma petición, gana la misma que antes; `app.py` no define rutas y nada en `transcriptor/` importa `app` (la trampa de `__main__`). FastAPI 0.166 envuelve los routers incluidos (`_IncludedRouter`); la prueba los recorre.
+- 2026-12-10 — Pruebas y validador: los ~300 usos de `app.X` se reescribieron con un script hacia `container.X`, `schemas.X` o `<dominio>_api.X`; los parches de `trash` y `subprocess` van al módulo directamente. `code_version()` (CHG-021) incluye ahora `transcriptor/**/*.py`.
+- 2026-12-10 — Comprobado: 352 pruebas OK; pyflakes sin nombres indefinidos ni imports sobrantes; `python app.py --no-browser` arranca y `/info`, `/dictionary/vocabulary` y `/static/*` responden; el validador llega a la parada conocida (en 1 de 3 ejecuciones falló el paso aleatorio de `#/diccionario/reglas`, el mismo que ya había fallado una vez antes de este cambio).
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-10 — Creado en to-do/ (Borrador, nivel M)
+- 2026-12-10 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-10 — Movido a in-progress/ (En desarrollo)
+- 2026-12-10 — Implementación terminada → En verificación

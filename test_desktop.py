@@ -7,6 +7,12 @@ from fastapi.testclient import TestClient
 from webview.event import Event
 
 import app
+from transcriptor import container
+from transcriptor.api import schemas
+from transcriptor.api import capture as capture_api
+from transcriptor.api import dictionary as dictionary_api
+from transcriptor.api import preferences as preferences_api
+from transcriptor.api import sessions as sessions_api
 from desktop import Desktop
 
 
@@ -160,19 +166,19 @@ class LifespanTest(unittest.TestCase):
     def test_startup_and_shutdown_are_managed_by_lifespan(self):
         queue, probe, session, repository = Mock(), Mock(), Mock(), Mock()
         session.worker = None
-        with patch.object(app,'repository',repository), patch.object(app,'probe',probe), \
-             patch.object(app,'session',session), patch.object(app,'analysis_queue',queue), \
-             patch.object(app,'get_analysis_queue',return_value=queue):
+        with patch.object(container,'repository',repository), patch.object(container,'probe',probe), \
+             patch.object(container,'session',session), patch.object(container,'analysis_queue',queue), \
+             patch.object(container,'get_analysis_queue',return_value=queue):
             with TestClient(app.app):
                 repository.list.assert_called_once()
                 queue.start.assert_called_once()
-                self.assertIsNotNone(app.loop)
-                self.assertFalse(app.shutting_down)
+                self.assertIsNotNone(container.loop)
+                self.assertFalse(container.shutting_down)
             queue.stop.assert_called_once()
             probe.stop.assert_called_once()
             session.stop.assert_called_once()
-            self.assertIsNone(app.loop)
-        app.shutting_down = False
+            self.assertIsNone(container.loop)
+        container.shutting_down = False
 
 
 class DialogTest(unittest.TestCase):
@@ -180,15 +186,15 @@ class DialogTest(unittest.TestCase):
         import webview
         window = Mock()
         window.create_file_dialog.return_value = None
-        with patch.object(app,'window',window), patch.object(app,'desktop',None):
-            app.browse_output()
+        with patch.object(container,'window',window), patch.object(container,'desktop',None):
+            preferences_api.browse_output()
             self.assertEqual(window.create_file_dialog.call_args.args[0],webview.FileDialog.FOLDER)
-            app.browse_dict()
+            dictionary_api.browse_dict()
             self.assertEqual(window.create_file_dialog.call_args.args[0],webview.FileDialog.OPEN)
-            app.import_model()
+            capture_api.import_model()
             self.assertEqual(window.create_file_dialog.call_args.args[0],webview.FileDialog.OPEN)
-            with self.assertRaises(app.HTTPException):
-                app.open_session(app.OpenSessionReq())
+            with self.assertRaises(container.HTTPException):
+                sessions_api.open_session(schemas.OpenSessionReq())
             self.assertEqual(window.create_file_dialog.call_args.args[0],webview.FileDialog.OPEN)
 
 
@@ -251,9 +257,9 @@ class UpdateTest(unittest.TestCase):
     def test_info_reports_a_stale_server(self):
         client = TestClient(app.app)
         info = client.get('/info').json()
-        self.assertEqual(info['version'], app.STARTED_VERSION)
+        self.assertEqual(info['version'], container.STARTED_VERSION)
         self.assertFalse(info['stale'])
-        with patch.object(app, 'STARTED_VERSION', 'antes'):
+        with patch.object(container, 'STARTED_VERSION', 'antes'):
             self.assertTrue(client.get('/info').json()['stale'])
 
 

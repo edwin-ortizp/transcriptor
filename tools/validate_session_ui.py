@@ -21,6 +21,7 @@ import uvicorn
 from playwright.sync_api import sync_playwright, expect
 
 import app
+from transcriptor import container
 import corrections
 
 
@@ -33,8 +34,8 @@ class Recorder:
     def __enter__(self): return self
     def __exit__(self, *_): pass
     def record(self, numframes):
-        time.sleep(numframes / app.audio.CAPTURE_RATE)
-        t = np.arange(numframes) / app.audio.CAPTURE_RATE
+        time.sleep(numframes / container.audio.CAPTURE_RATE)
+        t = np.arange(numframes) / container.audio.CAPTURE_RATE
         return (.1 * np.sin(2 * np.pi * 440 * t)).astype(np.float32).reshape(-1, 1)
 
 
@@ -49,9 +50,9 @@ def validate_native(url, evidence):
     from desktop import Desktop
     failures = []
     def drain():
-        if app.session.worker: app.session.worker.join(5)
-    shell = Desktop(url, lambda:app.session.stop(), drain, app.analysis_queue.stop, app.probe.stop)
-    app.desktop, app.window = shell, shell.widget
+        if container.session.worker: container.session.worker.join(5)
+    shell = Desktop(url, lambda:container.session.stop(), drain, container.analysis_queue.stop, container.probe.stop)
+    container.desktop, container.window = shell, shell.widget
     shell.widget.on_top = True
     shell.start_tray()
     def check():
@@ -91,7 +92,7 @@ def validate_native(url, evidence):
             js(manager,"const o=document.getElementById('opacity'); o.value=70; o.dispatchEvent(new Event('input')); o.dispatchEvent(new Event('change'))")
             wait_for(manager,"document.getElementById('opv').textContent === '70 %'")
             deadline=time.time()+5
-            while abs(app.settings.load()['opacity']-0.7)>0.001:
+            while abs(container.settings.load()['opacity']-0.7)>0.001:
                 assert time.time()<deadline,'opacity not saved'; time.sleep(0.05)
             js(manager,"const o=document.getElementById('opacity'); o.value=100; o.dispatchEvent(new Event('input')); o.dispatchEvent(new Event('change'))")
             screenshot(manager,'native-settings.png')
@@ -107,7 +108,7 @@ def validate_native(url, evidence):
             screenshot(manager,'native-review-words.png')
             js(manager,"document.querySelector('[data-tab=transcript]').click()")
             # Exercise finished-session mutations before preparing a new recording.
-            path=app.current_corrections().paths[0]
+            path=container.current_corrections().paths[0]
             with path.open('a',encoding='utf-8') as file:file.write('qzthird\tCorrecto\tword\tnocase\n')
             wait_for(manager,"!document.getElementById('renameSession').disabled")
             js(manager,"document.getElementById('renameSession').click()")
@@ -131,7 +132,7 @@ def validate_native(url, evidence):
             wait_for(manager,"!document.getElementById('preparationDialog').open")
             js(widget,"document.getElementById('toggle').click()")
             wait_for(widget,"sessionState === 'recording' && document.querySelector('#log .line') !== null")
-            sid = app.session.session_id
+            sid = container.session.session_id
             js(widget,"document.getElementById('mark').click()")
             shell.widget.resize(440,620)
             wait_for(widget,"Math.abs(innerWidth-440)<4")
@@ -151,11 +152,11 @@ def validate_native(url, evidence):
             assert shell.widget.events.closing.set() is True
             wait_for(manager,"document.getElementById('captureState').textContent === 'Finalizada'")
             deadline = time.monotonic() + 15
-            while app.repository.analysis(sid).get('state') != 'completed' and time.monotonic() < deadline: time.sleep(.1)
-            saved_analysis = app.repository.analysis(sid)
+            while container.repository.analysis(sid).get('state') != 'completed' and time.monotonic() < deadline: time.sleep(.1)
+            saved_analysis = container.repository.analysis(sid)
             assert saved_analysis.get('state') == 'completed', {'analysis':saved_analysis,
-                'automatic':app.analysis_config()['automatic'], 'capture_failure':app.session.failure_text,
-                'archive_error':app.session.archive_error, 'jobs':len(app.analysis_queue.jobs)}
+                'automatic':container.analysis_config()['automatic'], 'capture_failure':container.session.failure_text,
+                'archive_error':container.session.archive_error, 'jobs':len(container.analysis_queue.jobs)}
             js(manager,f"loadDetail('{sid}',true)")
             wait_for(manager,"!document.getElementById('playback').hidden")
             js(manager,"document.querySelector('[data-tab=analysis]').click(); document.getElementById('showAnalysisDetails').click()")
@@ -295,7 +296,7 @@ def validate_dictations_browser(manager,widget,evidence):
     # CHG-011: Dictados as a list → detail section, fed by the real store and /ws.
     from datetime import datetime,timedelta
     import numpy as np
-    store=app.dictation_store
+    store=container.dictation_store
     old=store.save('Dictado viejo sin micrófono\nsegunda línea',12.4,model=None,language='es')
     path=store.folder()/f"{old['id']}.json";data=json.loads(path.read_text(encoding='utf-8'));data.pop('mic',None)
     data['created_at']=(datetime.now()-timedelta(days=1)).isoformat(timespec='seconds');path.write_text(json.dumps(data),encoding='utf-8')
@@ -324,7 +325,7 @@ def validate_dictations_browser(manager,widget,evidence):
     dialog.locator('input').fill('Jueves')
     dialog.get_by_role('button',name='Guardar',exact=True).click()
     expect(manager.locator('#notice')).to_have_text('Reemplazo guardado · se aplica a reuniones y dictados nuevos')
-    assert app.current_corrections().apply('el jueves')=='el Jueves'
+    assert container.current_corrections().apply('el jueves')=='el Jueves'
     # CHG-020: the same dictation can be fixed with it; the audio stays.
     offer=manager.locator('.ui-dialog')
     expect(offer).to_contain_text('¿Aplicarlo también a este dictado?')
@@ -334,7 +335,7 @@ def validate_dictations_browser(manager,widget,evidence):
     assert store.get(new['id'])['text'].endswith('del Jueves') and store.audio_path(new['id']).is_file()
     # «Crear reemplazo…» from the ⋯ menu, without selecting text.
     typo=store.save('Hablamos de cubernetis y del despliegue',5,model='fake',language='es')
-    app.broadcast({'type':'dictation','state':'done','message':'Listo'})
+    container.broadcast({'type':'dictation','state':'done','message':'Listo'})
     manager.locator(f'[data-dictation-id="{typo["id"]}"]').click()
     expect(manager.locator('#dictationText')).to_contain_text('cubernetis')
     manager.evaluate('getSelection().removeAllRanges()')
@@ -353,9 +354,9 @@ def validate_dictations_browser(manager,widget,evidence):
     manager.locator('.ui-dialog').get_by_role('button',name='Aplicar',exact=True).click()
     expect(manager.locator('#dictationText')).to_have_text('Hablamos de Kubernetes y del despliegue')
     expect(manager.locator('#dictationList [role=option]').first).to_contain_text('Kubernetes')
-    assert app.current_corrections().apply('cubernetis')=='Kubernetes'
+    assert container.current_corrections().apply('cubernetis')=='Kubernetes'
     manager.locator(f'[data-dictation-id="{new["id"]}"]').click()
-    assert app.settings.load()['dict_paths']==str(app.current_corrections().paths[0])
+    assert container.settings.load()['dict_paths']==str(container.current_corrections().paths[0])
     # Keyboard: one tab stop, arrows move, Enter opens.
     manager.locator(f'[data-dictation-id="{new["id"]}"]').focus();manager.keyboard.press('ArrowDown');manager.keyboard.press('Enter')
     expect(manager.locator('#dictationText')).to_contain_text('Dictado viejo sin micrófono')
@@ -367,7 +368,7 @@ def validate_dictations_browser(manager,widget,evidence):
     manager.locator('#dictationRetentionButton').click()
     manager.locator('#dictationRetentionMenu [data-days="90"]').click()
     expect(manager.locator('#dictationRetentionLabel')).to_have_text('Audio: 90 días')
-    assert app.settings.load()['dictation_retention_days']==90
+    assert container.settings.load()['dictation_retention_days']==90
     # «Ajustes de dictado…» leads to Ajustes › Dictado; Atrás returns to the dictation.
     manager.locator('#dictationMenuButton').click();manager.locator('#openDictationSettings').click()
     expect(manager.locator('[data-panel=ajustes]')).to_be_visible()
@@ -378,12 +379,12 @@ def validate_dictations_browser(manager,widget,evidence):
     expect(manager.locator('#showDictations')).to_have_attribute('aria-current','page')
     # A finished dictation appears on top without reloading.
     fresh=store.save('Dictado recién terminado',3,model='fake',mic='BRIO 4K')
-    app.broadcast({'type':'dictation','state':'done','message':'Listo'})
+    container.broadcast({'type':'dictation','state':'done','message':'Listo'})
     expect(manager.locator('#dictationList [role=option]').first).to_contain_text('Dictado recién terminado')
     # Borrar… confirms and removes it.
     manager.locator(f'[data-dictation-id="{fresh["id"]}"]').click()
     manager.locator('#dictationItemMenuButton').click();manager.locator('#deleteDictation').click()
-    with patch('app.trash.send_to_trash',side_effect=lambda paths:[os.remove(p) for p in paths]):
+    with patch('trash.send_to_trash',side_effect=lambda paths:[os.remove(p) for p in paths]):
         confirm_app_dialog(manager,'Borrar')
         expect(manager.locator(f'[data-dictation-id="{fresh["id"]}"]')).to_have_count(0)
     # Discreet mode covers the section and stops the audio.
@@ -463,7 +464,7 @@ def validate_widget_browser(manager,widget,evidence):
     expect(widget.locator('body')).not_to_have_class('discreet')
     expect(widget.locator('#discretion')).to_have_attribute('aria-pressed','false')
     # The code changed on disk while the app runs (a git pull): both windows say to reopen it.
-    real=app.STARTED_VERSION;app.STARTED_VERSION='antes'
+    real=container.STARTED_VERSION;container.STARTED_VERSION='antes'
     try:
         widget.evaluate("dispatchEvent(new Event('focus'))");manager.evaluate("dispatchEvent(new Event('focus'))")
         expect(widget.locator('#updateNotice')).to_be_visible()
@@ -471,7 +472,7 @@ def validate_widget_browser(manager,widget,evidence):
         widget.screenshot(path=str(evidence/'widget-update-notice.png'))
         manager.screenshot(path=str(evidence/'manager-update-notice.png'))
     finally:
-        app.STARTED_VERSION=real
+        container.STARTED_VERSION=real
     widget.evaluate("dispatchEvent(new Event('focus'))");manager.evaluate("dispatchEvent(new Event('focus'))")
     expect(widget.locator('#updateNotice')).to_be_hidden();expect(manager.locator('#updateNotice')).to_be_hidden()
     manager.bring_to_front()
@@ -489,26 +490,26 @@ def validate_settings_browser(manager,widget,evidence):
     expect(manager.locator('#dictationRetention')).to_have_value('90')
     manager.screenshot(path=str(evidence/'settings-dictation.png'))
     manager.locator('#dictationHotkey').click();manager.keyboard.press('Control+Shift+K')
-    wait_until(lambda:app.settings.load()['dictation_hotkey']=='ctrl+shift+k')
+    wait_until(lambda:container.settings.load()['dictation_hotkey']=='ctrl+shift+k')
     expect(manager.locator('#dictationHotkey')).to_have_value('Ctrl+Shift+K')
     manager.locator('#dictationLanguage').select_option('en')
-    wait_until(lambda:app.settings.load()['dictation_language']=='en')
+    wait_until(lambda:container.settings.load()['dictation_language']=='en')
     manager.locator('#dictationRetention').fill('5000');manager.locator('#dictationRetention').press('Tab')
     expect(manager.locator('#dictationSettingsError')).to_have_text('Escribe un número de días entre 0 y 3650')
-    assert app.settings.load()['dictation_retention_days']==90
+    assert container.settings.load()['dictation_retention_days']==90
     manager.locator('#dictationRetention').fill('30');manager.locator('#dictationRetention').press('Tab')
-    wait_until(lambda:app.settings.load()['dictation_retention_days']==30)
+    wait_until(lambda:container.settings.load()['dictation_retention_days']==30)
     expect(manager.locator('#dictationSettingsError')).to_have_text('')
     # Model and language: the widget starts with what is saved here and its line follows it.
     manager.evaluate("location.hash='#/ajustes/modelo'")
     expect(manager.locator('#settings-modelo h2')).to_be_in_viewport()
     expect(manager.locator('#model')).to_have_value('fake')
     manager.locator('#lang').select_option('en')
-    wait_until(lambda:app.settings.load()['language']=='en')
+    wait_until(lambda:container.settings.load()['language']=='en')
     manager.locator('#lang').select_option('es')
-    wait_until(lambda:app.settings.load()['language']=='es')
+    wait_until(lambda:container.settings.load()['language']=='es')
     manager.locator('#model').select_option('alterno')
-    wait_until(lambda:app.settings.load()['model']=='alterno')
+    wait_until(lambda:container.settings.load()['model']=='alterno')
     expect(widget.locator('#context')).to_contain_text('Motor alterno')
     expect(manager.locator('#lang')).to_be_disabled()
     expect(manager.locator('#langNote')).to_have_text('Parakeet detecta el idioma')
@@ -518,19 +519,19 @@ def validate_settings_browser(manager,widget,evidence):
     # Captura y audio: a text field saves on confirm; a folder it cannot use shows why and keeps the saved one.
     manager.evaluate("location.hash='#/ajustes/captura'")
     expect(manager.locator('#outputInfo')).to_contain_text('Carpeta:')
-    manager.locator('#outputDir').fill(str(app.settings.PATH));manager.locator('#outputDir').press('Enter')
+    manager.locator('#outputDir').fill(str(container.settings.PATH));manager.locator('#outputDir').press('Enter')
     expect(manager.locator('#outputInfo')).to_have_class('setting-status error')
-    assert app.settings.load()['output_dir']==''
+    assert container.settings.load()['output_dir']==''
     manager.locator('#live').uncheck()
-    wait_until(lambda:app.settings.load()['live_partials'] is False)
+    wait_until(lambda:container.settings.load()['live_partials'] is False)
     manager.locator('#live').check()
-    wait_until(lambda:app.settings.load()['live_partials'] is True)
+    wait_until(lambda:container.settings.load()['live_partials'] is True)
     # Análisis: a key that is typed but not saved never leaves the field.
     manager.evaluate("location.hash='#/ajustes/analisis'")
     manager.locator('#apiKey').fill('typed-not-saved')
     manager.locator('#navMeetings').click();manager.locator('#configure').click()
     expect(manager.locator('#apiKey')).to_have_value('')
-    assert 'typed-not-saved' not in app.settings.PATH.read_text(encoding='utf-8')
+    assert 'typed-not-saved' not in container.settings.PATH.read_text(encoding='utf-8')
     # Privacidad: the insights default and the discreet switch.
     manager.evaluate("location.hash='#/ajustes/privacidad'")
     manager.locator('#insightDefault').select_option('local')
@@ -559,12 +560,12 @@ def validate_settings_browser(manager,widget,evidence):
     expect(manager.locator('#callIgnoreList')).to_contain_text('Zoom')
     manager.locator('#settings-captura').screenshot(path=str(evidence/'settings-call.png'))
     manager.get_by_role('button',name='Quitar Zoom').click()
-    wait_until(lambda:app.settings.load()['call_ignore']==[])
+    wait_until(lambda:container.settings.load()['call_ignore']==[])
     expect(manager.locator('#callIgnoreList')).to_have_text('Ninguna')
     manager.locator('#callSuggest').uncheck()
-    wait_until(lambda:app.settings.load()['call_suggest'] is False)
+    wait_until(lambda:container.settings.load()['call_suggest'] is False)
     manager.locator('#callSuggest').check()
-    wait_until(lambda:app.settings.load()['call_suggest'] is True)
+    wait_until(lambda:container.settings.load()['call_suggest'] is True)
     # CHG-014: the widget repeats no setting; ⋯ › Ajustes… opens this section. Transparency only exists with
     # the native window, so its rows stay hidden in the browser.
     expect(manager.locator('#opacity')).to_be_hidden()
@@ -588,7 +589,7 @@ def validate_dictionary_browser(manager,widget,evidence):
     expect(manager.locator('#vocabularyModelNote')).to_be_hidden()
     manager.locator('#personalTerm').fill('Kubernetes');manager.locator('#personalTerm').press('Enter')
     expect(manager.locator('#personalTermsRows')).to_contain_text('Kubernetes')
-    assert app.vocabulary_hotwords(app.current_corrections()).startswith('Kubernetes')
+    assert container.vocabulary_hotwords(container.current_corrections()).startswith('Kubernetes')
     manager.screenshot(path=str(evidence/'dictionary-vocabulary.png'))
     kubernetes=manager.locator('#personalTermsRows tr').filter(has=manager.get_by_text('Kubernetes',exact=True))
     kubernetes.get_by_role('button',name='Eliminar',exact=True).click();confirm_app_dialog(manager,'Eliminar')
@@ -603,7 +604,7 @@ def validate_dictionary_browser(manager,widget,evidence):
     expect(manager.locator('#termRows')).to_contain_text('No hay términos')
     manager.locator('[data-dictionary-view=mappings]').click()
     expect(manager.locator('#mappingRows')).to_contain_text('si go')
-    expect(manager.locator('#dictionaryMappings #dict')).to_have_value(str(app.current_corrections().paths[0]))
+    expect(manager.locator('#dictionaryMappings #dict')).to_have_value(str(container.current_corrections().paths[0]))
     expect(manager.locator('#dictInfo')).to_contain_text('3 reemplazos cargados')
     manager.locator('#addMapping').click()
     manager.locator('#mappingSource').fill('se ge si')
@@ -614,7 +615,7 @@ def validate_dictionary_browser(manager,widget,evidence):
     expect(row).to_contain_text('SGSI')
     row.get_by_role('button',name='Editar',exact=True).click()
     manager.locator('#mappingTarget').fill('SGSI nuevo')
-    path=app.current_corrections().paths[0]
+    path=container.current_corrections().paths[0]
     with path.open('a',encoding='utf-8') as file:file.write('# Cambio externo sintético\n')
     manager.locator('#saveMapping').click()
     expect(manager.locator('#mappingError')).to_contain_text('cambió')
@@ -655,7 +656,7 @@ def validate_review_browser(manager,widget,evidence):
     manager.locator(f'[data-session-id="{sid}"]').click()
     manager.locator('[data-tab=suspects]').click()
     expect(manager.locator('#reviewState')).to_contain_text('Pulsa Buscar')
-    assert not app.reviews.path(sid).exists()
+    assert not container.reviews.path(sid).exists()
     manager.locator('#scanWords').click()
     expect(manager.locator('#reviewState')).to_contain_text('3 pendientes',timeout=15000)
     row=lambda word:manager.locator('.review-card').filter(has=manager.get_by_text(word,exact=True))
@@ -710,7 +711,7 @@ def validate_review_browser(manager,widget,evidence):
     row('xqzblorf').locator('.review-context').first.click()
     expect(manager.locator('#tab-transcript')).to_be_visible()
     expect(manager.locator('.review-focus')).to_be_visible()
-    assert app.personal_terms.path().is_relative_to(app.settings.PATH.parent)
+    assert container.personal_terms.path().is_relative_to(container.settings.PATH.parent)
 
 
 def validate_session_edits_browser(manager,widget,evidence):
@@ -729,7 +730,7 @@ def validate_session_edits_browser(manager,widget,evidence):
     manager.locator('#reapplyMappings').click()
     expect(manager.locator('#textEditChanges')).to_contain_text('Correcto')
     manager.screenshot(path=str(evidence/'text-mapping-preview.png'))
-    path=app.current_corrections().paths[0]
+    path=container.current_corrections().paths[0]
     with path.open('a',encoding='utf-8') as file:file.write('# Cambio externo tras vista previa\n')
     manager.locator('#confirmTextEdit').click()
     expect(manager.locator('#textEditError')).to_contain_text('cambiaron')
@@ -788,7 +789,7 @@ def validate_search_export_browser(manager,widget,evidence):
     manager.keyboard.press('Escape')
     expect(manager.locator('#renameDialog')).not_to_be_visible()
     # The widget asks for the name of a meeting that ends with the default title (simulated end of meeting).
-    title=app.repository.get(sid)['title']
+    title=container.repository.get(sid)['title']
     widget.evaluate("""sid => { setState({state:'recording', session_id:sid, title:'Reunión'});
       setState({state:'finished', session_id:sid, title:'Reunión', path:'x'}); }""",sid)
     prompt=widget.locator('.ui-dialog')
@@ -797,11 +798,11 @@ def validate_search_export_browser(manager,widget,evidence):
     prompt.locator('input').fill('Planeación de marzo')
     prompt.get_by_role('button',name='Guardar',exact=True).click()
     expect(widget.locator('#status')).to_have_text('Nombre guardado')
-    wait_until(lambda:app.repository.get(sid)['title']=='Planeación de marzo')
+    wait_until(lambda:container.repository.get(sid)['title']=='Planeación de marzo')
     revision=manager.evaluate(f"fetch('/sessions/{sid}/editing').then(r=>r.json()).then(d=>d.revision)")
     manager.evaluate(f"""fetch('/sessions/{sid}/title',{{method:'PATCH',headers:{{'Content-Type':'application/json'}},
       body:JSON.stringify({{title:{json.dumps(title)},revision:{json.dumps(revision)}}})}})""")
-    wait_until(lambda:app.repository.get(sid)['title']==title)
+    wait_until(lambda:container.repository.get(sid)['title']==title)
     widget.reload()
     expect(widget.locator('#context')).to_contain_text('Motor sintético')
 
@@ -809,14 +810,14 @@ def validate_search_export_browser(manager,widget,evidence):
 def validate_first_run_browser(browser,url,evidence):
     # CHG-017: a saved model that is not downloaded yet gets a download card in the widget, and the first use
     # shows the welcome once. The download is simulated: it reports progress and ends on the synthetic model.
-    extra=app.models.discover()+[{'id':'grande','engine':'whisper','label':'Motor grande','path':'grande','download':'grande'}]
+    extra=container.models.discover()+[{'id':'grande','engine':'whisper','label':'Motor grande','path':'grande','download':'grande'}]
     def fake_download(key,progress=None,log=print,source='auto'):
         for mb in (300,600,900):
             progress(mb,900);time.sleep(.4)
         return Path('fake')
-    with patch('app.models.discover',return_value=extra),patch.dict(app.download.SPECS,{'grande':{'dir':'grande','mb':900,'label':'Motor grande'}}),\
-         patch('app.download.download',fake_download),patch.object(app,'FIRST_RUN',True):
-        app.settings.save({'model':'grande','onboarded':False})
+    with patch('transcriptor.container.models.discover',return_value=extra),patch.dict(container.download.SPECS,{'grande':{'dir':'grande','mb':900,'label':'Motor grande'}}),\
+         patch('transcriptor.container.download.download',fake_download),patch.object(container,'FIRST_RUN',True):
+        container.settings.save({'model':'grande','onboarded':False})
         context=browser.new_context()
         widget=context.new_page();widget.set_viewport_size({'width':360,'height':540});widget.goto(url)
         expect(widget.locator('#modelCard')).to_be_visible()
@@ -831,7 +832,7 @@ def validate_first_run_browser(browser,url,evidence):
         expect(widget.locator('#modelBar')).to_be_visible()
         widget.screenshot(path=str(evidence/'widget-model-downloading.png'))
         expect(widget.locator('#modelCard')).to_be_hidden(timeout=10000)
-        wait_until(lambda:app.settings.load()['model']=='fake')
+        wait_until(lambda:container.settings.load()['model']=='fake')
         expect(widget.locator('#empty')).to_be_visible()
         widget.set_viewport_size({'width':300,'height':360})
         assert widget.evaluate('document.body.scrollWidth <= innerWidth')
@@ -847,7 +848,7 @@ def validate_first_run_browser(browser,url,evidence):
         manager.locator('#welcomeUseMic').uncheck()  # the rest of the validation records the meeting audio only
         manager.locator('#welcomeStart').click()
         expect(manager.locator('#welcomeDialog')).to_be_hidden()
-        wait_until(lambda:app.settings.load()['onboarded'] is True and app.settings.load()['use_mic'] is False)
+        wait_until(lambda:container.settings.load()['onboarded'] is True and container.settings.load()['use_mic'] is False)
         manager.reload();manager.wait_for_load_state('networkidle')
         expect(manager.locator('#welcomeDialog')).to_be_hidden()
         context.close()
@@ -858,13 +859,13 @@ def validate_call_browser(browser,url,evidence):
     # starts the meeting with the call title; when the call ends it asks before finishing.
     import call_detector
     clock=[0.0];source=SimpleNamespace(keys=[],active=lambda:source.keys,titles=lambda exe:['Meet - abc-defg-hij - Google Chrome'])
-    calls=call_detector.CallDetector(source,app.broadcast,enabled=lambda:app.settings.load()['call_suggest'],
-                                     ignored=lambda:app.settings.load()['call_ignore'],busy=app.call_busy,
-                                     recording=lambda:app.session.state in ('recording','paused'),clock=lambda:clock[0])
+    calls=call_detector.CallDetector(source,container.broadcast,enabled=lambda:container.settings.load()['call_suggest'],
+                                     ignored=lambda:container.settings.load()['call_ignore'],busy=container.call_busy,
+                                     recording=lambda:container.session.state in ('recording','paused'),clock=lambda:clock[0])
     def advance(seconds):
         for _ in range(int(seconds/2.5)):
             clock[0]+=2.5;calls.tick()
-    with patch.object(app,'calls',calls):
+    with patch.object(container,'calls',calls):
         context=browser.new_context()
         window=context.new_page();window.set_viewport_size({'width':380,'height':112});window.goto(url+'/static/call.html')
         source.keys=['chrome.exe'];calls.tick();advance(5)
@@ -880,18 +881,18 @@ def validate_call_browser(browser,url,evidence):
         source.keys=['ms-teams.exe'];advance(7.5)
         expect(window.locator('#heading')).to_have_text('Llamada de Teams detectada')
         window.locator('#callRecord').click()
-        wait_until(lambda:app.session.state=='recording')
-        assert app.session.title=='Llamada de Teams'
+        wait_until(lambda:container.session.state=='recording')
+        assert container.session.title=='Llamada de Teams'
         source.keys=[];advance(32.5)
         expect(window.locator('#heading')).to_have_text('La llamada terminó')
         expect(window.locator('#detail')).to_have_text('La reunión «Llamada de Teams» sigue grabando')
         window.screenshot(path=str(evidence/'call-ended.png'))
         window.locator('#callFinish').click()
-        wait_until(lambda:app.session.state=='finished',timeout=15)
+        wait_until(lambda:container.session.state=='finished',timeout=15)
         window.evaluate("fetch('/new-session',{method:'POST'})")
-        wait_until(lambda:app.session.state=='ready')
+        wait_until(lambda:container.session.state=='ready')
         context.close()
-    app.settings.save({'call_ignore':['Zoom']})  # shown in Ajustes, removed there by validate_settings_browser
+    container.settings.save({'call_ignore':['Zoom']})  # shown in Ajustes, removed there by validate_settings_browser
 
 
 def validate_browser(url, evidence, provider_url):
@@ -968,7 +969,7 @@ def validate_browser(url, evidence, provider_url):
         expect(widget.locator('#title')).to_have_text('Reunión sintética nueva')
         widget.locator('#toggle').click()
         expect(widget.locator('#tlabel')).to_have_text('Pausar')
-        sid=app.session.session_id
+        sid=container.session.session_id
         # During the meeting the model, language and processor stay as they started (CHG-013).
         manager.locator('#configure').click()
         expect(manager.locator('#model')).to_be_disabled()
@@ -989,16 +990,16 @@ def validate_browser(url, evidence, provider_url):
         expect(widget.locator('#tlabel')).to_have_text('Pausar')
         manager.locator('#captureStop').click()
         manager.locator('.ui-dialog').get_by_role('button',name='Cancelar',exact=True).click()
-        assert app.session.state=='recording'
+        assert container.session.state=='recording'
         manager.screenshot(path=str(evidence/'shell-capture.png'))
         # Consult an older session while the widget keeps recording.
         old='b'*32
         manager.locator(f'[data-session-id="{old}"]').click()
         expect(manager.locator('#audioStatus')).to_contain_text('bloqueada')
-        assert app.session.session_id==sid and app.session.state=='recording'
+        assert container.session.session_id==sid and container.session.state=='recording'
         manager.locator('[data-tab=suspects]').click();manager.locator('#scanWords').click()
         expect(manager.locator('#reviewState')).to_contain_text('0 pendientes',timeout=10000)
-        assert app.session.session_id==sid and app.session.state=='recording'
+        assert container.session.session_id==sid and container.session.state=='recording'
         manager.locator('[data-tab=transcript]').click()
 
         manager.locator('#privacy').click()
@@ -1033,17 +1034,17 @@ def validate_browser(url, evidence, provider_url):
         expect(manager.locator('#analysisResult')).to_contain_text('Resultado sintético')
         expect(manager.locator('#continueAnalysis')).to_be_visible()
         Provider.status=200
-        config=app.analysis_config();config['requests_per_minute']=2
-        app.settings.save({'analysis':config})
-        with app.analysis_queue.condition:
-            for job in app.analysis_queue.jobs:
+        config=container.analysis_config();config['requests_per_minute']=2
+        container.settings.save({'analysis':config})
+        with container.analysis_queue.condition:
+            for job in container.analysis_queue.jobs:
                 for request in job.get('checkpoint',{}).get('requests',[]):request['started_at']=time.time()-57
-            app.analysis_queue._persist()
+            container.analysis_queue._persist()
         manager.locator('#continueAnalysis').click()
         expect(manager.locator('#analysisState')).to_contain_text('Esperando cuota',timeout=5000)
         manager.screenshot(path=str(evidence/'manager-analysis-quota.png'))
         expect(manager.locator('#analysisState')).to_contain_text('Completado',timeout=15000)
-        config['requests_per_minute']=None;app.settings.save({'analysis':config})
+        config['requests_per_minute']=None;container.settings.save({'analysis':config})
         manager.locator('#showSynthesis').click()
         manager.locator('[data-tab=transcript]').click()
         manager.evaluate("document.getElementById('player').play()")
@@ -1062,12 +1063,12 @@ def validate_browser(url, evidence, provider_url):
         # A new capture must remain independent of manual analysis and selected sessions.
         widget.locator('#toggle').click(); expect(widget.locator('#tlabel')).to_have_text('Iniciar')
         widget.locator('#toggle').click(); expect(widget.locator('#tlabel')).to_have_text('Pausar')
-        new_sid=app.session.session_id
+        new_sid=container.session.session_id
         manager.locator(f'[data-session-id="{old}"]').click()
         manager.locator('[data-tab=analysis]').click()
         manager.locator('#analysisTemplate').select_option('class'); manager.locator('#analyze').click()
         expect(manager.locator('#analysisState')).to_contain_text('Completado',timeout=15000)
-        assert app.session.session_id==new_sid and app.session.state=='recording'
+        assert container.session.session_id==new_sid and container.session.state=='recording'
         widget.locator('#finish').click(); expect(widget.locator('#tlabel')).to_have_text('Nueva sesión',timeout=10000)
         for width,height in [(300,360),(360,540)]:
             widget.set_viewport_size({'width':width,'height':height})
@@ -1077,7 +1078,7 @@ def validate_browser(url, evidence, provider_url):
         manager.set_viewport_size({'width':760,'height':500}); manager.screenshot(path=str(evidence/'manager-760.png'))
         assert manager.evaluate('document.body.scrollWidth <= innerWidth')
         assert not errors,errors
-        assert 'fake-ui-key' not in app.settings.PATH.read_text(encoding='utf-8')
+        assert 'fake-ui-key' not in container.settings.PATH.read_text(encoding='utf-8')
         browser.close()
     print(json.dumps({'result':'OK','surface':'Windows Edge, widget + manager','screenshots':str(evidence)},ensure_ascii=False))
 
@@ -1137,15 +1138,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix='transcriptor-ui-data-') as temporary:
         root=Path(temporary); evidence=Path(os.environ.get('TRANSCRIPTOR_UI_EVIDENCE') or tempfile.mkdtemp(prefix='transcriptor-ui-evidence-'));evidence.mkdir(parents=True,exist_ok=True)
         output_folder=root/'sessions'; output_folder.mkdir()
-        prefs=patch('app.settings.PATH',root/'settings.json'); prefs.start()
-        output=patch('app.OUT_DIR',output_folder); output.start()
+        prefs=patch('transcriptor.container.settings.PATH',root/'settings.json'); prefs.start()
+        output=patch('transcriptor.container.OUT_DIR',output_folder); output.start()
         mapping_file=root/'mappings.tsv'
         mapping_file.write_text('# Archivo sintético de validación\nsi go\tSiigo\tword\tnocase\n',encoding='utf-8')
-        app.settings.save({'dict_paths':str(mapping_file),'model':'fake'})
-        app.fixes=corrections.Corrections(str(mapping_file))
-        app.session=app.Session(); device=Device()
-        app.session.get_model=lambda _:SimpleNamespace(chunk=(.5,1),name='whisper',device='cpu',live_ok=False,transcribe=lambda *a,**kw:'Prueba sintética de sincronización.')
-        app.repository=app.SessionRepository(app.output_dir,app.live_session,root/'index.json')
+        container.settings.save({'dict_paths':str(mapping_file),'model':'fake'})
+        container.fixes=corrections.Corrections(str(mapping_file))
+        container.session=container.Session(); device=Device()
+        container.session.get_model=lambda _:SimpleNamespace(chunk=(.5,1),name='whisper',device='cpu',live_ok=False,transcribe=lambda *a,**kw:'Prueba sintética de sincronización.')
+        container.repository=container.SessionRepository(container.output_dir,container.live_session,root/'index.json')
         historical=make_session(output_folder,'b'*32,text='hablábamos reuniones computers creating xqzblorf zqword qzthird xqzblorf')
         writer=recording.AudioBackup(historical.parent,lambda _:None)
         writer.submit('Otros',0,np.zeros(32000,dtype=np.float32));writer.close(2)
@@ -1155,12 +1156,12 @@ def main():
         provider=ThreadingHTTPServer(('127.0.0.1',0),Provider)
         provider_thread=threading.Thread(target=provider.serve_forever,daemon=True);provider_thread.start()
         provider_url=f'http://127.0.0.1:{provider.server_port}/v1'
-        app.credentials=Credentials();app.credentials.set(provider_url,'fake-ui-key')
-        if '--native' in sys.argv: app.settings.save({'analysis':{**analysis.DEFAULTS,'base_url':provider_url,'model':'fake','automatic':True}})
-        app.analysis_queue=analysis.AnalysisQueue(app.repository,root/'queue.json',app.analysis_config,app.credentials,app.broadcast,lambda state:app.desktop.notify(state) if app.desktop else None)
-        patches=[patch.dict(os.environ,{'LOCALAPPDATA':str(root/'profile')}),patch('app.audio.system_loopback',return_value=(device,False)),patch('app.audio.mic',return_value=(device,False)),
-                 patch('app.audio.list_devices',return_value={'mics':[{'id':'mic','name':device.name}],'speakers':[{'id':'speaker','name':device.name}],'default_mic':'mic','default_speaker':'speaker'}),
-                 patch('app.models.discover',return_value=[{'id':'fake','engine':'whisper','label':'Motor sintético','path':'fake'},
+        container.credentials=Credentials();container.credentials.set(provider_url,'fake-ui-key')
+        if '--native' in sys.argv: container.settings.save({'analysis':{**analysis.DEFAULTS,'base_url':provider_url,'model':'fake','automatic':True}})
+        container.analysis_queue=analysis.AnalysisQueue(container.repository,root/'queue.json',container.analysis_config,container.credentials,container.broadcast,lambda state:container.desktop.notify(state) if container.desktop else None)
+        patches=[patch.dict(os.environ,{'LOCALAPPDATA':str(root/'profile')}),patch('transcriptor.container.audio.system_loopback',return_value=(device,False)),patch('transcriptor.container.audio.mic',return_value=(device,False)),
+                 patch('transcriptor.container.audio.list_devices',return_value={'mics':[{'id':'mic','name':device.name}],'speakers':[{'id':'speaker','name':device.name}],'default_mic':'mic','default_speaker':'speaker'}),
+                 patch('transcriptor.container.models.discover',return_value=[{'id':'fake','engine':'whisper','label':'Motor sintético','path':'fake'},
                                                            {'id':'alterno','engine':'parakeet','label':'Motor alterno (rápido)','path':'alterno'}])]
         for item in patches:item.start()
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -1171,18 +1172,18 @@ def main():
             while not server.started and time.monotonic()<deadline:time.sleep(.05)
             url=f'http://127.0.0.1:{port}'
             if '--editors-only' in sys.argv:
-                app.repository.register(historical)
-                app.repository.save_analysis('b'*32,{'state':'completed','result':{'text':'## Análisis de prueba','created_at':'2026-11-03'}})
+                container.repository.register(historical)
+                container.repository.save_analysis('b'*32,{'state':'completed','result':{'text':'## Análisis de prueba','created_at':'2026-11-03'}})
                 validate_document_editors_browser(url,evidence)
             elif '--native' in sys.argv:validate_native(url,evidence)
             else:validate_browser(url,evidence,provider_url)
         finally:
-            app.desktop=None;app.window=None
-            app.probe.stop();app.session.stop()
-            if app.session.worker:app.session.worker.join(5)
-            for review_thread in app.reviews.threads.values():review_thread.join(5)
-            app.analysis_queue.stop()
-            if app.analysis_queue.thread:app.analysis_queue.thread.join(5)
+            container.desktop=None;container.window=None
+            container.probe.stop();container.session.stop()
+            if container.session.worker:container.session.worker.join(5)
+            for review_thread in container.reviews.threads.values():review_thread.join(5)
+            container.analysis_queue.stop()
+            if container.analysis_queue.thread:container.analysis_queue.thread.join(5)
             server.should_exit=True;worker.join(5)
             provider.shutdown();provider.server_close();provider_thread.join(2)
             for item in reversed(patches):item.stop()

@@ -27,9 +27,9 @@ _Última actualización: 2026-12-10_
 | CHG-019 | S | Análisis con proveedores predefinidos | in-progress | En verificación | 3/4 |
 | CHG-020 | S | Reemplazos desde el detalle de un dictado | in-progress | En verificación | 3/4 |
 | CHG-021 | S | Widget: modo discreto con un clic y actualizaciones sin sorpresas | in-progress | En verificación | 3/4 |
-| CHG-022 | M | Arquitectura fase 1: app.py en routers por dominio | to-do | Borrador | 0/0 |
-| CHG-023 | S | Arquitectura fase 2: módulos de dominio en paquetes | to-do | Borrador | 0/0 |
-| CHG-024 | S | Arquitectura fase 3: pruebas en tests/ y sin reexportaciones | to-do | Borrador | 0/0 |
+| CHG-022 | M | Arquitectura fase 1: app.py en routers por dominio | in-progress | En verificación | 4/5 |
+| CHG-023 | S | Arquitectura fase 2: módulos de dominio en paquetes | to-do | Borrador | 0/4 |
+| CHG-024 | S | Arquitectura fase 3: pruebas en tests/ y sin reexportaciones | to-do | Borrador | 0/3 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias

@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import app
+from transcriptor import container
 import audio
 from speech_detection import SpeechDetector
 from tools import benchmark_transcription as benchmark
@@ -44,20 +45,20 @@ class ReliabilityTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         for target, value in (
             ('settings.PATH', Path(self.tmp.name) / 'settings.json'),
-            ('app.force_cpu_after_failure', False),
-            ('app.models.resolve', lambda identity: {'id':identity, 'engine':'whisper', 'path':'test-model', 'label':'Test model'}),
-            ('app.audio.SourceCapture', Capture),
-            ('app.audio.mic', lambda identity: (SimpleNamespace(name='Mic', id=identity), False)),
-            ('app.audio.system_loopback', lambda identity: (SimpleNamespace(name='Speaker', id=identity), False)),
+            ('transcriptor.container.force_cpu_after_failure', False),
+            ('transcriptor.container.models.resolve', lambda identity: {'id':identity, 'engine':'whisper', 'path':'test-model', 'label':'Test model'}),
+            ('transcriptor.container.audio.SourceCapture', Capture),
+            ('transcriptor.container.audio.mic', lambda identity: (SimpleNamespace(name='Mic', id=identity), False)),
+            ('transcriptor.container.audio.system_loopback', lambda identity: (SimpleNamespace(name='Speaker', id=identity), False)),
         ):
             mock = patch(target, value)
             mock.start()
             self.addCleanup(mock.stop)
-        self.session = app.Session()
+        self.session = container.Session()
         self.session.speech_detection = False
         self.session.state, self.session.active, self.session.running = 'recording', True, True
         self.session.queue = queue.Queue()
-        self.session.t0 = app.time.monotonic()
+        self.session.t0 = container.time.monotonic()
         self.notes = []
         self.session._note = lambda text, *args: self.notes.append(text)
         self.session.persist = Mock()
@@ -78,7 +79,7 @@ class ReliabilityTest(unittest.TestCase):
         session._monitor_sources_once()
         health = session.source_health['Yo']
         first = health['next']
-        with patch('app.audio.mic', side_effect=RuntimeError('ausente')) as lookup:
+        with patch('transcriptor.container.audio.mic', side_effect=RuntimeError('ausente')) as lookup:
             session._monitor_sources_once(first - .1)
             lookup.assert_not_called()
             for expected in (2, 5, 10, 10):
@@ -103,7 +104,7 @@ class ReliabilityTest(unittest.TestCase):
             def start(self):
                 self.error = RuntimeError('open failed')
                 self.ready.set()
-        with patch('app.audio.SourceCapture', Broken):
+        with patch('transcriptor.container.audio.SourceCapture', Broken):
             session._monitor_sources_once(health['next'])
         self.assertIs(session.source_health['Yo'], health)
         self.assertEqual(len(session.source_gaps), 1)
@@ -148,10 +149,10 @@ class ReliabilityTest(unittest.TestCase):
         session.engine, session.models, session.model_name = gpu, {'gpu': gpu}, 'multi_turbo'
         chunk = np.ones(16000, dtype=np.float32)
         session._open_capture('Otros')
-        with patch('app.transcriber.load_model', return_value=cpu) as load:
+        with patch('transcriptor.container.transcriber.load_model', return_value=cpu) as load:
             self.assertEqual(session._infer(chunk, 'es', 'Contexto'), 'Texto')
             self.assertTrue(load.call_args.args[1])
-        self.assertTrue(app.force_cpu_after_failure)
+        self.assertTrue(container.force_cpu_after_failure)
         self.assertIsNone(gpu.model)
         self.assertIs(session.engine, cpu)
         self.assertEqual(cpu.hotwords, 'Siigo')
@@ -165,7 +166,7 @@ class ReliabilityTest(unittest.TestCase):
         session = self.session
         session.engine = self.engine()
         session.engine.transcribe.side_effect = ValueError('invalid audio')
-        with patch('app.transcriber.load_model') as load:
+        with patch('transcriptor.container.transcriber.load_model') as load:
             with self.assertRaisesRegex(ValueError, 'invalid'):
                 session._infer(np.ones(10), 'es')
             load.assert_not_called()
@@ -173,7 +174,7 @@ class ReliabilityTest(unittest.TestCase):
         gpu.transcribe.side_effect = RuntimeError('cuDNN failure')
         cpu.transcribe.side_effect = RuntimeError('CPU failed')
         session.engine, session.model_name = gpu, 'multi_turbo'
-        with patch('app.transcriber.load_model', return_value=cpu) as load:
+        with patch('transcriptor.container.transcriber.load_model', return_value=cpu) as load:
             for _ in range(2):
                 with self.assertRaisesRegex(RuntimeError, 'CPU failed'):
                     session._infer(np.ones(10), 'es')
@@ -184,7 +185,7 @@ class ReliabilityTest(unittest.TestCase):
         gpu, cpu = self.engine(), self.engine('cpu')
         gpu.transcribe.side_effect = RuntimeError('CUDA failure')
         session.engine, session.model_name = gpu, 'test-model'
-        with patch('app.transcriber.load_model', side_effect=[OSError('CPU load failed'), cpu]) as load:
+        with patch('transcriptor.container.transcriber.load_model', side_effect=[OSError('CPU load failed'), cpu]) as load:
             with self.assertRaisesRegex(OSError, 'CPU load failed'):
                 session._infer(np.ones(10), 'es')
             self.assertEqual(session._infer(np.ones(10), 'es'), 'Texto')
@@ -195,7 +196,7 @@ class ReliabilityTest(unittest.TestCase):
         gpu, cpu = self.engine(), self.engine('cpu')
         gpu.transcribe.side_effect = RuntimeError('cuBLAS failure')
         session.engine, session.model_name = gpu, 'test-model'
-        with patch('app.transcriber.load_model', return_value=cpu):
+        with patch('transcriptor.container.transcriber.load_model', return_value=cpu):
             self.assertEqual(session._infer(np.ones(10), 'es', fast=True), '')
         cpu.transcribe.assert_not_called()
         session._infer(np.ones(10), 'es', 'Contexto final')
@@ -235,7 +236,7 @@ class ReliabilityTest(unittest.TestCase):
         self.assertTrue(session.unload_if_idle(700))
         self.assertFalse(session.models)
         self.assertIsNone(engine.model)
-        with patch('app.transcriber.load_model', return_value=self.engine('cpu')) as load:
+        with patch('transcriptor.container.transcriber.load_model', return_value=self.engine('cpu')) as load:
             session.get_model('multi_turbo')
             load.assert_called_once()
 
@@ -243,9 +244,9 @@ class ReliabilityTest(unittest.TestCase):
         session = self.session
         session.state, session.running, session.active = 'finished', False, False
         session.last_model_use = 0
-        app.settings.save({'unload_models_when_idle': False})
+        container.settings.save({'unload_models_when_idle': False})
         self.assertFalse(session.unload_if_idle(1000))
-        app.settings.save({'unload_models_when_idle': True})
+        container.settings.save({'unload_models_when_idle': True})
         session.worker = SimpleNamespace(is_alive=lambda: True)
         self.assertFalse(session.unload_if_idle(1000))
 
@@ -254,7 +255,7 @@ class ReliabilityTest(unittest.TestCase):
         session.state, session.running, session.active = 'finished', False, False
         session.last_model_use = 0
         session.worker = None
-        with patch.object(app.dictation, 'state', 'transcribing'):
+        with patch.object(container.dictation, 'state', 'transcribing'):
             self.assertFalse(session.unload_if_idle(1000))
 
     def test_concurrent_reload_wins_over_idle_release(self):
@@ -268,7 +269,7 @@ class ReliabilityTest(unittest.TestCase):
             self.assertTrue(proceed.wait(2))
             return engine
         unloaded = []
-        with patch('app.transcriber.load_model', side_effect=load):
+        with patch('transcriptor.container.transcriber.load_model', side_effect=load):
             loader = threading.Thread(target=session.get_model, args=('multi_turbo',))
             loader.start()
             self.assertTrue(loading.wait(2))
@@ -291,7 +292,7 @@ class ReliabilityTest(unittest.TestCase):
         session.engine = engine
         for start in (1, 2):
             session.queue.put(('Otros', start, np.ones(1600, dtype=np.float32)))
-        with patch('app.session_finished'):
+        with patch('transcriptor.container.session_finished'):
             session._work(session.queue, engine, 'es')
         self.assertIn('bloques sin transcribir', session.failure_text)
         self.assertTrue(any('bloque no transcrito de 1.00 a 1.10' in note for note in self.notes))

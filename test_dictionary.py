@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import app
+from transcriptor import container
 from corrections import Corrections
 from mapping_store import MappingStore, MappingConflict, read_document
 from vocabulary import Vocabulary
@@ -97,7 +98,7 @@ class MappingStoreTest(unittest.TestCase):
 
 class VocabularyTest(unittest.TestCase):
     def test_offline_terms_flags_pagination_and_empty_own_glossary(self):
-        vocabulary=Vocabulary(app.BASE/'dictionaries')
+        vocabulary=Vocabulary(container.BASE/'dictionaries')
         spanish=vocabulary.search('es','Colombia')
         self.assertIn('Colombia',[x['term'] for x in spanish['entries']])
         english=vocabulary.search('en','computer')
@@ -119,7 +120,7 @@ class VocabularyTest(unittest.TestCase):
             self.assertEqual(entries,[{'term':'SGSI','language':'both','source':'own','note':'Seguridad de la información'}])
 
     def test_vendored_sources_have_matching_checksums(self):
-        root=app.BASE/'dictionaries';manifest=json.loads((root/'sources.json').read_text(encoding='utf-8'))
+        root=container.BASE/'dictionaries';manifest=json.loads((root/'sources.json').read_text(encoding='utf-8'))
         self.assertEqual(len(manifest['commit']),40)
         for language,source in manifest['languages'].items():
             for name,info in source['files'].items():
@@ -148,7 +149,7 @@ class OldSettingsDictionaryTest(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
         self.old=self.root/'dictate_mappings.tsv'
         self.old.write_text('hola\tHola\nsi go\tSiigo\n# nota\nfila sin tabulador\n',encoding='utf-8')
-        for target,value in [('settings.PATH',self.root/'settings.json'),('app.ARGS.dict',None),('corrections.DEFAULT',self.old)]:
+        for target,value in [('settings.PATH',self.root/'settings.json'),('transcriptor.container.ARGS.dict',None),('corrections.DEFAULT',self.old)]:
             p=patch(target,value);p.start();self.addCleanup(p.stop)
         p=patch.dict(os.environ,{'TRANSCRIPTOR_DICT':'','LOCALAPPDATA':str(self.root/'local')});p.start();self.addCleanup(p.stop)
         self.client=TestClient(app.app)
@@ -158,7 +159,7 @@ class OldSettingsDictionaryTest(unittest.TestCase):
                            ('ruta que no existe',{'dict_paths':str(self.root/'no.tsv')}),
                            ('modelo propio',{'model':'C:/modelos/whisper-propio'})]:
             (self.root/'settings.json').unlink(missing_ok=True)
-            if saved: app.settings.save(saved)
+            if saved: container.settings.save(saved)
             for route in self.ROUTES:
                 with self.subTest(settings=name,route=route):
                     self.assertEqual(self.client.get(route).status_code,200)
@@ -168,11 +169,11 @@ class DictionaryApiTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
         self.path=self.root/'mappings.tsv';self.path.write_text('si go\tSiigo\tword\tnocase\n',encoding='utf-8')
-        for target,value in [('settings.PATH',self.root/'settings.json'),('app.ARGS.dict',None),
-                             ('app.fixes',Corrections(str(self.path)))]:
+        for target,value in [('settings.PATH',self.root/'settings.json'),('transcriptor.container.ARGS.dict',None),
+                             ('transcriptor.container.fixes',Corrections(str(self.path)))]:
             p=patch(target,value);p.start();self.addCleanup(p.stop)
         p=patch.dict(os.environ,{'TRANSCRIPTOR_DICT':'','LOCALAPPDATA':str(self.root/'local')});p.start();self.addCleanup(p.stop)
-        app.settings.save({'dict_paths':str(self.path)})
+        container.settings.save({'dict_paths':str(self.path)})
         self.client=TestClient(app.app)
 
     def test_crud_preview_revision_and_no_arbitrary_paths(self):
@@ -186,49 +187,49 @@ class DictionaryApiTest(unittest.TestCase):
         self.assertEqual(self.client.post('/dictionary/terms',json={'term':'test'}).status_code,405)
 
     def test_precedence_and_create_personal_are_explicit(self):
-        missing=self.root/'missing.tsv';app.settings.save({'dict_paths':str(missing)})
+        missing=self.root/'missing.tsv';container.settings.save({'dict_paths':str(missing)})
         self.assertTrue(self.client.get('/dictionary/mappings').json()['can_create_personal'])
         response=self.client.post('/dictionary/mappings/create-personal',json={})
         self.assertEqual(response.status_code,200)
         personal=self.root/'local'/'Transcriptor'/'mappings.tsv';self.assertTrue(personal.is_file())
-        with patch.object(app.ARGS,'dict',str(missing)):
+        with patch.object(container.ARGS,'dict',str(missing)):
             self.assertEqual(self.client.get('/dictionary/mappings').json()['configuration_origin'],'--dict')
             self.assertEqual(self.client.post('/dictionary/mappings/create-personal',json={}).status_code,409)
             self.client.post('/settings',json={'dict_paths':str(personal)})
-            self.assertEqual(app.current_corrections().paths,[missing])
+            self.assertEqual(container.current_corrections().paths,[missing])
         with patch.dict(os.environ,{'TRANSCRIPTOR_DICT':str(missing)}):
             self.assertEqual(self.client.get('/dictionary/mappings').json()['configuration_origin'],'TRANSCRIPTOR_DICT')
 
     def test_default_replacements_file(self):
         """No --dict, variable or preference: the personal file (made with the first replacement) plus the
         author's old file only if this computer has it. Creating it does not write a preference."""
-        app.settings.save({'dict_paths':''})
+        container.settings.save({'dict_paths':''})
         personal=self.root/'local'/'Transcriptor'/'mappings.tsv'
-        with patch.object(app.corrections,'DEFAULT',self.root/'author.tsv'):
-            raw,origin=app.dictionary_selection()
+        with patch.object(container.corrections,'DEFAULT',self.root/'author.tsv'):
+            raw,origin=container.dictionary_selection()
             self.assertEqual((raw,origin),(str(personal),'Predeterminado'))
             self.assertEqual(self.client.get('/settings').json()['missing'],[])  # not «No encontrado» before the first one
             data=self.client.get('/dictionary/mappings').json()
             self.assertTrue(data['can_create_personal']);self.assertEqual(data['personal_path'],str(personal))
             self.assertEqual(self.client.post('/dictionary/mappings/create-personal',json={}).status_code,200)
-            self.assertTrue(personal.is_file());self.assertEqual(app.settings.load()['dict_paths'],'')
+            self.assertTrue(personal.is_file());self.assertEqual(container.settings.load()['dict_paths'],'')
             file=self.client.get('/dictionary/mappings').json()['files'][0]
             body={'revision':file['revision'],'source':'cubernetis','target':'Kubernetes','mode':'word','case':'nocase'}
             self.assertEqual(self.client.post(f"/dictionary/mappings/{file['id']}/rules",json=body).status_code,200)
-            self.assertEqual(app.current_corrections().apply('cubernetis'),'Kubernetes')
+            self.assertEqual(container.current_corrections().apply('cubernetis'),'Kubernetes')
             (self.root/'author.tsv').write_text('si go\tSiigo\n',encoding='utf-8')
-            self.assertEqual(app.dictionary_selection(),(f"{personal};{self.root/'author.tsv'}",'Predeterminado'))
+            self.assertEqual(container.dictionary_selection(),(f"{personal};{self.root/'author.tsv'}",'Predeterminado'))
 
     def test_vocabulary_endpoint(self):
-        app.current_corrections()
-        with patch.object(app.settings,'load',lambda: {**app.settings.DEFAULTS,'dict_paths':str(self.path),'model':'tiny'}), \
-             patch.object(app.models,'resolve',lambda key: {'engine':'whisper'}):
+        container.current_corrections()
+        with patch.object(container.settings,'load',lambda: {**container.settings.DEFAULTS,'dict_paths':str(self.path),'model':'tiny'}), \
+             patch.object(container.models,'resolve',lambda key: {'engine':'whisper'}):
             self.assertEqual(self.client.get('/dictionary/vocabulary').json(),{'from_replacements':['Siigo'],'model_uses_vocabulary':True})
-        with patch.object(app.models,'resolve',lambda key: {'engine':'parakeet'}):
+        with patch.object(container.models,'resolve',lambda key: {'engine':'parakeet'}):
             self.assertFalse(self.client.get('/dictionary/vocabulary').json()['model_uses_vocabulary'])
         # Whisper gets the person's words first, then the replacement targets.
-        app.personal_terms.add('Kubernetes','missing')
-        self.assertEqual(app.vocabulary_hotwords(app.current_corrections()),'Kubernetes Siigo')
+        container.personal_terms.add('Kubernetes','missing')
+        self.assertEqual(container.vocabulary_hotwords(container.current_corrections()),'Kubernetes Siigo')
 
 
 if __name__=='__main__':unittest.main()

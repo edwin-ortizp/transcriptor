@@ -13,6 +13,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import app
+from transcriptor import container
 import session_edits as edits
 from mapping_store import MappingStore, MappingConflict
 from recording import atomic_json
@@ -32,12 +33,12 @@ class SessionEditingTest(unittest.TestCase):
         self.files = [self.mapping]
         self.mappings = MappingStore(lambda:self.files)
         self.editor = edits.SessionEdits(lambda:self.repo,self.mappings)
-        self.session = app.Session()
+        self.session = container.Session()
         self.queue = SimpleNamespace(repository=self.repo,condition=threading.RLock(),jobs=[],relocate=lambda *a:None)
         self.reviews = SimpleNamespace(lock=threading.RLock(),scanning=set())
         for target,value in [('repository',self.repo),('session_edits',self.editor),('session',self.session),
                              ('analysis_queue',self.queue),('reviews',self.reviews),('discreet',False)]:
-            patcher = patch.object(app,target,value);patcher.start();self.addCleanup(patcher.stop)
+            patcher = patch.object(container,target,value);patcher.start();self.addCleanup(patcher.stop)
         self.client = TestClient(app.app)
 
     def preview(self,operation='mappings',sid=None):
@@ -112,7 +113,7 @@ class SessionEditingTest(unittest.TestCase):
         def edit():
             entered.set()
             try:
-                with app.editing_session(self.sid):pass
+                with container.editing_session(self.sid):pass
             except Exception as exc:errors.append(exc)
             done.set()
         self.session.lock.acquire()
@@ -394,7 +395,7 @@ class SessionEditingTest(unittest.TestCase):
         self.reviews.scanning.clear()
         preview=self.client.post(preview_url,json={}).json()
         self.assertEqual(self.client.post(f'/sessions/{sid}/text-apply',json={'token':preview['token']}).status_code,200)
-        with patch.object(app,'discreet',True):
+        with patch.object(container,'discreet',True):
             self.assertEqual(self.client.get(f'/sessions/{sid}/editing').status_code,409)
 
     def test_finished_controller_is_updated_and_another_capture_is_untouched(self):

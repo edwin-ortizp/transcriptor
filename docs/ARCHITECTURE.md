@@ -1,10 +1,10 @@
 # Arquitectura
 
-_Última revisión: 2026-12-10 · Estado: fase 0 (este documento). Las fases 1–3 son los CHG-022 a CHG-024._
+_Última revisión: 2026-12-10 · Estado: fase 1 hecha (CHG-022, en verificación). Fases 2 y 3: CHG-023 y CHG-024._
 
 Aplicación de escritorio local para Windows: un servidor FastAPI en `127.0.0.1` y dos ventanas pywebview (widget y ventana principal) que hablan con él por HTTP y por un WebSocket `/ws`. No hay base de datos: todo son archivos en la carpeta de guardado y en `%LOCALAPPDATA%\Transcriptor`.
 
-## 1. Cómo está hoy
+## 1. Cómo estaba antes de la fase 1
 
 ```
 Ventanas (pywebview / navegador)          static/*.html + *.js (scripts clásicos, sin build)
@@ -36,6 +36,25 @@ Archivos: settings.json, sesiones (.md/.json/.opus), dictados/, mappings.tsv, te
 2. **Las pruebas dependen de esos globales.** Parchean `app.broadcast`, `app.repository`, `app.fixes`… (unas 40 rutas de parche). Cualquier separación tiene que mover esos parches con cuidado.
 3. **Raíz plana.** Hay 31 módulos y 22 archivos de prueba mezclados en la raíz. No se ve qué es dominio, qué es Windows y qué es HTTP.
 4. **No hay versión del código en ejecución.** Se resolvió en CHG-021 (`/info.stale`).
+
+## 1b. Cómo está ahora (tras la fase 1)
+
+```
+app.py (≈110 líneas)          arranque: crea FastAPI, middleware de caché, monta static y los routers, abre ventanas
+transcriptor/
+  container.py (≈1.570)       configuración (argumentos), estado compartido, broadcast, helpers y la clase Session
+  api/__init__.py             ROUTERS, en el orden en que se montan
+  api/schemas.py              los 37 modelos de petición
+  api/capture.py  sessions.py  analysis.py  insights.py  dictionary.py
+  api/dictations.py  calls.py  window.py  preferences.py  system.py      (36–250 líneas cada uno)
+test_architecture.py          las 120 rutas no cambiaron (y gana la misma donde dos podrían responder);
+                              app.py no define rutas; nada en transcriptor/ importa app
+```
+
+- Los routers leen el estado como `c.session`, `c.repository`, etc. (`from transcriptor import container as c`), así que una prueba lo reemplaza con `patch('transcriptor.container.X')` o `patch.object(container, 'X')`.
+- `container.py` todavía es grande: tiene `Session` (≈770 líneas) y los helpers que usan varias rutas. Algunos lanzan `HTTPException`. La fase 2 los reparte por dominio y deja `container.py` solo como lugar de armado.
+- `events.py` no se creó todavía: `broadcast` y `/ws` siguen en `container.py` y `api/system.py`.
+- FastAPI 0.16x envuelve cada router incluido (`_IncludedRouter`); `test_architecture` lo recorre para comparar las rutas.
 
 ## 2. Hacia dónde vamos
 
@@ -77,7 +96,7 @@ tools/                  sin cambios
 
 | Fase | CHG | Qué se mueve | Riesgo | Cómo se comprueba |
 |---|---|---|---|---|
-| 1 | CHG-022 | Los modelos Pydantic de `app.py` pasan a `api/schemas.py`; el estado a `container.py`; las rutas a un `APIRouter` por dominio. `Session` aún no se mueve. Las pruebas parchean `container.*` en vez de `app.*`. | Medio: muchas líneas, ninguna lógica nueva | `python -m unittest`, validador, y la lista de rutas (`app.routes`) idéntica antes y después |
+| 1 ✔ | CHG-022 | Los modelos Pydantic de `app.py` pasan a `api/schemas.py`; el estado a `container.py`; las rutas a un `APIRouter` por dominio. `Session` aún no se mueve. Las pruebas parchean `container.*` en vez de `app.*`. | Medio: muchas líneas, ninguna lógica nueva | `python -m unittest`, validador, y la lista de rutas (`app.routes`) idéntica antes y después |
 | 2 | CHG-023 | Los módulos de dominio pasan a paquetes (`transcriptor/dictionary/…`), con `Session` en `capture/`. Durante una versión, un archivo de reexportación en la raíz mantiene los imports viejos. | Bajo: solo imports | Pruebas, más un `import` de cada nombre viejo |
 | 3 | CHG-024 | Las pruebas pasan a `tests/` y se quitan las reexportaciones. Se ajustan `transcriptor.bat`, el validador y el README. | Bajo | `python -m unittest discover tests`, más arrancar con `transcriptor.bat` en Windows |
 
