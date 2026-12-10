@@ -481,6 +481,18 @@ def validate_settings_browser(manager,widget,evidence):
     assert manager.evaluate('document.body.scrollWidth <= innerWidth')
     manager.screenshot(path=str(evidence/'settings-760.png'))
     manager.set_viewport_size({'width':1100,'height':760})
+    # CHG-015: the call suggestion can be turned off, and an ignored app removed.
+    manager.evaluate("location.hash='#/ajustes/captura'")
+    expect(manager.locator('#callSuggest')).to_be_checked()
+    expect(manager.locator('#callIgnoreList')).to_contain_text('Zoom')
+    manager.locator('#settings-captura').screenshot(path=str(evidence/'settings-call.png'))
+    manager.get_by_role('button',name='Quitar Zoom').click()
+    wait_until(lambda:app.settings.load()['call_ignore']==[])
+    expect(manager.locator('#callIgnoreList')).to_have_text('Ninguna')
+    manager.locator('#callSuggest').uncheck()
+    wait_until(lambda:app.settings.load()['call_suggest'] is False)
+    manager.locator('#callSuggest').check()
+    wait_until(lambda:app.settings.load()['call_suggest'] is True)
     # CHG-014: the widget repeats no setting; ⋯ › Ajustes… opens this section. Transparency only exists with
     # the native window, so its rows stay hidden in the browser.
     expect(manager.locator('#opacity')).to_be_hidden()
@@ -708,11 +720,53 @@ def validate_first_run_browser(browser,url,evidence):
         context.close()
 
 
+def validate_call_browser(browser,url,evidence):
+    # CHG-015: a call app holding the microphone (simulated source and clock) shows the suggestion; «Grabar»
+    # starts the meeting with the call title; when the call ends it asks before finishing.
+    import call_detector
+    clock=[0.0];source=SimpleNamespace(keys=[],active=lambda:source.keys,titles=lambda exe:['Meet - abc-defg-hij - Google Chrome'])
+    calls=call_detector.CallDetector(source,app.broadcast,enabled=lambda:app.settings.load()['call_suggest'],
+                                     ignored=lambda:app.settings.load()['call_ignore'],busy=app.call_busy,
+                                     recording=lambda:app.session.state in ('recording','paused'),clock=lambda:clock[0])
+    def advance(seconds):
+        for _ in range(int(seconds/2.5)):
+            clock[0]+=2.5;calls.tick()
+    with patch.object(app,'calls',calls):
+        context=browser.new_context()
+        window=context.new_page();window.set_viewport_size({'width':380,'height':112});window.goto(url+'/static/call.html')
+        source.keys=['chrome.exe'];calls.tick();advance(5)
+        expect(window.locator('#heading')).to_have_text('Llamada de Meet detectada')
+        expect(window.locator('#callIgnore')).to_have_text('No sugerir para Meet')
+        assert window.evaluate('document.body.scrollWidth <= innerWidth && document.body.scrollHeight <= innerHeight')
+        window.screenshot(path=str(evidence/'call-offer.png'))
+        window.locator('#callDismiss').click()
+        expect(window.locator('#offerActions')).to_be_hidden()
+        advance(10)
+        expect(window.locator('#offerActions')).to_be_hidden()  # «Ahora no» while the call goes on
+        source.keys=[];advance(62.5)
+        source.keys=['ms-teams.exe'];advance(7.5)
+        expect(window.locator('#heading')).to_have_text('Llamada de Teams detectada')
+        window.locator('#callRecord').click()
+        wait_until(lambda:app.session.state=='recording')
+        assert app.session.title=='Llamada de Teams'
+        source.keys=[];advance(32.5)
+        expect(window.locator('#heading')).to_have_text('La llamada terminó')
+        expect(window.locator('#detail')).to_have_text('La reunión «Llamada de Teams» sigue grabando')
+        window.screenshot(path=str(evidence/'call-ended.png'))
+        window.locator('#callFinish').click()
+        wait_until(lambda:app.session.state=='finished',timeout=15)
+        window.evaluate("fetch('/new-session',{method:'POST'})")
+        wait_until(lambda:app.session.state=='ready')
+        context.close()
+    app.settings.save({'call_ignore':['Zoom']})  # shown in Ajustes, removed there by validate_settings_browser
+
+
 def validate_browser(url, evidence, provider_url):
     with sync_playwright() as pw:
         browser = launch(pw)
         context = browser.new_context()
         validate_first_run_browser(browser,url,evidence)
+        validate_call_browser(browser,url,evidence)
         widget = context.new_page(); widget.set_viewport_size({'width':360,'height':540})
         errors=[]
         context.on('page',lambda page:page.on('pageerror',lambda e:errors.append(str(e))))

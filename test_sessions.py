@@ -210,6 +210,40 @@ class SessionsTest(unittest.TestCase):
             model = self.client.get('/models').json()['models'][0]
         self.assertEqual(model['mb'], app.download.SPECS['turbo']['mb'])
 
+    def test_call_endpoints(self):
+        """CHG-015: «Grabar» starts the meeting with the call title; «No sugerir» remembers the app."""
+        import call_detector
+        clock = [0.0]
+        source = SimpleNamespace(keys=['ms-teams.exe'], active=lambda: source.keys, titles=lambda exe: [])
+        calls = call_detector.CallDetector(source, app.broadcast, enabled=lambda: app.settings.load()['call_suggest'],
+                                           ignored=lambda: app.settings.load()['call_ignore'], busy=app.call_busy,
+                                           recording=lambda: self.session.state in ('recording', 'paused'),
+                                           clock=lambda: clock[0])
+        def advance(seconds):
+            for _ in range(int(seconds / 2.5)):
+                clock[0] += 2.5; calls.tick()
+        with patch.object(app, 'calls', calls), patch('app.broadcast'):
+            self.assertEqual(self.client.post('/call/record').status_code, 409)
+            calls.tick(); advance(5)
+            self.assertEqual(self.client.get('/call').json()['offer']['title'], 'Llamada de Teams')
+            self.assertEqual(self.client.post('/call/record').status_code, 200)
+            self.wait('recording')
+            self.assertEqual(self.session.title, 'Llamada de Teams')
+            self.assertIsNone(self.client.get('/call').json()['offer'])
+            source.keys = []
+            advance(35)
+            self.assertEqual(self.client.get('/call').json()['ended']['title'], 'Llamada de Teams')
+            self.client.post('/call/finish'); self.wait('finished')
+            self.assertIsNone(self.client.get('/call').json()['ended'])
+            # «No sugerir para Zoom» saves it; Quitar in Ajustes removes it.
+            source.keys = ['zoom.exe']
+            advance(7.5)
+            self.assertEqual(self.client.get('/call').json()['offer']['app'], 'Zoom')
+            self.client.post('/call/ignore')
+            self.assertEqual(app.settings.load()['call_ignore'], ['Zoom'])
+            self.assertEqual(self.client.post('/settings', json={'call_ignore': []}).json()['call_ignore'], [])
+            self.assertEqual(self.client.post('/settings', json={'call_suggest': False}).json()['call_suggest'], False)
+
     def test_existing_name_never_appended(self):
         from datetime import datetime
         fixed = datetime(2026, 1, 1, 12, 0, 0)

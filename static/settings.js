@@ -42,6 +42,18 @@
   $('opacity').oninput = () => { showOpacityValue(); api('/opacity', 'POST', {value: $('opacity').value / 100}).catch(() => {}); };
   $('opacity').onchange = () => save({opacity: $('opacity').value / 100});
   $('ophover').onchange = () => save({opacity_hover: $('ophover').checked});
+  // Call suggestion (CHG-015): the switch, and the apps the person asked not to suggest (only removable here).
+  $('callSuggest').onchange = () => save({call_suggest: $('callSuggest').checked});
+  function showCallIgnore(list) {
+    if (!list.length) { $('callIgnoreList').replaceChildren(Object.assign(document.createElement('li'), {className: 'empty', textContent: 'Ninguna'})); return; }
+    $('callIgnoreList').replaceChildren(...list.map(name => {
+      const item = document.createElement('li'), remove = document.createElement('button');
+      remove.type = 'button'; remove.textContent = 'Quitar'; remove.setAttribute('aria-label', `Quitar ${name}`);
+      remove.onclick = async () => { const s = await save({call_ignore: list.filter(other => other !== name)}); if (s) showCallIgnore(s.call_ignore); };
+      item.append(name, remove);
+      return item;
+    }));
+  }
 
   // ── Modelo e idioma
   const shortModel = label => String(label || '').replace(/\s+[(—].*$/, '');
@@ -130,6 +142,7 @@
     $('live').checked = s.live_partials; $('speechDetection').checked = s.speech_detection; $('unloadModels').checked = s.unload_models_when_idle;
     if (!editing($('opacity'))) { $('opacity').value = Math.round(s.opacity * 100); showOpacityValue(); }
     $('ophover').checked = s.opacity_hover;
+    $('callSuggest').checked = s.call_suggest; showCallIgnore(s.call_ignore || []);
     showOutput(s); showDict(s); syncModel();
   }
   async function loadGeneral() {

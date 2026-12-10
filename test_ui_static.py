@@ -313,5 +313,24 @@ class ManagerShellTest(unittest.TestCase):
                 self.assertNotIn('Sesiones', read(name))
                 self.assertNotIn('Sesión guardada', read(name))
 
+    def test_call_suggestion_ui(self):
+        """CHG-015: the suggestion window and its settings."""
+        call = read('call.html')
+        for name, text in (('callRecord', 'Grabar'), ('callDismiss', 'Ahora no'), ('callFinish', 'Terminar reunión'),
+                           ('callKeep', 'Seguir grabando')):
+            self.assertRegex(call, f'id="{name}"[^>]*>(<span[^>]*></span>)?{text}</button>')
+        self.assertIn('`No sugerir para ${offer.app}`', call)
+        self.assertIn("'La llamada terminó'", call)
+        self.assertIn('¿Grabar y transcribir la reunión?', call)
+        for url in ('/call/record', '/call/dismiss', '/call/ignore', '/call/finish', '/call/keep'):
+            self.assertIn(f"act('{url}')", call)
+        manager = read('manager.html')
+        page = manager[manager.index('id="settings-captura"'):manager.index('id="settings-modelo"')]
+        self.assertIn('Sugerir grabar al detectar una llamada', page)
+        self.assertIn('id="callSuggest"', page)
+        self.assertIn('Apps que no se sugieren', page)
+        self.assertIn('id="callIgnoreList"', page)
+        self.assertIn("textContent: 'Ninguna'", read('settings.js'))
+
 if __name__ == '__main__':
     unittest.main()

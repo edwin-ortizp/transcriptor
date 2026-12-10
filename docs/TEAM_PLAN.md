@@ -20,7 +20,7 @@ _Última actualización: 2026-12-10_
 | CHG-012 | M | Diccionario como sección propia | done | Cerrado | 5/5 |
 | CHG-013 | M | Ajustes unificados en una sola sección | done | Cerrado | 6/6 |
 | CHG-014 | M | Widget de grabación más claro | done | Cerrado | 7/7 |
-| CHG-015 | L | Sugerir grabar al detectar una llamada | to-do | Borrador | 0/0 |
+| CHG-015 | L | Sugerir grabar al detectar una llamada | in-progress | En verificación | 6/7 |
 | CHG-016 | M | Vocabulario y reemplazos por separado | to-do | Borrador | 0/0 |
 | CHG-017 | M | Primer uso y arranque sin sorpresas | in-progress | En verificación | 6/7 |
 | CHG-018 | M | Buscar en el texto, exportar y renombrar reuniones | to-do | Borrador | 0/0 |

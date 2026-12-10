@@ -33,6 +33,8 @@ DEFAULTS = {
     "dictation_language": "",
     "dictation_retention_days": 30,
     "onboarded": False,
+    "call_suggest": True,
+    "call_ignore": [],
 }
 
 

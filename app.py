@@ -34,6 +34,7 @@ import insights
 import analysis_pipeline
 import trash
 import dictation as dictation_module
+import call_detector
 import hotkey
 import paste
 from dictation_store import DictationStore
@@ -1105,6 +1106,8 @@ class SettingsReq(BaseModel):
     model: str | None = None
     language: Literal["", "es", "en"] | None = None
     onboarded: bool | None = None
+    call_suggest: bool | None = None
+    call_ignore: list[str] | None = Field(default=None, max_length=50)
 
 
 class SourceReq(BaseModel):
@@ -2220,6 +2223,69 @@ def show_widget():
     return {'native':desktop is not None, 'url':'/'}
 
 
+# --- CHG-015: suggest recording when a call app takes the microphone -------------------------------------
+def call_busy():
+    return session.state not in ("ready", "finished") or dictation.state != "idle"
+
+
+calls = call_detector.CallDetector(
+    call_detector.NullSource(), broadcast,
+    enabled=lambda: settings.load()["call_suggest"],
+    ignored=lambda: settings.load()["call_ignore"],
+    busy=call_busy, recording=lambda: session.state in ("recording", "paused"))
+
+
+@app.get('/call')
+def get_call():
+    return calls.state()
+
+
+@app.post('/call/record')
+def record_call():
+    title = calls.record()
+    if title is None:
+        raise HTTPException(409, 'La sugerencia ya no está disponible')
+    if desktop:
+        desktop.show_widget()
+    if session.state == "finished":
+        new_session()
+    try:
+        result = start(StartReq(title=title))
+    except HTTPException:
+        calls.answer_end()
+        raise
+    return result
+
+
+@app.post('/call/dismiss')
+def dismiss_call():
+    calls.dismiss()
+    return calls.state()
+
+
+@app.post('/call/ignore')
+def ignore_call():
+    app_name = calls.ignore()
+    if app_name:
+        ignored = settings.load()["call_ignore"]
+        if app_name not in ignored:
+            settings.save({"call_ignore": [*ignored, app_name]})
+            broadcast({"type": "settings_changed"})
+    return calls.state()
+
+
+@app.post('/call/finish')
+def finish_call():
+    calls.answer_end()
+    return session.stop()
+
+
+@app.post('/call/keep')
+def keep_call():
+    calls.answer_end()
+    return calls.state()
+
+
 @app.post('/exit')
 def exit_application():
     if desktop:
@@ -2680,6 +2746,12 @@ def post_settings(req: SettingsReq):
         settings.save({"language": req.language})
     if req.onboarded is not None:
         settings.save({"onboarded": req.onboarded})
+    if req.call_suggest is not None:
+        settings.save({"call_suggest": req.call_suggest})
+    if req.call_ignore is not None:
+        # Only removes apps from the list (Quitar); adding happens from the suggestion window.
+        current = settings.load()["call_ignore"]
+        settings.save({"call_ignore": [name for name in current if name in req.call_ignore]})
     broadcast({"type": "settings_changed"})
     return get_settings()
 
@@ -2858,6 +2930,8 @@ def run_window(url, port):
     window = desktop.widget
     window.events.shown += lambda: set_opacity(settings.load()["opacity"])
     desktop.start_tray()
+    calls.source = call_detector.default_source()
+    calls.start()
     # A fixed profile: the default private one is a temp folder that WebView2 still locks on exit.
     webview.start(private_mode=False, storage_path=str(BASE / "state" / "webview"))
     drain()

@@ -34,10 +34,11 @@ class DesktopEventsTest(unittest.TestCase):
     def test_only_manager_allows_text_selection(self):
         with patch('webview.create_window', side_effect=fake_window) as create:
             Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe)
-        widget, manager, indicator = create.call_args_list
+        widget, manager, indicator, call = create.call_args_list
         self.assertTrue(manager.kwargs.get('text_select'))
         self.assertFalse(widget.kwargs.get('text_select', False))
         self.assertFalse(indicator.kwargs.get('text_select', False))
+        self.assertFalse(call.kwargs.get('text_select', False))
 
     def test_dictation_indicator_never_takes_focus(self):
         with patch('webview.create_window', side_effect=fake_window) as create:
@@ -63,6 +64,22 @@ class DesktopEventsTest(unittest.TestCase):
             desktop.activity({'type':'dictation', 'state':'done', 'message':'Listo'})
             desktop._indicator_timer.join(1)
         desktop.indicator.hide.assert_called_once()
+        self.stop.assert_not_called()
+
+    def test_call_window_never_takes_focus(self):
+        """CHG-015: the call suggestion floats bottom right and appears only with something to say."""
+        with patch('webview.create_window', side_effect=fake_window) as create:
+            desktop = Desktop('http://127.0.0.1:8791', self.stop, Mock(), Mock(), self.probe,
+                              work_area=lambda: (0, 0, 1920, 1040))
+        call = create.call_args_list[3]
+        self.assertTrue(call.args[1].endswith('/static/call.html'))
+        self.assertIs(call.kwargs['focus'], False)
+        self.assertTrue(call.kwargs['on_top'] and call.kwargs['hidden'])
+        desktop.activity({'type':'call', 'offer':{'app':'Teams'}, 'ended':None})
+        desktop.call.move.assert_called_once_with(1920 - 380 - 16, 1040 - 112 - 16)
+        desktop.call.show.assert_called_once()
+        desktop.activity({'type':'call', 'offer':None, 'ended':None})
+        desktop.call.hide.assert_called_once()
         self.stop.assert_not_called()
 
     def test_show_manager_route(self):

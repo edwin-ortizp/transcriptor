@@ -7,6 +7,7 @@ _Última actualización: 2026-12-09_
 | **Widget** | Controlar una reunión en vivo: iniciar, pausar, fuentes, marcar, ver el texto en vivo | Configurar, revisar sesiones pasadas |
 | **Ventana principal** | Revisar, buscar y trabajar sobre reuniones, dictados y diccionario; todos los ajustes | Controles finos de captura (solo el estado y Pausar/Terminar) |
 | **Aviso de dictado** | Mostrar que se está dictando, el nivel y el texto parcial | Cualquier interacción: nunca toma el foco |
+| **Sugerencia de llamada** | Ofrecer grabar cuando una app de llamadas usa el micrófono (Grabar, Ahora no, No sugerir para…) y preguntar al terminar la llamada | Configurar; nunca toma el foco ni graba sin un clic (CHG-015) |
 | **Bandeja** | Acceso rápido: mostrar el widget, abrir una sección, dictar, salir | Ajustes |
 
 ## 2. Navegación de la ventana principal

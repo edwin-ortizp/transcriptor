@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Llamada</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<script src="/static/icons.js"></script>
+<!-- CHG-015: suggestion shown when a call app takes the microphone. It never takes the focus away from the
+     call; every answer goes to the server, which hides the window. -->
+<style>
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; user-select: none; cursor: default; }
+  body { font: 500 var(--fs-desc)/1.3 var(--font); color: var(--text); padding: 12px 16px; box-sizing: border-box;
+         display: flex; flex-direction: column; justify-content: center; gap: 6px; border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rec); flex: none; animation: pulse 1.2s ease-in-out infinite; }
+  #dot.done { background: var(--muted); animation: none; }
+  #heading { font-size: var(--fs-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #detail { color: var(--muted); margin-left: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #detail.error { color: var(--danger); }
+  .actions { margin-left: 20px; display: flex; align-items: center; gap: var(--sp-2); }
+  button { font: 700 var(--fs-desc) var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--line);
+           border-radius: var(--r-pill); padding: 5px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: var(--accent-bg); border-color: var(--accent-line); }
+  button.primary .icon { width: 12px; height: 12px; color: var(--rec); }
+  button.link { margin-left: auto; background: none; border-color: transparent; color: var(--muted); font-weight: 500; padding-inline: 4px; }
+  button.link:hover { color: var(--text); text-decoration: underline; }
+  button:disabled { opacity: .5; cursor: default; }
+  [hidden] { display: none !important; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #dot { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="row"><span id="dot" aria-hidden="true"></span><span id="heading" role="status" aria-live="polite"></span></div>
+  <div id="detail"></div>
+  <div class="actions" id="offerActions">
+    <button type="button" class="primary" id="callRecord"><span data-icon="record"></span>Grabar</button>
+    <button type="button" id="callDismiss">Ahora no</button>
+    <button type="button" class="link" id="callIgnore"></button>
+  </div>
+  <div class="actions" id="endedActions" hidden>
+    <button type="button" class="primary" id="callFinish">Terminar reunión</button>
+    <button type="button" id="callKeep">Seguir grabando</button>
+  </div>
+<script>
+const $ = id => document.getElementById(id);
+function post(url) {
+  return fetch(url, { method: 'POST' }).then(async response => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'No se pudo completar la acción');
+    return data;
+  });
+}
+function show(state) {
+  const offer = state.offer, ended = state.ended;
+  $('offerActions').hidden = !offer;
+  $('endedActions').hidden = !ended || !!offer;
+  $('detail').classList.remove('error');
+  document.querySelectorAll('button').forEach(button => button.disabled = false);
+  if (offer) {
+    $('dot').className = '';
+    $('heading').textContent = offer.heading;
+    $('detail').textContent = '¿Grabar y transcribir la reunión?';
+    $('callIgnore').textContent = `No sugerir para ${offer.app}`;
+  } else if (ended) {
+    $('dot').className = 'done';
+    $('heading').textContent = 'La llamada terminó';
+    $('detail').textContent = `La reunión «${ended.title}» sigue grabando`;
+  }
+}
+function act(url) {
+  document.querySelectorAll('button').forEach(button => button.disabled = true);
+  post(url).catch(error => {
+    $('detail').textContent = error.message; $('detail').classList.add('error');
+    document.querySelectorAll('button').forEach(button => button.disabled = false);
+  });
+}
+$('callRecord').onclick = () => act('/call/record');
+$('callDismiss').onclick = () => act('/call/dismiss');
+$('callIgnore').onclick = () => act('/call/ignore');
+$('callFinish').onclick = () => act('/call/finish');
+$('callKeep').onclick = () => act('/call/keep');
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = event => { const data = JSON.parse(event.data); if (data.type === 'call') show(data); };
+  ws.onopen = () => fetch('/call').then(r => r.json()).then(show);
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+connect();
+</script>
+</body>
+</html>

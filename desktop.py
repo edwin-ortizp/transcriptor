@@ -3,6 +3,7 @@ import json
 import threading
 
 INDICATOR = (380, 78)
+CALL = (380, 112)  # CHG-015: «Llamada de Teams detectada · Grabar / Ahora no»
 HIDE_AFTER = {'done': 1.5, 'empty': 4, 'cancelled': 1.5, 'error': 5}
 
 
@@ -44,6 +45,10 @@ class Desktop:
                                               height=INDICATOR[1], frameless=True, on_top=True, focus=False,
                                               hidden=True, resizable=False, easy_drag=False,
                                               background_color='#1c1f24')
+        # Call suggestion (CHG-015): bottom right, on top, never takes the focus away from the call.
+        self.call = webview.create_window('Llamada', url + '/static/call.html', width=CALL[0], height=CALL[1],
+                                          frameless=True, on_top=True, focus=False, hidden=True, resizable=False,
+                                          easy_drag=False, background_color='#1c1f24')
         self.widget.events.closing += self.close_widget
         self.manager.events.closing += self.close_manager
         self.tray = None
@@ -167,6 +172,16 @@ class Desktop:
             except Exception:
                 pass  # the tray is cosmetic: never break the capture for it
 
+    def call_activity(self, message):
+        if message.get('offer') or message.get('ended'):
+            area = self.work_area()
+            if area:
+                left, top, right, bottom = area
+                self.call.move(right - CALL[0] - 16, bottom - CALL[1] - 16)
+            self.call.show()
+        else:
+            self.call.hide()
+
     def dictate(self, *_):
         if self.toggle_dictation:
             threading.Thread(target=self.toggle_dictation, daemon=True).start()
@@ -197,6 +212,10 @@ class Desktop:
     def activity(self, message):
         if message.get('type') == 'status' and message.get('state'):
             self.capture_activity(message['state'])
+        if message.get('type') == 'call':
+            if not self.exiting:
+                self.call_activity(message)
+            return
         if message.get('type') == 'dictation':
             if not self.exiting:
                 self.dictation_activity(message)
