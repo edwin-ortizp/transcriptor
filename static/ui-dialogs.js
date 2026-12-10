@@ -23,9 +23,13 @@
   function open(options, kind) {
     const run = () => new Promise((resolve) => {
       const opener = document.activeElement;
+      // Each dialog settles once. Its late "close" event must not touch the next dialog,
+      // which may already be open when that event fires (dialogs in a row).
+      let settled = false;
       const done = (value) => {
-        if (!active) return;
-        active = null;
+        if (settled) return;
+        settled = true;
+        if (active && active.finish === done) active = null;
         teardown();
         if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
         resolve(value);

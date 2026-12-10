@@ -1,9 +1,9 @@
 # CHG-020 · Reemplazos desde el detalle de un dictado
-**Estado:** Borrador
+**Estado:** En verificación
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-10 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-10 · **Aprobado:** 2026-12-10 · **Cerrado:** —
 **Relacionado:** —
 
 ## 0. En palabras simples
@@ -52,15 +52,22 @@ Hola, hablamos de cubernetis el jueves               │ Volver a transcribir   
 
 ## 7. Tareas
 <!-- Primero lo que cambia para el usuario; el detalle técnico después. Formato:
-- [ ] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
-- [ ] T1 · «Crear reemplazo…» en el ⋯ del dictado — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/dictations.js — Hecho cuando: crea un reemplazo sin seleccionar texto
-- [ ] T2 · Aplicar el reemplazo nuevo al texto de ese dictado — Resp: developer — Modelo: estandar — Archivos: app.py, static/manager.js, static/dictations.js, static/dictionary.js — Hecho cuando: el texto del dictado cambia y la lista se actualiza
-- [ ] T3 · Pruebas, capturas y documentación — Resp: developer — Modelo: estandar — Archivos: test_*.py, tools/validate_session_ui.py, README.md — Hecho cuando: §5 pasa y el README lo explica
+- [x] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
+- [x] T1 · «Crear reemplazo…» en el ⋯ del dictado — Resp: developer — Modelo: estandar — Archivos: static/manager.html, static/dictations.js — Hecho cuando: crea un reemplazo sin seleccionar texto
+- [x] T2 · Aplicar el reemplazo nuevo al texto de ese dictado — Resp: developer — Modelo: estandar — Archivos: app.py, static/manager.js, static/dictations.js, static/dictionary.js — Hecho cuando: el texto del dictado cambia y la lista se actualiza
+- [x] T3 · Pruebas, capturas y documentación — Resp: developer — Modelo: estandar — Archivos: test_*.py, tools/validate_session_ui.py, README.md — Hecho cuando: §5 pasa y el README lo explica
 - [ ] T4 · Verificar en Windows con un dictado real — Resp: qa-tester — Hecho cuando: los pasos de §0 se cumplen
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-10 — `POST /dictations/{id}/apply-replacements` (app.py): aplica los reemplazos guardados al texto del dictado; 404 si no existe, 409 si no tiene texto o se está volviendo a transcribir; el audio no se toca. Devuelve `{changed, record}`.
+- 2026-12-10 — Menú ⋯ del dictado: «Crear reemplazo…» (prellenado con la selección, si la hay) → `quickReplacement` → oferta «¿Aplicarlo también a este dictado?». El botón de selección en un dictado hace la misma oferta.
+- 2026-12-10 — Error encontrado y corregido en `ui-dialogs.js`: con dos diálogos seguidos, el evento `close` tardío del primero dejaba sin estado al segundo y su botón no respondía. Ahora cada diálogo se resuelve una sola vez y solo limpia su propio estado. Afectaba también a «Siempre escribir como…» → «Ver cambios» en reuniones, según el tiempo.
+- 2026-12-10 — Pruebas: `test_dictation_store.test_apply_replacements_endpoint`, `test_ui_static.test_dictation_replacements`; validador (Aplicar tras la selección y desde el ⋯, captura `dictation-replace-menu.png`). 347 pruebas OK; el validador llega a la parada conocida.
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-10 — Creado en to-do/ (Borrador, nivel S)
 - 2026-12-10 — Origen: pedido del usuario («desde los dictados debería poder crear mappings»); lo básico ya está en CHG-016 (selección → «Siempre escribir como…»).
 - 2026-12-10 — Decisión de diseño: aplicar al dictado usa todos los reemplazos guardados, sin vista previa (un dictado es corto y el cambio se ve al instante); el audio no se toca.
+- 2026-12-10 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-10 — Movido a in-progress/ (En desarrollo)
+- 2026-12-10 — Implementación terminada → En verificación

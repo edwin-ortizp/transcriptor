@@ -319,6 +319,25 @@ class ManagerShellTest(unittest.TestCase):
                 preset.pop('hint')
                 analysis.validate_config({**analysis.DEFAULTS, **preset})
 
+    def test_dictation_replacements(self):
+        """CHG-020: «Crear reemplazo…» in the dictation menu, and applying it to that dictation."""
+        html, script, manager = read('manager.html'), read('dictations.js'), read('manager.js')
+        menu = html[html.index('id="dictationItemMenu"'):]
+        menu = menu[:menu.index('</div>')]
+        self.assertEqual(re.findall(r'role="menuitem"[^>]*>([^<]+)<', menu), ['Volver a transcribir', 'Crear reemplazo…', 'Borrar…'])
+        for text in ("title:'¿Qué se transcribe mal?', message:'Escribe la palabra o frase tal como aparece'",
+                     "confirmLabel:'Continuar'", "window.quickReplacement?.(source)",
+                     "title:'¿Aplicarlo también a este dictado?', message:'Cambia el texto guardado; el audio no cambia', confirmLabel:'Aplicar'",
+                     "/apply-replacements`, 'POST'", "'Dictado actualizado' : 'Este dictado no tenía esa palabra'",
+                     "$('replaceInDictation').disabled = !item.text || busy || privateView;"):
+            with self.subTest(text=text):
+                self.assertIn(text, script)
+        self.assertIn("if (place === 'dictation') return window.offerDictationReplacement?.();", manager)
+        # Two dialogs in a row: the first one's late "close" must not settle the second.
+        dialogs = read('ui-dialogs.js')
+        self.assertIn('if (settled) return;', dialogs)
+        self.assertIn('if (active && active.finish === done) active = null;', dialogs)
+
     def test_settings_section(self):
         """CHG-013: Ajustes is one page with six titled groups and every setting of the app."""
         html = read('manager.html')

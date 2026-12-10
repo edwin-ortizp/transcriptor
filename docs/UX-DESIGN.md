@@ -59,10 +59,10 @@ Por debajo de 850 px, la barra lateral mide 56 px y muestra solo iconos, y la li
 Un diálogo solo se usa para:
 1. Una decisión con varios campos que se confirma de una vez (Preparar sesión, Formato de análisis).
 2. Confirmar algo destructivo o difícil de deshacer (Eliminar…, Borrar todo…). El foco empieza en Cancelar.
-3. La vista previa de un cambio masivo (Reaplicar reemplazos).
+3. La vista previa de un cambio masivo (Reaplicar reemplazos). En un dictado, que es corto, basta una confirmación sin vista previa: «¿Aplicarlo también a este dictado?» con **Aplicar** (CHG-020).
 4. Elegir entre pocas opciones excluyentes con `ui.choose` (Guardar como…: un botón por formato) o pedir un dato con `ui.prompt` (el nombre al terminar una reunión), CHG-018.
 
-Las secciones de la app no van en diálogos. Los diálogos no se anidan.
+Las secciones de la app no van en diálogos. Los diálogos no se anidan; sí pueden ir uno tras otro (el siguiente abre cuando el anterior ya cerró).
 
 ## 5. Ajustes
 - Todos los ajustes viven en **Ajustes**, en una sola página con grupos titulados (`#/ajustes/<grupo>` desplaza hasta el grupo):

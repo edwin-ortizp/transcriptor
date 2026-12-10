@@ -2775,6 +2775,28 @@ def retranscribe_dictation(dictation_id: str):
         raise HTTPException(500, f"No se pudo transcribir: {exc}")
 
 
+@app.post("/dictations/{dictation_id}/apply-replacements")
+def apply_replacements_to_dictation(dictation_id: str):
+    """CHG-020: the saved replacements also fix this dictation's text; the audio is not touched."""
+    try:
+        record = dictation_store.get(dictation_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    if dictation_id in dictation.retranscribing:
+        raise HTTPException(409, "Ya se está transcribiendo este dictado; espera a que termine")
+    if not record.get("text"):
+        raise HTTPException(409, "Este dictado no tiene texto para corregir")
+    try:
+        text = current_corrections().apply(record["text"])
+    except (OSError, UnicodeError):
+        raise HTTPException(400, "No se pudieron leer los reemplazos; revísalos en Diccionario")
+    changed = text != record["text"]
+    if changed:
+        record = dictation_store.update(dictation_id, text=text)
+    label = models.short_label(record.get("model")) if record.get("model") else None
+    return {"changed": changed, "record": {**record, "model_label": label}}
+
+
 @app.delete("/dictations/{dictation_id}")
 def delete_dictation(dictation_id: str):
     try:

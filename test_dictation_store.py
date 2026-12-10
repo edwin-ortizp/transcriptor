@@ -235,6 +235,32 @@ class RoutesAudioTest(unittest.TestCase):
             self.app.dictation.retranscribing.discard(record['id'])
         self.assertEqual(self.client.post('/dictations/2026-01-01_000000-000/retranscribe').status_code, 404)
 
+    def test_apply_replacements_endpoint(self):
+        """CHG-020: the saved replacements fix the text of one dictation; the audio is kept."""
+        from corrections import Corrections
+        rules = self.root / 'mappings.tsv'
+        rules.write_text('cubernetis\tKubernetes\tword\tnocase\n', encoding='utf-8')
+        record = self.store.create(2)
+        self.store.save_audio(record['id'], voice(2))
+        self.store.update(record['id'], text='hablamos de cubernetis hoy', status='done', model='fake')
+        url = f"/dictations/{record['id']}/apply-replacements"
+        with patch.object(self.app, 'current_corrections', lambda: Corrections(str(rules))):
+            data = self.client.post(url).json()
+            self.assertTrue(data['changed'])
+            self.assertEqual(data['record']['text'], 'hablamos de Kubernetes hoy')
+            self.assertIn('model_label', data['record'])
+            self.assertEqual(self.store.get(record['id'])['text'], 'hablamos de Kubernetes hoy')
+            self.assertTrue(self.store.audio_path(record['id']).is_file())
+            self.assertFalse(self.client.post(url).json()['changed'])  # nothing left to fix
+            self.assertEqual(self.client.post('/dictations/2026-01-01_000000-000/apply-replacements').status_code, 404)
+            empty = self.store.create(1)
+            self.assertEqual(self.client.post(f"/dictations/{empty['id']}/apply-replacements").status_code, 409)
+            self.app.dictation.retranscribing.add(record['id'])
+            try:
+                self.assertEqual(self.client.post(url).status_code, 409)
+            finally:
+                self.app.dictation.retranscribing.discard(record['id'])
+
     def test_retention_setting_is_validated_and_saved(self):
         with patch('app.register_hotkeys', return_value=None):
             self.assertEqual(self.client.post('/dictation-settings', json={'retention_days': 7}).json()['retention_days'], 7)

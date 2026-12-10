@@ -63,6 +63,7 @@
     $('retranscribeDictation').disabled = !item.audio || busy || privateView;
     $('retranscribeDictation').textContent = busy ? 'Transcribiendo…' : 'Volver a transcribir';
     $('deleteDictation').disabled = privateView;
+    $('replaceInDictation').disabled = !item.text || busy || privateView;
     const language = item.language === undefined ? null : item.language === null || item.language === '' ? 'Automático' : LANGUAGES[item.language] || item.language;
     $('dictationData').replaceChildren(...row('Duración', clock(item.duration)), ...row('Micrófono', item.mic), ...row('Modelo', item.model_label || item.model),
       ...row('Idioma', language), ...row('Se pegó en', item.target_app));
@@ -124,6 +125,26 @@
           Object.assign(item, updated); notify(updated.text ? 'Texto actualizado' : 'No se detectó voz'); }
     catch (e) { notify(e.message); }
     finally { busy = false; renderList(); renderDetail(); }
+  };
+  // CHG-020: replacements from a dictation, and fixing that same dictation with them.
+  window.offerDictationReplacement = async () => {
+    if (!current || privateView) return;
+    const item = current;
+    if (!await ui.confirm({title:'¿Aplicarlo también a este dictado?', message:'Cambia el texto guardado; el audio no cambia', confirmLabel:'Aplicar'})) return;
+    try {
+      const result = await api(`/dictations/${encodeURIComponent(item.id)}/apply-replacements`, 'POST');
+      Object.assign(item, result.record); renderList(); renderDetail();
+      notify(result.changed ? 'Dictado actualizado' : 'Este dictado no tenía esa palabra');
+    } catch (e) { notify(e.message); }
+  };
+  $('replaceInDictation').onclick = async () => {
+    if (!current?.text || privateView) return;
+    const selection = getSelection(), node = selection.rangeCount && selection.getRangeAt(0).commonAncestorContainer;
+    const selected = node && $('dictationText').contains(node) ? selection.toString().replace(/\s+/g, ' ').trim() : '';
+    const source = await ui.prompt({title:'¿Qué se transcribe mal?', message:'Escribe la palabra o frase tal como aparece',
+      label:'Texto que se transcribe mal', value:selected.slice(0, 200), maxLength:200, confirmLabel:'Continuar'});
+    if (!source || !await window.quickReplacement?.(source)) return;
+    await window.offerDictationReplacement();
   };
   $('deleteDictation').onclick = async () => {
     if (!current || privateView) return;

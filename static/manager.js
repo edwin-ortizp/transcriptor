@@ -342,7 +342,9 @@ selectionMapping.onmousedown = e => e.preventDefault();
 selectionMapping.onclick = async () => {
   selectionMapping.hidden = true;
   const place = selectionPlace, sid = selected;
-  if (!await window.quickReplacement?.(selectionMapping.dataset.text) || place !== 'meeting' || sid !== selected || $('reapplyMappings').disabled) return;
+  if (!await window.quickReplacement?.(selectionMapping.dataset.text)) return;
+  if (place === 'dictation') return window.offerDictationReplacement?.();  // CHG-020
+  if (place !== 'meeting' || sid !== selected || $('reapplyMappings').disabled) return;
   if (await ui.confirm({title:'¿Aplicarlo también a esta reunión?', message:'Verás los cambios antes de guardarlos', confirmLabel:'Ver cambios'})) $('reapplyMappings').click();
 };
 $('analyze').onclick = async () => {
