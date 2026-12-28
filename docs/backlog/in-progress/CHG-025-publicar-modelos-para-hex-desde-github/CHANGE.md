@@ -1,9 +1,9 @@
 # CHG-025 · Publicar modelos para Hex desde GitHub
-**Estado:** Borrador
+**Estado:** En desarrollo
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-28 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-28 · **Aprobado:** 2026-12-28 · **Cerrado:** —
 **Relacionado:** release `modelos-v1` (modelos de transcriptor); Hex (anomalyco/hex, MIT), que solo usa modelos GGUF.
 
 ## 0. En palabras simples
@@ -39,15 +39,20 @@ El computador corporativo bloquea Hugging Face y Hex no puede bajar sus modelos.
 
 ## 7. Tareas
 <!-- Primero lo que cambia para el usuario; el detalle técnico después. Formato:
-- [ ] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
-- [ ] T1 · Script que baja, verifica, empaqueta y parte el modelo — Resp: developer — Modelo: estandar — Archivos: tools/empaquetar_modelos_hex.py, tools/licencias/apache-2.0.txt, test_empaquetar_modelos_hex.py — Hecho cuando: las dos pruebas pasan
-- [ ] T2 · Flujo manual de GitHub y texto de la release — Resp: developer — Modelo: estandar — Archivos: .github/workflows/modelos-hex.yml, tools/release-modelos-hex.md — Hecho cuando: el flujo aparece en Actions con «Run workflow»
-- [ ] T3 · README con la release para Hex y sus pasos — Resp: developer — Modelo: estandar — Archivos: README.md — Hecho cuando: «Repositorio y modelos» enlaza `modelos-hex-v1`
+- [x] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
+- [x] T1 · Script que baja, verifica, empaqueta y parte el modelo — Resp: developer — Modelo: estandar — Archivos: tools/empaquetar_modelos_hex.py, tools/licencias/apache-2.0.txt, test_empaquetar_modelos_hex.py — Hecho cuando: las dos pruebas pasan
+- [x] T2 · Flujo manual de GitHub y texto de la release — Resp: developer — Modelo: estandar — Archivos: .github/workflows/modelos-hex.yml, tools/release-modelos-hex.md — Hecho cuando: el flujo aparece en Actions con «Run workflow»
+- [x] T3 · README con la release para Hex y sus pasos — Resp: developer — Modelo: estandar — Archivos: README.md — Hecho cuando: «Repositorio y modelos» enlaza `modelos-hex-v1`
 - [ ] T4 · Lanzar el flujo y revisar la release — Resp: qa-tester — Hecho cuando: `modelos-hex-v1` tiene las dos partes y `sha256sums.txt`, y la suma del zip unido coincide
 - [ ] T5 · Verificar en el computador corporativo: unir, copiar y transcribir en Hex — Resp: qa-tester — Hecho cuando: Hex muestra «Cohere Transcribe 2» instalado y dicta en español
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-28 — T1: `tools/empaquetar_modelos_hex.py` (biblioteca estándar) y `tools/licencias/apache-2.0.txt`. Probado con el archivo real: tamaño y SHA-256 coinciden; partes de 1.258.291.200 y 1.094.083.870 bytes; unidas dan el zip de `sha256sums.txt` y el zip se abre sin errores. `python -m unittest test_empaquetar_modelos_hex`: 2 pruebas OK.
+- 2026-12-28 — T2: `.github/workflows/modelos-hex.yml` (solo `workflow_dispatch`, `contents: write`) y `tools/release-modelos-hex.md`.
+- 2026-12-28 — T3: párrafo «Modelos para Hex» en README, en «Repositorio y modelos».
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-28 — Creado en to-do/ (Borrador, nivel S)
 - 2026-12-28 — Origen: pedido del usuario de tener un modelo grande para Hex en el computador corporativo, donde Hugging Face está bloqueado. Eligió Cohere Transcribe 2 (2,35 GB, en dos partes) frente a la versión Nano, y publicarlo con un flujo de GitHub, porque las sesiones de Claude no pueden crear releases. Ya se comprobó desde otra máquina que el archivo fijado coincide en tamaño y SHA-256 con el catálogo de Hex.
+- 2026-12-28 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-28 — Movido a in-progress/ (En desarrollo)

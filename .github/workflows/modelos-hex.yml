@@ -1,0 +1,37 @@
+# CHG-025: publica en una release el modelo GGUF que usa Hex, para equipos sin acceso a Hugging Face.
+# Solo corre a mano: Actions › Publicar modelo para Hex › Run workflow.
+name: Publicar modelo para Hex
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release que se crea
+        default: modelos-hex-v1
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bajar, verificar, empaquetar y partir el modelo
+        run: python3 tools/empaquetar_modelos_hex.py dist cohere-transcribe-2
+
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            dist/cohere-transcribe-2.zip.001 \
+            dist/cohere-transcribe-2.zip.002 \
+            dist/sha256sums.txt \
+            --target "$GITHUB_SHA" \
+            --title "Modelos para Hex v1 (Cohere Transcribe 2)" \
+            --notes-file tools/release-modelos-hex.md

@@ -39,6 +39,11 @@ El repositorio Git contiene el código, la fuente Nunito y los vocabularios glob
 
 **Copia en GitHub (si Hugging Face está bloqueado):** los mismos modelos están como `.zip` en la release [`modelos-v1`](https://github.com/edwin-ortizp/transcriptor/releases/tag/modelos-v1) de este repositorio, con su licencia y `ORIGEN.md` dentro (`whisper-large-v3-turbo.zip` ~1,5 GB, `parakeet-tdt-v3.zip` ~640 MB). Se generan con `python tools/empaquetar_modelos.py` a partir de los modelos de SpeechPulse. Los `.zip` no están en el historial de Git: son archivos adjuntos de la release.
 
+**Modelos para Hex:** [Hex](https://github.com/anomalyco/hex) solo usa modelos GGUF, así que los `.zip` de `modelos-v1` no le sirven. La release [`modelos-hex-v1`](https://github.com/edwin-ortizp/transcriptor/releases/tag/modelos-hex-v1) trae **Cohere Transcribe 2** (el mismo `.gguf` que Hex descarga, 2,35 GB, Apache-2.0) en dos partes, porque GitHub no acepta archivos de más de 2 GB. La crea a mano el flujo **Actions › Publicar modelo para Hex** (`.github/workflows/modelos-hex.yml`, que usa `tools/empaquetar_modelos_hex.py`). Para instalarlo en Windows:
+1. Baja `cohere-transcribe-2.zip.001` y `.002` a una carpeta y únelas en `cmd`: `copy /b cohere-transcribe-2.zip.001 + cohere-transcribe-2.zip.002 cohere-transcribe-2.zip` (la huella está en `sha256sums.txt`; `certutil -hashfile cohere-transcribe-2.zip SHA256`).
+2. Descomprime y copia `cohere-transcribe-2.0-Q8_0.gguf`, sin cambiarle el nombre, a `%LOCALAPPDATA%\hex\models\`.
+3. En Hex, elige **Cohere Transcribe 2** en el selector de modelos (o usa **Add model file…**).
+
 **Formas de tener el modelo en un equipo:**
 1. **Descarga automática** (`python app.py --download turbo` o el botón en la app): intenta Hugging Face y, si no responde, usa la release de GitHub.
    - **Solo GitHub** (equipos donde Hugging Face está bloqueado): `python app.py --download turbo --source github`, o en **Ajustes › Modelo e idioma** → "Descargar modelos desde" → "Solo GitHub" (queda guardado). Así la app **nunca** contacta Hugging Face: ni para descargar ni las librerías por su cuenta (`HF_HUB_OFFLINE=1`). Con un modelo ya instalado y el análisis mediante API desactivado, la transcripción no necesita conexiones de red.
