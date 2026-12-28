@@ -1,12 +1,13 @@
-# CHG-025: publica en una release el modelo GGUF que usa Hex, para equipos sin acceso a Hugging Face.
-# Solo corre a mano: Actions › Publicar modelo para Hex › Run workflow.
+# CHG-025 y CHG-026: publica en una release los archivos GGUF que usa Hex, para equipos sin acceso
+# a Hugging Face. Solo corre a mano: Actions › Publicar modelo para Hex › Run workflow.
+# Si la release ya existe, solo sube lo que le falta (nunca reemplaza un adjunto) y actualiza su texto.
 name: Publicar modelo para Hex
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release que se crea
+        description: Release que se crea o completa
         default: modelos-hex-v1
         required: true
 
@@ -17,21 +18,40 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Bajar, verificar, empaquetar y partir el modelo
-        run: python3 tools/empaquetar_modelos_hex.py dist cohere-transcribe-2
+      - name: Ver qué tiene ya la release
+        id: release
+        run: |
+          if gh release view "$TAG" --json assets --jq '.assets[].name' > existentes.txt; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            : > existentes.txt
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Adjuntos actuales:"; cat existentes.txt
+
+      - name: Bajar, verificar y empaquetar lo que falta
+        run: python3 tools/empaquetar_modelos_hex.py dist --existentes existentes.txt
 
       - name: Crear la release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
+        if: steps.release.outputs.existe == 'false'
         run: |
-          gh release create "$TAG" \
-            dist/cohere-transcribe-2.zip.001 \
-            dist/cohere-transcribe-2.zip.002 \
-            dist/sha256sums.txt \
+          xargs -a dist/assets.txt -d '\n' gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "Modelos para Hex v1 (Cohere Transcribe 2)" \
             --notes-file tools/release-modelos-hex.md
+
+      - name: Completar la release
+        if: steps.release.outputs.existe == 'true'
+        run: |
+          if [ -s dist/assets.txt ]; then
+            xargs -a dist/assets.txt -d '\n' gh release upload "$TAG"
+          else
+            echo "La release ya tiene todos los archivos."
+          fi
+          gh release edit "$TAG" --notes-file tools/release-modelos-hex.md

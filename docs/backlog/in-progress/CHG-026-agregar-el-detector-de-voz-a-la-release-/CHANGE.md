@@ -1,9 +1,9 @@
 # CHG-026 · Agregar el detector de voz a la release de Hex
-**Estado:** Borrador
+**Estado:** En desarrollo
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
-**Creado:** 2026-12-28 · **Aprobado:** — · **Cerrado:** —
+**Creado:** 2026-12-28 · **Aprobado:** 2026-12-28 · **Cerrado:** —
 **Relacionado:** CHG-025 (flujo «Publicar modelo para Hex» y release `modelos-hex-v1`).
 
 ## 0. En palabras simples
@@ -33,15 +33,20 @@ Hex baja aparte, de Hugging Face, su detector de voz Silero VAD (`silero-vad-v6.
 
 ## 7. Tareas
 <!-- Primero lo que cambia para el usuario; el detalle técnico después. Formato:
-- [ ] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
-- [ ] T1 · El script también empaqueta el detector de voz — Resp: developer — Modelo: estandar — Archivos: tools/empaquetar_modelos_hex.py, tools/licencias/silero-vad-mit.txt, test_empaquetar_modelos_hex.py — Hecho cuando: las pruebas pasan
-- [ ] T2 · El flujo agrega a la release solo lo que falta y actualiza su texto — Resp: developer — Modelo: estandar — Archivos: .github/workflows/modelos-hex.yml, tools/release-modelos-hex.md — Hecho cuando: el flujo no reemplaza adjuntos que ya existen
-- [ ] T3 · README con el paso del detector de voz — Resp: developer — Modelo: estandar — Archivos: README.md — Hecho cuando: «Modelos para Hex» nombra `silero-vad-v6.2-F32.gguf`
+- [x] T1 · qué cambia (en simple) — Resp: developer — Modelo: perfil — Archivos: … — Hecho cuando: … -->
+- [x] T1 · El script también empaqueta el detector de voz — Resp: developer — Modelo: estandar — Archivos: tools/empaquetar_modelos_hex.py, tools/licencias/silero-vad-mit.txt, test_empaquetar_modelos_hex.py — Hecho cuando: las pruebas pasan
+- [x] T2 · El flujo agrega a la release solo lo que falta y actualiza su texto — Resp: developer — Modelo: estandar — Archivos: .github/workflows/modelos-hex.yml, tools/release-modelos-hex.md — Hecho cuando: el flujo no reemplaza adjuntos que ya existen
+- [x] T3 · README con el paso del detector de voz — Resp: developer — Modelo: estandar — Archivos: README.md — Hecho cuando: «Modelos para Hex» nombra `silero-vad-v6.2-F32.gguf`
 - [ ] T4 · Relanzar el flujo y revisar la release — Resp: qa-tester — Hecho cuando: `modelos-hex-v1` tiene `silero-vad-v6.2.zip` y su suma coincide, y las partes de Cohere son las mismas
 - [ ] T5 · En el computador corporativo, Hex deja de avisar sobre Hugging Face — Resp: qa-tester — Hecho cuando: varios dictados seguidos sin alerta
 
 ## 8. Bitácora de implementación (developer)
+- 2026-12-28 — T1: entrada `silero-vad-v6.2` en `MODELS`, archivo de sumas por modelo, zip entero si no pasa de 1.200 MiB, `--existentes` para saltar lo que ya está y `dist/assets.txt` con lo que hay que subir. Sin modelos, empaqueta todos. `tools/licencias/silero-vad-mit.txt` es el LICENSE del repositorio de Hugging Face en esa revisión; el NOTICE va en `ORIGEN.md`. Probado con el archivo real: `silero-vad-v6.2.zip` de 1,2 MB, y con la lista de adjuntos actual solo empaqueta el detector. `python -m unittest test_empaquetar_modelos_hex`: 4 pruebas OK.
+- 2026-12-28 — T2: el flujo lee los adjuntos con `gh release view`; si la release existe, sube solo lo que falta con `gh release upload` (sin `--clobber`) y actualiza el texto con `gh release edit`. Texto de la release con el detector y su paso.
+- 2026-12-28 — T3: README «Modelos para Hex» con el detector de voz.
 
 ## 9. Preguntas abiertas, decisiones e historial
 - 2026-12-28 — Creado en to-do/ (Borrador, nivel S)
 - 2026-12-28 — Origen: con Cohere Transcribe 2 instalado desde `modelos-hex-v1`, el usuario reportó que Hex avisa todo el tiempo de la conexión a Hugging Face. La causa es el detector de voz faltante; se le entregó el archivo verificado aparte y pidió agregarlo a la release.
+- 2026-12-28 — Aprobado por el usuario (Compuerta 2)
+- 2026-12-28 — Movido a in-progress/ (En desarrollo)
