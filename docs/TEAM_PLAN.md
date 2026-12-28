@@ -1,5 +1,5 @@
 # Plan del equipo
-_Última actualización: 2026-12-10_
+_Última actualización: 2026-12-28_
 
 > Tabla generada por `node .claude/team.mjs`. No la edites a mano.
 
@@ -30,6 +30,7 @@ _Última actualización: 2026-12-10_
 | CHG-022 | M | Arquitectura fase 1: app.py en routers por dominio | in-progress | En verificación | 4/5 |
 | CHG-023 | S | Arquitectura fase 2: módulos de dominio en paquetes | to-do | Borrador | 0/4 |
 | CHG-024 | S | Arquitectura fase 3: pruebas en tests/ y sin reexportaciones | to-do | Borrador | 0/3 |
+| CHG-025 | S | Publicar modelos para Hex desde GitHub | to-do | Borrador | 0/0 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias
