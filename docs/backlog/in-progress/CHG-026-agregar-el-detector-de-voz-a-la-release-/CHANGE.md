@@ -1,5 +1,5 @@
 # CHG-026 · Agregar el detector de voz a la release de Hex
-**Estado:** En desarrollo
+**Estado:** En verificación
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
@@ -50,3 +50,4 @@ Hex baja aparte, de Hugging Face, su detector de voz Silero VAD (`silero-vad-v6.
 - 2026-12-28 — Origen: con Cohere Transcribe 2 instalado desde `modelos-hex-v1`, el usuario reportó que Hex avisa todo el tiempo de la conexión a Hugging Face. La causa es el detector de voz faltante; se le entregó el archivo verificado aparte y pidió agregarlo a la release.
 - 2026-12-28 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-28 — Movido a in-progress/ (En desarrollo)
+- 2026-12-28 — Implementación terminada → En verificación
