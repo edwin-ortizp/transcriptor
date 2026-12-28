@@ -1,5 +1,5 @@
 # CHG-025 · Publicar modelos para Hex desde GitHub
-**Estado:** En desarrollo
+**Estado:** En verificación
 **Nivel:** S
 **Modelo sugerido:** estandar
 <!-- Estados y nivel se cambian SOLO con node .claude/team.mjs. Modelo: un perfil de docs/TEAM_MODELS.md -->
@@ -56,3 +56,4 @@ El computador corporativo bloquea Hugging Face y Hex no puede bajar sus modelos.
 - 2026-12-28 — Origen: pedido del usuario de tener un modelo grande para Hex en el computador corporativo, donde Hugging Face está bloqueado. Eligió Cohere Transcribe 2 (2,35 GB, en dos partes) frente a la versión Nano, y publicarlo con un flujo de GitHub, porque las sesiones de Claude no pueden crear releases. Ya se comprobó desde otra máquina que el archivo fijado coincide en tamaño y SHA-256 con el catálogo de Hex.
 - 2026-12-28 — Aprobado por el usuario (Compuerta 2)
 - 2026-12-28 — Movido a in-progress/ (En desarrollo)
+- 2026-12-28 — Implementación terminada → En verificación

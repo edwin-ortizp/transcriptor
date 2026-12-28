@@ -30,7 +30,7 @@ _Última actualización: 2026-12-28_
 | CHG-022 | M | Arquitectura fase 1: app.py en routers por dominio | in-progress | En verificación | 4/5 |
 | CHG-023 | S | Arquitectura fase 2: módulos de dominio en paquetes | to-do | Borrador | 0/4 |
 | CHG-024 | S | Arquitectura fase 3: pruebas en tests/ y sin reexportaciones | to-do | Borrador | 0/3 |
-| CHG-025 | S | Publicar modelos para Hex desde GitHub | in-progress | En desarrollo | 3/5 |
+| CHG-025 | S | Publicar modelos para Hex desde GitHub | in-progress | En verificación | 3/5 |
 <!-- team:table:end -->
 
 ## Prioridades y dependencias
